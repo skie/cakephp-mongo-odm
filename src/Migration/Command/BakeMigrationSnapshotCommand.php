@@ -32,6 +32,8 @@ use RuntimeException;
  */
 class BakeMigrationSnapshotCommand extends Command
 {
+    use SnapshotTrait;
+
     /**
      * @inheritDoc
      */
@@ -78,6 +80,12 @@ class BakeMigrationSnapshotCommand extends Command
             'short' => 's',
             'default' => ConfigInterface::DEFAULT_MIGRATION_FOLDER,
             'help' => 'The folder where your migrations are',
+        ])->addOption('generate-only', [
+            'help' => 'Only generate the migration file; do not mark it as migrated',
+            'boolean' => true,
+        ])->addOption('no-lock', [
+            'help' => 'Do not refresh the schema dump after baking',
+            'boolean' => true,
         ]);
 
         return $parser;
@@ -134,6 +142,14 @@ class BakeMigrationSnapshotCommand extends Command
         }
 
         $io->success(sprintf('Baked snapshot `%s` (%d collections) to `%s`.', $className, count($schema), $file));
+
+        if (!$args->getOption('generate-only')) {
+            $this->markSnapshotApplied($file, $args, $io);
+
+            if (!$args->getOption('no-lock')) {
+                $this->refreshDump($args, $io);
+            }
+        }
 
         return self::CODE_SUCCESS;
     }
