@@ -1044,18 +1044,34 @@ field names are used verbatim.
 
 ODM uses database reflection to determine the schema and indexes your
 application contains. Because this metadata changes infrequently and can be
-expensive to access, it is typically cached. By default, metadata is stored in
-the `_crustum_model_` cache configuration. You can define a custom cache
-configuration using the `cacheMetadata` option in your datasource
-configuration:
+expensive to access, it is typically cached. By default, when no `cacheMetadata`
+is configured, the plugin creates a `_cake_mongo_schema_` cache config using a
+`File` engine that stores data in `tmp/cache/collections/`.
+
+### Configuring the Cache
+
+Register a cache config in `config/app.php`:
+
+```php
+'Cache' => [
+    '_cake_mongo_schema_' => [
+        'className' => 'File',
+        'path' => CACHE . 'collections' . DS,
+        'prefix' => 'mongo_schema_',
+        'serialize' => true,
+    ],
+],
+```
+
+Then point your Mongo connection at this cache config:
 
 ```php
 'Datasources' => [
-    'default' => [
-        // Other keys go here.
-
-        // Use the 'orm_metadata' cache config for metadata.
-        'cacheMetadata' => 'orm_metadata',
+    'mongo' => [
+        'className' => \Crustum\Mongo\Database\Connection::class,
+        'driver' => \Crustum\Mongo\Database\Driver\MongoDriver::class,
+        // ...
+        'cacheMetadata' => '_cake_mongo_schema_',
     ],
 ],
 ```
@@ -1067,10 +1083,7 @@ You can also configure the metadata caching at runtime with the
 // Disable the cache
 $connection->cacheMetadata(false);
 
-// Enable the cache
-$connection->cacheMetadata(true);
-
-// Use a custom cache config
+// Enable the cache with a custom config
 $connection->cacheMetadata('orm_metadata');
 ```
 
@@ -1081,15 +1094,42 @@ decorator that stores `CollectionSchema` instances in the configured cache:
 $schema = $connection->getSchemaCollection()->describe('posts', ['forceRefresh' => true]);
 ```
 
-A `SchemaCache` tool is available for building/clearing the metadata cache from
-deployment scripts (the analog of Cake's schema-cache CLI):
+### CLI Commands
+
+Two console commands are available for managing the metadata cache from
+deployment scripts:
+
+```bash
+# Build cache for all collections on the 'mongo' connection
+bin/cake mongo schema_cache build --connection mongo
+
+# Build cache for a single collection
+bin/cake mongo schema_cache build --connection mongo articles
+
+# Clear cache for all collections
+bin/cake mongo schema_cache clear --connection mongo
+
+# Clear cache for a single collection
+bin/cake mongo schema_cache clear --connection mongo articles
+```
+
+These commands are the Mongo equivalent of CakePHP's `schema_cache build` /
+`schema_cache clear`, but they use the Mongo `SchemaCache` class instead of
+the SQL-oriented core implementation.
+
+### Programmatic Usage
+
+A `SchemaCache` tool is also available for building/clearing the metadata cache
+from PHP code (for example, in deployment scripts):
 
 ```php
 use Crustum\Mongo\Database\SchemaCache;
 
 $schemaCache = new SchemaCache($connection);
-$schemaCache->build();
-$schemaCache->clear();
+$schemaCache->build();          // Build all collections
+$schemaCache->build('articles'); // Build one collection
+$schemaCache->clear();          // Clear all collections
+$schemaCache->clear('articles'); // Clear one collection
 ```
 
 ## Creating Databases

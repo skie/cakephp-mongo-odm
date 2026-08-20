@@ -90,6 +90,9 @@ class MigrateCommand extends Command
         ])->addOption('fake', [
             'help' => "Mark any migrations selected as run, but don't actually execute them",
             'boolean' => true,
+        ])->addOption('no-lock', [
+            'help' => 'If present, no lock file will be generated after migrating',
+            'boolean' => true,
         ]);
 
         return $parser;
@@ -177,6 +180,16 @@ class MigrateCommand extends Command
         $io->comment('All Done. Took ' . sprintf('%.4fs', $end - $start));
         $io->out('');
 
-        return self::CODE_SUCCESS;
+        // Run dump command to generate lock file
+        if (!$args->getOption('no-lock')) {
+            $io->verbose('');
+            $io->verbose('Dumping the current schema of the database to be used while baking a diff');
+            $io->verbose('');
+
+            $newArgs = DumpCommand::extractArgs($args);
+            $exitCode = $this->executeCommand(DumpCommand::class, $newArgs, $io);
+        }
+
+        return $exitCode ?? self::CODE_SUCCESS;
     }
 }

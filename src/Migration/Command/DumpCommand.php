@@ -59,6 +59,36 @@ class DumpCommand extends Command
     }
 
     /**
+     * Extract options for the dump command from another migrations option parser.
+     *
+     * @param \Cake\Console\Arguments $args The source arguments.
+     * @return list<string>
+     */
+    public static function extractArgs(Arguments $args): array
+    {
+        $newArgs = [];
+        $connection = $args->getOption('connection');
+        if (is_string($connection) && $connection !== '') {
+            $newArgs[] = '-c';
+            $newArgs[] = $connection;
+        }
+
+        $plugin = $args->getOption('plugin');
+        if (is_string($plugin) && $plugin !== '') {
+            $newArgs[] = '-p';
+            $newArgs[] = $plugin;
+        }
+
+        $source = $args->getOption('source');
+        if (is_string($source) && $source !== '') {
+            $newArgs[] = '-s';
+            $newArgs[] = $source;
+        }
+
+        return $newArgs;
+    }
+
+    /**
      * Configure the option parser.
      *
      * @param \Cake\Console\ConsoleOptionParser $parser The option parser to configure
