@@ -4,6 +4,10 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration\Util;
 
 use Crustum\Mongo\Database\Connection;
+use Crustum\Mongo\Database\Schema\CollectionSchema;
+use Crustum\Mongo\Database\Schema\Field;
+use Crustum\Mongo\Database\Schema\Index;
+use Crustum\Mongo\Database\Schema\Validator;
 use Crustum\Mongo\Migration\Migration\SchemaDumper;
 
 /**
@@ -26,7 +30,14 @@ class SchemaFields
         }
 
         $contents = file_get_contents($file);
-        $schema = $contents !== false ? unserialize($contents) : false;
+        $schema = $contents !== false ? unserialize($contents, [
+            'allowed_classes' => [
+                CollectionSchema::class,
+                Validator::class,
+                Index::class,
+                Field::class,
+            ],
+        ]) : false;
         if (!is_array($schema)) {
             return [];
         }
@@ -59,13 +70,19 @@ class SchemaFields
      * The nested field definitions are collected so bake can generate an
      * embedded Document class + `#[Embedded]` attribute.
      *
-     * @param array<string, array<string, mixed>> $schema The dumped schema map
+     * @param array<string, \Crustum\Mongo\Database\Schema\CollectionSchema> $schema The dumped schema map
      * @param string $collection Collection name
      * @return array<string, array{bsonType: string, nullable: bool, enum: list<mixed>|null, embedded?: array{many: bool, key: string, fields: list<array{name: string, type: string, nullable: bool, primaryKey: bool}>}}> Field definitions keyed by field name
      */
     public static function fromSchema(array $schema, string $collection): array
     {
-        $jsonSchema = $schema[$collection]['validator']['$jsonSchema'] ?? null;
+        $def = $schema[$collection] ?? null;
+        if (!$def instanceof CollectionSchema) {
+            return [];
+        }
+
+        $validator = $def->validator()->toArray();
+        $jsonSchema = $validator['$jsonSchema'] ?? null;
         if (!is_array($jsonSchema) || !isset($jsonSchema['properties'])) {
             return [];
         }

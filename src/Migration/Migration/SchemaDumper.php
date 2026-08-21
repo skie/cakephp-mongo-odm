@@ -7,23 +7,11 @@ use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Schema\CollectionSchema;
 
 /**
- * Dumps live Mongo schema into a plain array representation suitable for
- * `config/schema_mongo.php` and for `SchemaDiff` comparison.
+ * Dumps live Mongo schema into typed `CollectionSchema` objects suitable
+ * for `SchemaDiff` comparison and lock file serialization.
  *
- * Output shape (per collection):
- * ```
- * [
- *   'articles' => [
- *     'validator' => ['$jsonSchema' => [...]],
- *     'indexes' => [
- *       'articles_author' => [
- *         'key' => ['author_id' => 1],
- *         'options' => ['unique' => true, 'sparse' => true],
- *       ],
- *     ],
- *   ],
- * ]
- * ```
+ * Each value in the returned map is a `CollectionSchema` containing the
+ * validator and non-primary-key indexes (the `_id` index is excluded).
  */
 class SchemaDumper
 {
@@ -48,7 +36,7 @@ class SchemaDumper
      * Returns the dumped schema for all collections (system and journal
      * collections excluded).
      *
-     * @return array<string, array<string, mixed>>
+     * @return array<string, \Crustum\Mongo\Database\Schema\CollectionSchema>
      */
     public function dumpAll(): array
     {
@@ -75,43 +63,29 @@ class SchemaDumper
      * Returns the dumped schema for a single collection.
      *
      * @param string $name Collection name
-     * @return array<string, mixed>
+     * @return \Crustum\Mongo\Database\Schema\CollectionSchema
      */
-    public function dumpCollection(string $name): array
+    public function dumpCollection(string $name): CollectionSchema
     {
         $described = $this->connection->getSchemaCollection()->describe($name);
         if (!$described instanceof CollectionSchema) {
-            return [];
+            return new CollectionSchema($name);
         }
 
-        $definition = [];
+        $schema = new CollectionSchema($name);
+        $schema->setValidator($described->validator());
 
-        $validator = $described->validator()->toArray();
-        if ($validator !== []) {
-            $definition['validator'] = $validator;
-        }
-
-        $indexes = [];
         foreach ($described->indexes() as $indexName => $index) {
             if (array_keys($index->getKey()) === ['_id']) {
                 continue;
             }
 
-            $indexes[$indexName] = [
+            $schema->addIndex($indexName, [
                 'key' => $index->getKey(),
-            ];
-
-            $options = $index->createIndexOptions();
-            unset($options['name']);
-            if ($options !== []) {
-                $indexes[$indexName]['options'] = $options;
-            }
+                'options' => $index->createIndexOptions(),
+            ]);
         }
 
-        if ($indexes !== []) {
-            $definition['indexes'] = $indexes;
-        }
-
-        return $definition;
+        return $schema;
     }
 }

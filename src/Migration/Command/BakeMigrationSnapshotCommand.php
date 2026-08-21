@@ -164,7 +164,7 @@ class BakeMigrationSnapshotCommand extends Command
      * Builds the snapshot migration content.
      *
      * @param string $className Migration class name
-     * @param array<string, array<string, mixed>> $schema The dumped schema
+     * @param array<string, \Crustum\Mongo\Database\Schema\CollectionSchema> $schema The dumped schema
      * @return string PHP file content
      */
     protected function buildSnapshot(string $className, array $schema): string
@@ -174,14 +174,14 @@ class BakeMigrationSnapshotCommand extends Command
         foreach ($schema as $name => $definition) {
             $lines[] = sprintf("        \$this->collection('%s')", $name);
 
-            $validator = $definition['validator'] ?? null;
-            if ($validator !== null) {
+            $validator = $definition->validator()->toArray();
+            if ($validator !== []) {
                 $lines[] = '            ->setValidator(' . $printer->print($validator, 2) . ')';
             }
 
-            foreach ($definition['indexes'] ?? [] as $indexName => $indexDef) {
-                $key = $indexDef['key'] ?? [];
-                $options = $indexDef['options'] ?? [];
+            foreach ($definition->indexes() as $indexName => $index) {
+                $key = $index->getKey();
+                $options = $index->createIndexOptions();
                 $options['name'] ??= $indexName;
                 $lines[] = sprintf(
                     '            ->addIndex(%s, %s)',

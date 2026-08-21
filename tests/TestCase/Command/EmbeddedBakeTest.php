@@ -66,26 +66,25 @@ class EmbeddedBakeTest extends TestCase
      */
     public function testSchemaDetectsEmbedMany(): void
     {
-        $schema = [
-            'users' => [
-                'validator' => ['$jsonSchema' => [
-                    'properties' => [
-                        'addresses' => [
-                            'bsonType' => 'array',
-                            'items' => [
-                                'bsonType' => 'object',
-                                'properties' => [
-                                    'street' => ['bsonType' => 'string'],
-                                    'city' => ['bsonType' => 'string'],
-                                ],
+        $schema = new CollectionSchema('users');
+        $schema->setValidator(new Validator([
+            '$jsonSchema' => [
+                'properties' => [
+                    'addresses' => [
+                        'bsonType' => 'array',
+                        'items' => [
+                            'bsonType' => 'object',
+                            'properties' => [
+                                'street' => ['bsonType' => 'string'],
+                                'city' => ['bsonType' => 'string'],
                             ],
                         ],
                     ],
-                ]],
+                ],
             ],
-        ];
+        ]));
 
-        $fields = SchemaFields::fromSchema($schema, 'users');
+        $fields = SchemaFields::fromSchema(['users' => $schema], 'users');
         $this->assertArrayHasKey('addresses', $fields);
         $this->assertTrue($fields['addresses']['embedded']['many']);
         $this->assertSame('addresses', $fields['addresses']['embedded']['key']);
@@ -101,23 +100,22 @@ class EmbeddedBakeTest extends TestCase
      */
     public function testSchemaDetectsEmbedOne(): void
     {
-        $schema = [
-            'users' => [
-                'validator' => ['$jsonSchema' => [
-                    'properties' => [
-                        'profile' => [
-                            'bsonType' => 'object',
-                            'properties' => [
-                                'name' => ['bsonType' => 'string'],
-                                'age' => ['bsonType' => 'int'],
-                            ],
+        $schema = new CollectionSchema('users');
+        $schema->setValidator(new Validator([
+            '$jsonSchema' => [
+                'properties' => [
+                    'profile' => [
+                        'bsonType' => 'object',
+                        'properties' => [
+                            'name' => ['bsonType' => 'string'],
+                            'age' => ['bsonType' => 'int'],
                         ],
                     ],
-                ]],
+                ],
             ],
-        ];
+        ]));
 
-        $fields = SchemaFields::fromSchema($schema, 'users');
+        $fields = SchemaFields::fromSchema(['users' => $schema], 'users');
         $this->assertArrayHasKey('profile', $fields);
         $this->assertFalse($fields['profile']['embedded']['many']);
         $this->assertSame('profile', $fields['profile']['embedded']['key']);
@@ -131,17 +129,16 @@ class EmbeddedBakeTest extends TestCase
      */
     public function testSchemaPlainArrayStaysCollection(): void
     {
-        $schema = [
-            'users' => [
-                'validator' => ['$jsonSchema' => [
-                    'properties' => [
-                        'tags' => ['bsonType' => 'array'],
-                    ],
-                ]],
+        $schema = new CollectionSchema('users');
+        $schema->setValidator(new Validator([
+            '$jsonSchema' => [
+                'properties' => [
+                    'tags' => ['bsonType' => 'array'],
+                ],
             ],
-        ];
+        ]));
 
-        $fields = SchemaFields::fromSchema($schema, 'users');
+        $fields = SchemaFields::fromSchema(['users' => $schema], 'users');
         $this->assertArrayNotHasKey('embedded', $fields['tags']);
         $this->assertSame('collection', SchemaFields::typeName('array'));
     }
@@ -153,17 +150,16 @@ class EmbeddedBakeTest extends TestCase
      */
     public function testSchemaPlainHashStaysHash(): void
     {
-        $schema = [
-            'users' => [
-                'validator' => ['$jsonSchema' => [
-                    'properties' => [
-                        'metadata' => ['bsonType' => 'object'],
-                    ],
-                ]],
+        $schema = new CollectionSchema('users');
+        $schema->setValidator(new Validator([
+            '$jsonSchema' => [
+                'properties' => [
+                    'metadata' => ['bsonType' => 'object'],
+                ],
             ],
-        ];
+        ]));
 
-        $fields = SchemaFields::fromSchema($schema, 'users');
+        $fields = SchemaFields::fromSchema(['users' => $schema], 'users');
         $this->assertArrayNotHasKey('embedded', $fields['metadata']);
         $this->assertSame('hash', SchemaFields::typeName('object'));
     }

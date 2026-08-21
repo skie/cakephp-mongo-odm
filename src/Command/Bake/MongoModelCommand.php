@@ -1157,11 +1157,7 @@ class MongoModelCommand extends BakeCommand
      */
     protected function embeddedFields(CollectionSchema $schema): array
     {
-        $dump = [
-            'collection' => [
-                'validator' => $schema->validator()->toArray(),
-            ],
-        ];
+        $dump = ['collection' => $schema];
         $fields = SchemaFields::fromSchema($dump, 'collection');
 
         $embedded = [];
