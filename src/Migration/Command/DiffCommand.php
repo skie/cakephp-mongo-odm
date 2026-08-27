@@ -9,12 +9,17 @@ use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Datasource\ConnectionManager;
 use Crustum\Mongo\Database\Connection;
+use Crustum\Mongo\Database\Schema\CollectionSchema;
+use Crustum\Mongo\Database\Schema\Field;
+use Crustum\Mongo\Database\Schema\Index;
+use Crustum\Mongo\Database\Schema\Validator;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Migration\ManagerFactory;
 use Crustum\Mongo\Migration\Migration\SchemaDiff;
 use Crustum\Mongo\Migration\Migration\SchemaDumper;
 use Crustum\Mongo\Migration\Util\PhpArrayPrinter;
 use Crustum\Mongo\Migration\Util\Util;
+use Override;
 use RuntimeException;
 
 /**
@@ -28,6 +33,7 @@ class DiffCommand extends Command
     /**
      * @inheritDoc
      */
+    #[Override]
     public static function getDescription(): string
     {
         return 'Generate a migration from the schema diff (lock file vs live).';
@@ -38,6 +44,7 @@ class DiffCommand extends Command
      *
      * @return string
      */
+    #[Override]
     public static function defaultName(): string
     {
         return 'mongo migrations diff';
@@ -49,6 +56,7 @@ class DiffCommand extends Command
      * @param \Cake\Console\ConsoleOptionParser $parser The option parser to configure
      * @return \Cake\Console\ConsoleOptionParser
      */
+    #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
         $parser->setDescription([
@@ -109,7 +117,14 @@ class DiffCommand extends Command
         }
 
         $contents = file_get_contents($file);
-        $desired = $contents !== false ? unserialize($contents) : false;
+        $desired = $contents !== false ? unserialize($contents, [
+            'allowed_classes' => [
+                CollectionSchema::class,
+                Validator::class,
+                Index::class,
+                Field::class,
+            ],
+        ]) : false;
         if (!is_array($desired)) {
             throw new RuntimeException(sprintf('Schema dump `%s` is not a valid serialized schema.', $file));
         }

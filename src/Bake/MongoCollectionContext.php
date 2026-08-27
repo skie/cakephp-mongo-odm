@@ -90,11 +90,7 @@ class MongoCollectionContext
      */
     protected function embeddedAssociations(CollectionSchema $schema, BaseCollection $collection): array
     {
-        $dump = [
-            'collection' => [
-                'validator' => $schema->validator()->toArray(),
-            ],
-        ];
+        $dump = ['collection' => $schema];
         $fields = SchemaFields::fromSchema($dump, 'collection');
 
         $embedded = [];

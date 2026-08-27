@@ -13,6 +13,8 @@ use Cake\Datasource\FactoryLocator;
 use Cake\Event\EventManager;
 use Cake\Http\MiddlewareQueue;
 use Cake\Routing\RouteBuilder;
+use Crustum\Mongo\Command\MongoSchemaCacheBuildCommand;
+use Crustum\Mongo\Command\MongoSchemaCacheClearCommand;
 use Crustum\Mongo\Migration\Command\BakeMigrationCommand;
 use Crustum\Mongo\Migration\Command\BakeMigrationDiffCommand;
 use Crustum\Mongo\Migration\Command\BakeMigrationSnapshotCommand;
@@ -115,6 +117,8 @@ class MongoPlugin extends BasePlugin implements ManifestInterface
         $commands->add('mongo migrations diff', DiffCommand::class);
         $commands->add('mongo migrations upgrade', UpgradeCommand::class);
         $commands->add('mongo schema dump', DumpCommand::class);
+        $commands->add('mongo schema_cache build', MongoSchemaCacheBuildCommand::class);
+        $commands->add('mongo schema_cache clear', MongoSchemaCacheClearCommand::class);
         $commands->add('bake mongo_migration', BakeMigrationCommand::class);
         $commands->add('bake mongo_migration_diff', BakeMigrationDiffCommand::class);
         $commands->add('bake mongo_migration_snapshot', BakeMigrationSnapshotCommand::class);

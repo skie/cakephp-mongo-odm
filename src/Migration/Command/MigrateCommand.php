@@ -19,6 +19,7 @@ use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Migration\ManagerFactory;
 use DateTime;
 use LogicException;
+use Override;
 use Throwable;
 
 /**
@@ -33,6 +34,7 @@ class MigrateCommand extends Command
     /**
      * @inheritDoc
      */
+    #[Override]
     public static function getDescription(): string
     {
         return 'Run un-applied migrations.';
@@ -43,6 +45,7 @@ class MigrateCommand extends Command
      *
      * @return string
      */
+    #[Override]
     public static function defaultName(): string
     {
         return 'mongo migrations migrate';
@@ -54,6 +57,7 @@ class MigrateCommand extends Command
      * @param \Cake\Console\ConsoleOptionParser $parser The option parser to configure
      * @return \Cake\Console\ConsoleOptionParser
      */
+    #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
         $parser->setDescription([
@@ -85,6 +89,9 @@ class MigrateCommand extends Command
             'help' => 'The number of migrations to run',
         ])->addOption('fake', [
             'help' => "Mark any migrations selected as run, but don't actually execute them",
+            'boolean' => true,
+        ])->addOption('no-lock', [
+            'help' => 'If present, no lock file will be generated after migrating',
             'boolean' => true,
         ]);
 
@@ -173,6 +180,16 @@ class MigrateCommand extends Command
         $io->comment('All Done. Took ' . sprintf('%.4fs', $end - $start));
         $io->out('');
 
-        return self::CODE_SUCCESS;
+        // Run dump command to generate lock file
+        if (!$args->getOption('no-lock')) {
+            $io->verbose('');
+            $io->verbose('Dumping the current schema of the database to be used while baking a diff');
+            $io->verbose('');
+
+            $newArgs = DumpCommand::extractArgs($args);
+            $exitCode = $this->executeCommand(DumpCommand::class, $newArgs, $io);
+        }
+
+        return $exitCode ?? self::CODE_SUCCESS;
     }
 }

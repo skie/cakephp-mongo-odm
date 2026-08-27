@@ -22,6 +22,7 @@ use Crustum\Mongo\Migration\Migration\ManagerFactory;
 use Crustum\Mongo\Migration\Migration\SchemaDumper;
 use Crustum\Mongo\Migration\Util\PhpArrayPrinter;
 use Crustum\Mongo\Migration\Util\Util;
+use Override;
 use RuntimeException;
 
 /**
@@ -39,6 +40,7 @@ class BakeMigrationSnapshotCommand extends Command
     /**
      * @inheritDoc
      */
+    #[Override]
     public static function getDescription(): string
     {
         return 'Bake a Mongo migration snapshot of the current schema.';
@@ -49,6 +51,7 @@ class BakeMigrationSnapshotCommand extends Command
      *
      * @return string
      */
+    #[Override]
     public static function defaultName(): string
     {
         return 'bake mongo_migration_snapshot';
@@ -60,6 +63,7 @@ class BakeMigrationSnapshotCommand extends Command
      * @param \Cake\Console\ConsoleOptionParser $parser The option parser to configure
      * @return \Cake\Console\ConsoleOptionParser
      */
+    #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
         $parser->setDescription([
@@ -160,7 +164,7 @@ class BakeMigrationSnapshotCommand extends Command
      * Builds the snapshot migration content.
      *
      * @param string $className Migration class name
-     * @param array<string, array<string, mixed>> $schema The dumped schema
+     * @param array<string, \Crustum\Mongo\Database\Schema\CollectionSchema> $schema The dumped schema
      * @return string PHP file content
      */
     protected function buildSnapshot(string $className, array $schema): string
@@ -170,14 +174,14 @@ class BakeMigrationSnapshotCommand extends Command
         foreach ($schema as $name => $definition) {
             $lines[] = sprintf("        \$this->collection('%s')", $name);
 
-            $validator = $definition['validator'] ?? null;
-            if ($validator !== null) {
+            $validator = $definition->validator()->toArray();
+            if ($validator !== []) {
                 $lines[] = '            ->setValidator(' . $printer->print($validator, 2) . ')';
             }
 
-            foreach ($definition['indexes'] ?? [] as $indexName => $indexDef) {
-                $key = $indexDef['key'] ?? [];
-                $options = $indexDef['options'] ?? [];
+            foreach ($definition->indexes() as $indexName => $index) {
+                $key = $index->getKey();
+                $options = $index->createIndexOptions();
                 $options['name'] ??= $indexName;
                 $lines[] = sprintf(
                     '            ->addIndex(%s, %s)',

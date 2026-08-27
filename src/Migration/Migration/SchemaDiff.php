@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Migration\Migration;
 
+use Crustum\Mongo\Database\Schema\CollectionSchema;
+use Crustum\Mongo\Database\Schema\Index;
+
 /**
  * Compares a desired schema (from documents or a dumped file) against the
  * live database and emits the deltas as migration operations.
@@ -16,19 +19,11 @@ class SchemaDiff
      * Returns the operations needed to turn the live database into the
      * desired schema.
      *
-     * The desired schema is a map of collection name → definition:
-     * ```
-     * [
-     *   'articles' => [
-     *     'fields' => [...],
-     *     'indexes' => ['articles_author' => ['key' => ['author_id' => 1], 'options' => []]],
-     *     'validator' => ['$jsonSchema' => [...]],
-     *   ],
-     * ]
-     * ```
+     * The desired and actual schemas are maps of collection name →
+     * `CollectionSchema` object.
      *
-     * @param array<string, array<string, mixed>> $desired The desired schema map
-     * @param array<string, array<string, mixed>> $actual The actual schema map (from introspection)
+     * @param array<string, \Crustum\Mongo\Database\Schema\CollectionSchema> $desired The desired schema map
+     * @param array<string, \Crustum\Mongo\Database\Schema\CollectionSchema> $actual The actual schema map (from introspection)
      * @return list<array{type: string, collection: string, index?: string, name?: string, key?: array<string, mixed>, options?: array<string, mixed>, validator?: array<string, mixed>|null}>
      */
     public function diff(array $desired, array $actual): array
@@ -48,26 +43,26 @@ class SchemaDiff
 
             $actualDef = $actual[$name];
 
-            $desiredValidator = $definition['validator'] ?? null;
-            $actualValidator = $actualDef['validator'] ?? null;
+            $desiredValidator = $definition->validator()->toArray();
+            $actualValidator = $actualDef->validator()->toArray();
             if ($desiredValidator !== $actualValidator) {
                 $operations[] = [
                     'type' => 'setValidator',
                     'collection' => $name,
-                    'validator' => $desiredValidator,
+                    'validator' => $desiredValidator !== [] ? $desiredValidator : null,
                 ];
             }
 
-            $desiredIndexes = $definition['indexes'] ?? [];
-            $actualIndexes = $actualDef['indexes'] ?? [];
+            $desiredIndexes = $definition->indexes();
+            $actualIndexes = $actualDef->indexes();
 
-            foreach ($desiredIndexes as $indexName => $indexDef) {
+            foreach ($desiredIndexes as $indexName => $index) {
                 if (!isset($actualIndexes[$indexName])) {
-                    $operations[] = $this->createIndexOp($name, $indexName, $indexDef);
+                    $operations[] = $this->createIndexOp($name, $indexName, $index);
                 }
             }
 
-            foreach ($actualIndexes as $indexName => $indexDef) {
+            foreach ($actualIndexes as $indexName => $index) {
                 if (!isset($desiredIndexes[$indexName])) {
                     $operations[] = [
                         'type' => 'dropIndex',
@@ -94,20 +89,17 @@ class SchemaDiff
      * Builds the "create collection" operation with validator and indexes.
      *
      * @param string $name Collection name
-     * @param array<string, mixed> $definition Collection definition
+     * @param \Crustum\Mongo\Database\Schema\CollectionSchema $definition Collection schema
      * @return array{type: string, collection: string, options: array<string, mixed>}
      */
-    protected function createCollectionOp(string $name, array $definition): array
+    protected function createCollectionOp(string $name, CollectionSchema $definition): array
     {
-        $options = $definition['options'] ?? [];
-        if (isset($definition['validator'])) {
-            $options['validator'] = $definition['validator'];
-        }
+        $validator = $definition->validator()->toArray();
 
         return [
             'type' => 'createCollection',
             'collection' => $name,
-            'options' => $options,
+            'options' => $validator !== [] ? ['validator' => $validator] : [],
         ];
     }
 
@@ -116,14 +108,14 @@ class SchemaDiff
      * collection definition.
      *
      * @param string $name Collection name
-     * @param array<string, mixed> $definition Collection definition
+     * @param \Crustum\Mongo\Database\Schema\CollectionSchema $definition Collection schema
      * @return list<array{type: string, collection: string, name: string, key: array<string, mixed>, options: array<string, mixed>}>
      */
-    protected function desiredIndexOps(string $name, array $definition): array
+    protected function desiredIndexOps(string $name, CollectionSchema $definition): array
     {
         $ops = [];
-        foreach ($this->desiredIndexes($definition) as $indexName => $indexDef) {
-            $ops[] = $this->createIndexOp($name, $indexName, $indexDef);
+        foreach ($definition->indexes() as $indexName => $index) {
+            $ops[] = $this->createIndexOp($name, $indexName, $index);
         }
 
         return $ops;
@@ -134,28 +126,19 @@ class SchemaDiff
      *
      * @param string $name Collection name
      * @param string $indexName Index name
-     * @param array<string, mixed> $indexDef Index definition
+     * @param \Crustum\Mongo\Database\Schema\Index $index Index object
      * @return array{type: string, collection: string, name: string, key: array<string, mixed>, options: array<string, mixed>}
      */
-    protected function createIndexOp(string $name, string $indexName, array $indexDef): array
+    protected function createIndexOp(string $name, string $indexName, Index $index): array
     {
+        $options = $index->createIndexOptions();
+
         return [
             'type' => 'createIndex',
             'collection' => $name,
             'name' => $indexName,
-            'key' => $indexDef['key'] ?? [],
-            'options' => $indexDef['options'] ?? [],
+            'key' => $index->getKey(),
+            'options' => $options,
         ];
-    }
-
-    /**
-     * Returns the desired index map keyed by index name.
-     *
-     * @param array<string, mixed> $definition Collection definition
-     * @return array<string, array<string, mixed>>
-     */
-    protected function desiredIndexes(array $definition): array
-    {
-        return $definition['indexes'] ?? [];
     }
 }

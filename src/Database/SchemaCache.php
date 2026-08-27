@@ -93,7 +93,15 @@ class SchemaCache
             }
 
             if (Cache::getConfig($cacheConfigName) === null) {
-                Cache::setConfig($cacheConfigName, ['className' => 'Array']);
+                $cachePath = (defined('CACHE') ? CACHE : sys_get_temp_dir() . '/cakephp/')
+                    . 'collections' . DIRECTORY_SEPARATOR;
+
+                Cache::setConfig($cacheConfigName, [
+                    'className' => 'File',
+                    'path' => $cachePath,
+                    'prefix' => 'mongo_schema_',
+                    'serialize' => true,
+                ]);
             }
 
             $connection->cacheMetadata($cacheConfigName);

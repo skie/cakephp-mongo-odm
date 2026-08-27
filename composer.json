@@ -1,6 +1,6 @@
 {
-    "name": "crustum/mongo",
-    "description": "Mongo plugin for CakePHP",
+    "name": "crustum/cakephp-mongo-odm",
+    "description": "Mongo ODM layer for CakePHP",
     "type": "cakephp-plugin",
     "license": "MIT",
     "keywords": [
@@ -15,7 +15,7 @@
         }
     ],
     "require": {
-        "php": ">=8.2",
+        "php": ">=8.4",
         "cakephp/cakephp": "^5.4",
         "cakephp/bake": "^3.7",
         "crustum/plugin-manifest": "^1.0",

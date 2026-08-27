@@ -19,6 +19,7 @@ use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Migration\ManagerFactory;
 use Crustum\Mongo\Migration\Migration\SchemaDumper;
+use Override;
 use RuntimeException;
 
 /**
@@ -40,6 +41,7 @@ class DumpCommand extends Command
     /**
      * @inheritDoc
      */
+    #[Override]
     public static function getDescription(): string
     {
         return 'Dump the current Mongo schema to schema-dump-mongo.lock.';
@@ -50,9 +52,40 @@ class DumpCommand extends Command
      *
      * @return string
      */
+    #[Override]
     public static function defaultName(): string
     {
         return 'mongo schema dump';
+    }
+
+    /**
+     * Extract options for the dump command from another migrations option parser.
+     *
+     * @param \Cake\Console\Arguments $args The source arguments.
+     * @return list<string>
+     */
+    public static function extractArgs(Arguments $args): array
+    {
+        $newArgs = [];
+        $connection = $args->getOption('connection');
+        if (is_string($connection) && $connection !== '') {
+            $newArgs[] = '-c';
+            $newArgs[] = $connection;
+        }
+
+        $plugin = $args->getOption('plugin');
+        if (is_string($plugin) && $plugin !== '') {
+            $newArgs[] = '-p';
+            $newArgs[] = $plugin;
+        }
+
+        $source = $args->getOption('source');
+        if (is_string($source) && $source !== '') {
+            $newArgs[] = '-s';
+            $newArgs[] = $source;
+        }
+
+        return $newArgs;
     }
 
     /**
@@ -61,6 +94,7 @@ class DumpCommand extends Command
      * @param \Cake\Console\ConsoleOptionParser $parser The option parser to configure
      * @return \Cake\Console\ConsoleOptionParser
      */
+    #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
         $parser->setDescription([

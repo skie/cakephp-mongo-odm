@@ -6,6 +6,7 @@ namespace Crustum\Mongo\Test\TestCase\Migration;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Connection;
+use Crustum\Mongo\Database\Schema\CollectionSchema;
 use Crustum\Mongo\Database\Schema\SchemaManager;
 use Crustum\Mongo\Migration\Migration\SchemaDumper;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -68,7 +69,7 @@ class SchemaDumperTest extends TestCase
     }
 
     /**
-     * Test dumpCollection returns the validator and indexes of a collection.
+     * Test dumpCollection returns a CollectionSchema with validator and indexes.
      *
      * @return void
      */
@@ -90,14 +91,13 @@ class SchemaDumperTest extends TestCase
         $this->manager->createCollection($name, ['validator' => $validator]);
         $this->manager->createIndex($name, ['author_id' => 1]);
 
-        $definition = $this->dumper->dumpCollection($name);
+        $schema = $this->dumper->dumpCollection($name);
 
-        $this->assertArrayHasKey('validator', $definition);
-        $this->assertSame($validator, $definition['validator']);
-        $this->assertArrayHasKey('indexes', $definition);
-        $this->assertArrayHasKey('author_id_1', $definition['indexes']);
-        $this->assertSame(['author_id' => 1], $definition['indexes']['author_id_1']['key']);
-        $this->assertArrayNotHasKey('_id', $definition['indexes']);
+        $this->assertInstanceOf(CollectionSchema::class, $schema);
+        $this->assertSame($validator, $schema->validator()->toArray());
+        $this->assertArrayHasKey('author_id_1', $schema->indexes());
+        $this->assertSame(['author_id' => 1], $schema->indexes()['author_id_1']->getKey());
+        $this->assertArrayNotHasKey('_id', $schema->indexes());
     }
 
     /**
@@ -117,6 +117,10 @@ class SchemaDumperTest extends TestCase
         $this->assertArrayHasKey($name, $schema);
         $this->assertArrayNotHasKey('cake_migrations', $schema);
         $this->assertArrayNotHasKey('_seeds', $schema);
+
+        foreach ($schema as $collectionSchema) {
+            $this->assertInstanceOf(CollectionSchema::class, $collectionSchema);
+        }
     }
 
     /**
@@ -130,8 +134,9 @@ class SchemaDumperTest extends TestCase
         $this->created[] = $name;
         $this->manager->createCollection($name);
 
-        $definition = $this->dumper->dumpCollection($name);
+        $schema = $this->dumper->dumpCollection($name);
 
-        $this->assertArrayNotHasKey('indexes', $definition);
+        $this->assertInstanceOf(CollectionSchema::class, $schema);
+        $this->assertEmpty($schema->indexes());
     }
 }

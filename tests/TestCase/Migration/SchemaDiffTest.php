@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\Migration;
 
 use Cake\TestSuite\TestCase;
+use Crustum\Mongo\Database\Schema\CollectionSchema;
+use Crustum\Mongo\Database\Schema\Validator;
 use Crustum\Mongo\Migration\Migration\SchemaDiff;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -31,32 +33,28 @@ class SchemaDiffTest extends TestCase
     }
 
     /**
-     * Returns a sample articles collection definition.
+     * Returns a sample articles collection schema.
      *
-     * @return array<string, mixed>
+     * @return \Crustum\Mongo\Database\Schema\CollectionSchema
      */
-    protected function articlesDefinition(): array
+    protected function articlesSchema(): CollectionSchema
     {
-        return [
-            'mig_articles' => [
-                'validator' => [
-                    '$jsonSchema' => [
-                        'bsonType' => 'object',
-                        'properties' => [
-                            'title' => ['bsonType' => 'string'],
-                            'author_id' => ['bsonType' => 'objectId'],
-                        ],
-                        'additionalProperties' => true,
-                    ],
+        $schema = new CollectionSchema('mig_articles');
+        $schema->setValidator(new Validator([
+            '$jsonSchema' => [
+                'bsonType' => 'object',
+                'properties' => [
+                    'title' => ['bsonType' => 'string'],
+                    'author_id' => ['bsonType' => 'objectId'],
                 ],
-                'indexes' => [
-                    'author_id_1' => [
-                        'key' => ['author_id' => 1],
-                        'options' => [],
-                    ],
-                ],
+                'additionalProperties' => true,
             ],
-        ];
+        ]));
+        $schema->addIndex('author_id_1', [
+            'key' => ['author_id' => 1],
+        ]);
+
+        return $schema;
     }
 
     /**
@@ -66,7 +64,7 @@ class SchemaDiffTest extends TestCase
      */
     public function testNoDifferences(): void
     {
-        $desired = $this->articlesDefinition();
+        $desired = ['mig_articles' => $this->articlesSchema()];
         $actual = $desired;
 
         $this->assertSame([], $this->diff->diff($desired, $actual));
@@ -80,7 +78,7 @@ class SchemaDiffTest extends TestCase
      */
     public function testCreateCollection(): void
     {
-        $desired = $this->articlesDefinition();
+        $desired = ['mig_articles' => $this->articlesSchema()];
 
         $operations = $this->diff->diff($desired, []);
 
@@ -88,7 +86,10 @@ class SchemaDiffTest extends TestCase
 
         $this->assertSame('createCollection', $operations[0]['type']);
         $this->assertSame('mig_articles', $operations[0]['collection']);
-        $this->assertSame($desired['mig_articles']['validator'], $operations[0]['options']['validator']);
+        $this->assertSame(
+            $this->articlesSchema()->validator()->toArray(),
+            $operations[0]['options']['validator'],
+        );
 
         $this->assertSame('createIndex', $operations[1]['type']);
         $this->assertSame('author_id_1', $operations[1]['name']);
@@ -103,7 +104,7 @@ class SchemaDiffTest extends TestCase
      */
     public function testCreateCollectionEmitsIndexOps(): void
     {
-        $desired = $this->articlesDefinition();
+        $desired = ['mig_articles' => $this->articlesSchema()];
 
         $operations = $this->diff->diff($desired, []);
 
@@ -124,16 +125,34 @@ class SchemaDiffTest extends TestCase
      */
     public function testValidatorChange(): void
     {
-        $desired = $this->articlesDefinition();
-        $actual = $desired;
-        $actual['mig_articles']['validator']['$jsonSchema']['properties']['slug'] = ['bsonType' => 'string'];
+        $desired = ['mig_articles' => $this->articlesSchema()];
+
+        $actualSchema = new CollectionSchema('mig_articles');
+        $actualSchema->setValidator(new Validator([
+            '$jsonSchema' => [
+                'bsonType' => 'object',
+                'properties' => [
+                    'title' => ['bsonType' => 'string'],
+                    'author_id' => ['bsonType' => 'objectId'],
+                    'slug' => ['bsonType' => 'string'],
+                ],
+                'additionalProperties' => true,
+            ],
+        ]));
+        $actualSchema->addIndex('author_id_1', [
+            'key' => ['author_id' => 1],
+        ]);
+        $actual = ['mig_articles' => $actualSchema];
 
         $operations = $this->diff->diff($desired, $actual);
 
         $this->assertCount(1, $operations);
         $this->assertSame('setValidator', $operations[0]['type']);
         $this->assertSame('mig_articles', $operations[0]['collection']);
-        $this->assertSame($desired['mig_articles']['validator'], $operations[0]['validator']);
+        $this->assertSame(
+            $this->articlesSchema()->validator()->toArray(),
+            $operations[0]['validator'],
+        );
     }
 
     /**
@@ -143,9 +162,20 @@ class SchemaDiffTest extends TestCase
      */
     public function testAddIndex(): void
     {
-        $desired = $this->articlesDefinition();
-        $actual = $desired;
-        unset($actual['mig_articles']['indexes']['author_id_1']);
+        $desired = ['mig_articles' => $this->articlesSchema()];
+
+        $actualSchema = new CollectionSchema('mig_articles');
+        $actualSchema->setValidator(new Validator([
+            '$jsonSchema' => [
+                'bsonType' => 'object',
+                'properties' => [
+                    'title' => ['bsonType' => 'string'],
+                    'author_id' => ['bsonType' => 'objectId'],
+                ],
+                'additionalProperties' => true,
+            ],
+        ]));
+        $actual = ['mig_articles' => $actualSchema];
 
         $operations = $this->diff->diff($desired, $actual);
 
@@ -163,12 +193,26 @@ class SchemaDiffTest extends TestCase
      */
     public function testDropIndex(): void
     {
-        $desired = $this->articlesDefinition();
-        $actual = $desired;
-        $actual['mig_articles']['indexes']['legacy_slug_1'] = [
+        $desired = ['mig_articles' => $this->articlesSchema()];
+
+        $actualSchema = new CollectionSchema('mig_articles');
+        $actualSchema->setValidator(new Validator([
+            '$jsonSchema' => [
+                'bsonType' => 'object',
+                'properties' => [
+                    'title' => ['bsonType' => 'string'],
+                    'author_id' => ['bsonType' => 'objectId'],
+                ],
+                'additionalProperties' => true,
+            ],
+        ]));
+        $actualSchema->addIndex('author_id_1', [
+            'key' => ['author_id' => 1],
+        ]);
+        $actualSchema->addIndex('legacy_slug_1', [
             'key' => ['slug' => 1],
-            'options' => [],
-        ];
+        ]);
+        $actual = ['mig_articles' => $actualSchema];
 
         $operations = $this->diff->diff($desired, $actual);
 
@@ -185,9 +229,8 @@ class SchemaDiffTest extends TestCase
      */
     public function testDropCollection(): void
     {
-        $actual = [
-            'legacy' => ['validator' => null, 'indexes' => []],
-        ];
+        $actualSchema = new CollectionSchema('legacy');
+        $actual = ['legacy' => $actualSchema];
 
         $operations = $this->diff->diff([], $actual);
 
@@ -203,15 +246,18 @@ class SchemaDiffTest extends TestCase
      */
     public function testMixedOperations(): void
     {
-        $desired = $this->articlesDefinition();
-        $desired['posts'] = [
-            'validator' => null,
-            'indexes' => [],
-        ];
-        $actual = $this->articlesDefinition();
-        unset($actual['mig_articles']['indexes']['author_id_1']);
-        $actual['mig_articles']['validator'] = null;
-        $actual['legacy'] = ['validator' => null, 'indexes' => []];
+        $desired = ['mig_articles' => $this->articlesSchema()];
+
+        $postsSchema = new CollectionSchema('posts');
+        $desired['posts'] = $postsSchema;
+
+        $actualSchema = new CollectionSchema('mig_articles');
+        $actualSchema->setValidator(new Validator());
+
+        $actual = ['mig_articles' => $actualSchema];
+
+        $legacySchema = new CollectionSchema('legacy');
+        $actual['legacy'] = $legacySchema;
 
         $operations = $this->diff->diff($desired, $actual);
 
