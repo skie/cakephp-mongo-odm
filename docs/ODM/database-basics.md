@@ -1,5 +1,28 @@
 # Database Basics
 
+> ### PENDING
+>
+> Snippet verification (plan doc 52, batch B0-revisit, 2026-09-04): 35/48 fences
+> green on `test_mongo_db` (31/31 tests, 0 errors, 0 warnings; 6 lint-only +
+> 7 runtime-incomplete by design). Round 1 (B0) was 30/48 with 10 fails in
+> 7 tests — all closed by the query-builder-era harness, no doc edits needed
+> except none. Fixed during verification (src): `Database\ResultSet` never
+> buffered single-pass cursor rows, so `first()` + `count()` + `toArray()` on
+> one result set died with "Cannot rewind a generator that was already run"
+> (test `Database\ResultSetTest`, red-green proven) — caught by
+> `interacting-with-results#1`. Harness upgrades applied here:
+> `App\`-import twin rewrite (`App\Model\Enum\ArticleStatus` → the identical
+> `TestApp` twin, header + guard — closed `enum-type#2/#3`); kind-aware
+> replay prefers collection-carrying select builders (closed
+> `fetching-rows#1` `$collectionName is invalid`); select-shape list extended
+> (`setSelectTypeMap`, `distinct`, `formatResults`, `contain`, `groupBy`,
+> `orderBy`, `limit` — closed `result-casting-decorators#1`
+> `DeleteQuery::select()`). Residual incomplete: 5× global bootstrap config
+> (`ConnectionManager`/`Log::setConfig` — correctly never executed),
+> `adding-custom-types#2` (type declaration fragment), `aftercommit#1`
+> (`$this->mailer` controller context). No API divergence found. Remove this
+> banner when all A/B fences are green or explicitly allowlisted.
+
 The `Crustum/Mongo` plugin's database access layer (`Crustum\Mongo\Database`) abstracts and
 provides help with most aspects of dealing with MongoDB: keeping connections to
 the server, building queries, preventing injection through typed value casting,

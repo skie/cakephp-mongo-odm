@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Database;
 
 use Crustum\Mongo\Database\Expression\FunctionExpression;
+use Crustum\Mongo\Database\Expression\IdentifierExpression;
 
 /**
  * MongoDB aggregation "functions" builder.
@@ -244,13 +245,19 @@ class FunctionsBuilder
     /**
      * Extracts a date part (`year`, `month`, `dayOfMonth`, `dayOfWeek`, …).
      *
+     * Mongo date operators take `{date: <expression>}`, not a bare operand;
+     * an `IdentifierExpression` renders to its `$field` path form.
+     *
      * @param string $part The date part
      * @param mixed $expression The date expression
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
      */
     public function extract(string $part, mixed $expression): FunctionExpression
     {
-        return new FunctionExpression('$' . $part, [$expression]);
+        if ($expression instanceof IdentifierExpression) {
+            $expression = '$' . $expression->getIdentifier();
+        }
+        return new FunctionExpression('$' . $part, [['date' => $expression]]);
     }
 
     /**
@@ -290,7 +297,7 @@ class FunctionsBuilder
      */
     public function dayOfWeek(mixed $expression): FunctionExpression
     {
-        return new FunctionExpression('$dayOfWeek', [$expression]);
+        return $this->extract('dayOfWeek', $expression);
     }
 
     /**

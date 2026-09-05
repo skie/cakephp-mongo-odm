@@ -33,7 +33,7 @@ inspect the data returned by the ODM.
 - `debug($query)` Shows the compiled Mongo filter/pipeline and options, does not show results.
 - `sql($query)` Shows the compiled query in a Mongo-readable form (filter, projection, sort, pipeline stages).
 - `debug($query->all())` Shows the ResultSet properties (not the results).
-- `debug($query->toList())` Show results in an array.
+- `debug($query->all()->toList())` Show results in an array.
 - `debug(iterator_to_array($query))` Shows query results in an array format.
 - `debug(json_encode($query, JSON_PRETTY_PRINT))` More human readable results.
 - `debug($query->first())` Show the properties of a single document.
@@ -870,7 +870,7 @@ $query = $articles->find()
 > If you use `innerJoinWith()` and want to `select()` fields from that association,
 > you need to use an alias for the field:
 >
-> ``` php
+> ```php
 > $query
 >     ->select(['country_name' => 'Countries.name'])
 >     ->innerJoinWith('Countries');

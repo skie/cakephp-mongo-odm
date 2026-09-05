@@ -25,6 +25,34 @@ paths and operator/function names, see
 > marked *pending doc 50*. Samples still need to run against a live
 > `test_mongo_db` before this banner is removed (see
 > `docs/working-memory-docs/56-query-builder-analysis.md`).
+>
+> Snippet verification (plan doc 52, batch B1, 2026-09-04): 92/107 fences green
+> on `test_mongo_db` (49/49 tests, 0 errors, 0 warnings; 7 lint-only +
+> 8 runtime-incomplete by design). The harness declares narrative vars
+> in-test (`// harness-declared`, docs untouched) instead of WARNING-failing
+> them. Fixed during verification: missing `;` in a `find('list')` sample;
+> `'$rowNumber'` → `'$documentNumber'` (no such Mongo operator — caught only
+> because the harness executes queries); `setConjunction()` orphaning stored
+> conditions (src fix + test); `$query->toList()` in two samples (no such
+> query method in cake — `toList()` lives only on collections — rewritten to
+> `$query->all()->toList()`; a briefly-added `SelectQuery::toList()` was
+> removed again for the same reason); `extract()`/`datePart()`/`dayOfWeek()` built `$year: <expr>` while
+> Mongo requires `$year: {date: <expr>}` (src fix + test — caught by
+> `using-identifiers-in-expressions#1`); `intersections#1` + `except#1` used
+> `$query` inside their own definition closure (temporal dead zone —
+> rewritten cake-way to `$q->expr()->equalFields(...)`, the supported
+> field-to-field path; the array-form `identifier()` value is not one).
+> `$articlesCollection` is an in-page alias for the articles collection
+> (never assigned — doc wart, mapped by the harness). `subqueries` needs the
+> `Comments` association: the locator never auto-resolves TestApp collection
+> classes, so the harness attaches it in-test (`// harness-attached`,
+> the ContainOptionsTest convention — a shared-schema `hasMany` was tried
+> and reverted, it breaks the `Valid associations are:` assertion in
+> BaseCollectionTest). `sql-injection-prevention#3` (`func()->{$userData}`)
+> is incomplete by design (dynamic operator from user input cannot execute).
+> Note: `coalesce()` takes an array in cake too — the doc is a correct port;
+> the chain conflict was a harness artifact (one `$userData` shape per
+> snippet in-doc, merged by chaining), closed by kind-aware replay.
 
 ## The SelectQuery Object
 
@@ -172,7 +200,7 @@ You can also get a key-value list out of a query result:
 ```php
 $list = $articles->find('list')->all();
 foreach ($list as $id => $title) {
-    echo "$id : $title"
+    echo "$id : $title";
 }
 ```
 
@@ -555,7 +583,7 @@ is called hydration. If you wish to disable this process you can do this:
 ```php
 $query = $articles->find();
 $query->enableHydration(false); // Results as arrays instead of documents
-$result = $query->toList(); // Execute the query and return the array
+$result = $query->all()->toList(); // Execute the query and return the array
 ```
 
 After executing those lines, your result should look similar to this:
@@ -1693,7 +1721,7 @@ into the other collection plus a `$match` on the foreign key:
 ```php
 $query = $articles->find()
     ->leftJoin('PublishedArticles', function ($q) {
-        return $q->where(['PublishedArticles.article_id' => $query->identifier('articles._id')]);
+        return $q->where($q->expr()->equalFields('articles._id', 'PublishedArticles.article_id'));
     })
     ->where(['PublishedArticles._id IS NOT' => null]);
 ```
@@ -1706,7 +1734,7 @@ query. Express with a `$lookup` plus a `$match` on the missing foreign key:
 ```php
 $query = $articles->find()
     ->leftJoin('PublishedArticles', function ($q) {
-        return $q->where(['PublishedArticles.article_id' => $query->identifier('articles._id')]);
+        return $q->where($q->expr()->equalFields('articles._id', 'PublishedArticles.article_id'));
     })
     ->where(['PublishedArticles._id IS' => null]);
 ```
@@ -1760,7 +1788,7 @@ $query->window(
         ->partitionBy('$Comments.article_id')
         ->sortBy(['Comments.created' => 1])
         ->output('oldest_comment', ['$first' => '$Comments.created'])
-        ->output('row', ['$rowNumber' => (object)[]]),
+        ->output('row', ['$documentNumber' => (object)[]]),
 );
 ```
 

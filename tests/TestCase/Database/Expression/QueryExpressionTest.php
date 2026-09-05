@@ -140,6 +140,21 @@ class QueryExpressionTest extends TestCase
     }
 
     /**
+     * Switching conjunction must move already-stored conditions instead of
+     * orphaning them (previously compiled to `[]` with an
+     * "Undefined array key" warning).
+     *
+     * @return void
+     */
+    public function testConjunctionSwitchKeepsConditions(): void
+    {
+        $expression = new QueryExpression(['a' => 1]);
+        $expression->setConjunction('$or');
+        $this->assertSame('$or', $expression->getConjunction());
+        $this->assertSame(['$or' => [['a' => 1]]], $expression->getConditions());
+    }
+
+    /**
      * Test the eq()/notEq() helpers compile comparisons.
      *
      * @return void

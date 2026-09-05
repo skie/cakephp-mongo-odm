@@ -49,12 +49,25 @@ class QueryExpression extends AbstractExpression implements Countable
     /**
      * Changes the conjunction for the conditions at this level of the expression tree.
      *
+     * Already-stored conditions move under the new conjunction: the
+     * conjunction only decides how the level's conditions are joined, so
+     * switching it must never orphan (and silently drop) them.
+     *
      * @param string $conjunction Value to be used for joining conditions
      * @return $this
      */
     public function setConjunction(string $conjunction): static
     {
-        $this->conjunction = $conjunction;
+        if ($conjunction !== $this->conjunction) {
+            $existing = [];
+            foreach ($this->conditions as $conds) {
+                foreach ($conds as $condition) {
+                    $existing[] = $condition;
+                }
+            }
+            $this->conditions = [$conjunction => $existing];
+            $this->conjunction = $conjunction;
+        }
 
         return $this;
     }

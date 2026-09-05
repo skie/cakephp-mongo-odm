@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Test\TestCase\Database\Expression;
 
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Expression\FunctionExpression;
+use Crustum\Mongo\Database\Expression\IdentifierExpression;
 use Crustum\Mongo\Database\FunctionsBuilder;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -133,19 +134,23 @@ class FunctionsBuilderTest extends TestCase
             $this->functions->dateAdd('$installed', 'day', 30)->getConditions(),
         );
         $this->assertSame(
-            ['$year' => '$created'],
+            ['$year' => ['date' => '$created']],
             $this->functions->extract('year', '$created')->getConditions(),
         );
         $this->assertSame(
-            ['$dayOfWeek' => '$created'],
+            ['$year' => ['date' => '$created']],
+            $this->functions->extract('year', new IdentifierExpression('created'))->getConditions(),
+        );
+        $this->assertSame(
+            ['$dayOfWeek' => ['date' => '$created']],
             $this->functions->dayOfWeek('$created')->getConditions(),
         );
         $this->assertSame(
-            ['$dayOfWeek' => '$created'],
+            ['$dayOfWeek' => ['date' => '$created']],
             $this->functions->weekday('$created')->getConditions(),
         );
         $this->assertSame(
-            ['$year' => '$created'],
+            ['$year' => ['date' => '$created']],
             $this->functions->datePart('year', '$created')->getConditions(),
         );
     }

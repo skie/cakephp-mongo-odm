@@ -91,6 +91,24 @@ Initial release of `crustum/mongo` (`Crustum\Mongo`).
   all `Model.*` event names, and drops same-namespace base-test imports.
 
 ### Fixed
+- **`Database\ResultSet` buffers single-pass cursor rows** — combining
+  `first()` / `count()` / `toArray()` on one result set died with "Cannot
+  rewind a generator that was already run". Rows are buffered via
+  `BufferedIterator` on construction (mirrors `ODM\ResultSet`). New
+  `tests/TestCase/Database/ResultSetTest.php` (red-green proven). Found by
+  doc-52 snippet verification
+  (`database-basics#interacting-with-results#1`).
+- **`Database\FunctionsBuilder::extract()`/`datePart()`/`dayOfWeek()` emit
+  `{date: <expression>}`** — Mongo date operators (`$year`, `$dayOfWeek`, …)
+  require the `{date:}` wrapper; the builder rendered a bare operand, which
+  the server rejects ("missing 'date' argument"). `IdentifierExpression`
+  args render to their `$field` path. Found by doc-52 snippet verification
+  (`query-builder#using-identifiers-in-expressions#1`).
+- **`Database\Expression\QueryExpression::setConjunction()` keeps stored
+  conditions** — switching conjunction used to orphan already-added conditions
+  (compile read a missing key: "Undefined array key" warning + silently empty
+  result). Conditions now move under the new conjunction. Found by doc-52
+  snippet verification (`expr([...])->setConjunction('$or')`).
 - **`Database\Aggregation\Stage\Search` emits valid `$search` wire format** —
   `getExpression()` no longer wraps the Atlas operators under a bogus `search`
   key; the operator document (`text`, `compound`, …) is emitted directly with
