@@ -445,6 +445,124 @@ abstract class Stage
     }
 
     /**
+     * Add a $documents stage
+     *
+     * @param list<array<string, mixed>> $documents The literal documents
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\Documents
+     */
+    public function documents(array $documents = []): Documents
+    {
+        return $this->builder->documents($documents);
+    }
+
+    /**
+     * Add a $searchMeta stage
+     *
+     * @param array<string, mixed> $spec The searchMeta specification
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\SearchMeta
+     */
+    public function searchMeta(array $spec): SearchMeta
+    {
+        return $this->builder->searchMeta($spec);
+    }
+
+    /**
+     * Add a $changeStream stage
+     *
+     * @param array<string, mixed> $options The change stream options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ChangeStream
+     */
+    public function changeStream(array $options = []): ChangeStream
+    {
+        return $this->builder->changeStream($options);
+    }
+
+    /**
+     * Add a $currentOp stage
+     *
+     * @param array<string, mixed> $options The currentOp options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\CurrentOp
+     */
+    public function currentOp(array $options = []): CurrentOp
+    {
+        return $this->builder->currentOp($options);
+    }
+
+    /**
+     * Add a $planCacheStats stage
+     *
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\PlanCacheStats
+     */
+    public function planCacheStats(): PlanCacheStats
+    {
+        return $this->builder->planCacheStats();
+    }
+
+    /**
+     * Add a $changeStreamSplitLargeEvent stage
+     *
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ChangeStreamSplitLargeEvent
+     */
+    public function changeStreamSplitLargeEvent(): ChangeStreamSplitLargeEvent
+    {
+        return $this->builder->changeStreamSplitLargeEvent();
+    }
+
+    /**
+     * Add a $listLocalSessions stage
+     *
+     * @param array<string, mixed> $options The stage options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ListLocalSessions
+     */
+    public function listLocalSessions(array $options = []): ListLocalSessions
+    {
+        return $this->builder->listLocalSessions($options);
+    }
+
+    /**
+     * Add a $listSessions stage
+     *
+     * @param array<string, mixed> $options The stage options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ListSessions
+     */
+    public function listSessions(array $options = []): ListSessions
+    {
+        return $this->builder->listSessions($options);
+    }
+
+    /**
+     * Add a $listSampledQueries stage
+     *
+     * @param array<string, mixed> $options The stage options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ListSampledQueries
+     */
+    public function listSampledQueries(array $options = []): ListSampledQueries
+    {
+        return $this->builder->listSampledQueries($options);
+    }
+
+    /**
+     * Add a $listSearchIndexes stage
+     *
+     * @param array<string, mixed> $options The stage options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ListSearchIndexes
+     */
+    public function listSearchIndexes(array $options = []): ListSearchIndexes
+    {
+        return $this->builder->listSearchIndexes($options);
+    }
+
+    /**
+     * Add a $shardedDataDistribution stage
+     *
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ShardedDataDistribution
+     */
+    public function shardedDataDistribution(): ShardedDataDistribution
+    {
+        return $this->builder->shardedDataDistribution();
+    }
+
+    /**
      * Add a custom stage
      *
      * @param string                        $operator The stage operator (e.g. '$limit', '$skip')

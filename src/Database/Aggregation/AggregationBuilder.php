@@ -6,9 +6,13 @@ namespace Crustum\Mongo\Database\Aggregation;
 use Crustum\Mongo\Database\Aggregation\Stage\AddFields;
 use Crustum\Mongo\Database\Aggregation\Stage\Bucket;
 use Crustum\Mongo\Database\Aggregation\Stage\BucketAuto;
+use Crustum\Mongo\Database\Aggregation\Stage\ChangeStream;
+use Crustum\Mongo\Database\Aggregation\Stage\ChangeStreamSplitLargeEvent;
 use Crustum\Mongo\Database\Aggregation\Stage\CollStats;
 use Crustum\Mongo\Database\Aggregation\Stage\Count;
+use Crustum\Mongo\Database\Aggregation\Stage\CurrentOp;
 use Crustum\Mongo\Database\Aggregation\Stage\Densify;
+use Crustum\Mongo\Database\Aggregation\Stage\Documents;
 use Crustum\Mongo\Database\Aggregation\Stage\Facet;
 use Crustum\Mongo\Database\Aggregation\Stage\Fill;
 use Crustum\Mongo\Database\Aggregation\Stage\GeoNear;
@@ -16,10 +20,15 @@ use Crustum\Mongo\Database\Aggregation\Stage\GraphLookup;
 use Crustum\Mongo\Database\Aggregation\Stage\Group;
 use Crustum\Mongo\Database\Aggregation\Stage\IndexStats;
 use Crustum\Mongo\Database\Aggregation\Stage\Limit;
+use Crustum\Mongo\Database\Aggregation\Stage\ListLocalSessions;
+use Crustum\Mongo\Database\Aggregation\Stage\ListSampledQueries;
+use Crustum\Mongo\Database\Aggregation\Stage\ListSearchIndexes;
+use Crustum\Mongo\Database\Aggregation\Stage\ListSessions;
 use Crustum\Mongo\Database\Aggregation\Stage\Lookup;
 use Crustum\Mongo\Database\Aggregation\Stage\MatchStage;
 use Crustum\Mongo\Database\Aggregation\Stage\Merge;
 use Crustum\Mongo\Database\Aggregation\Stage\Out;
+use Crustum\Mongo\Database\Aggregation\Stage\PlanCacheStats;
 use Crustum\Mongo\Database\Aggregation\Stage\Project;
 use Crustum\Mongo\Database\Aggregation\Stage\RawStage;
 use Crustum\Mongo\Database\Aggregation\Stage\Redact;
@@ -27,8 +36,10 @@ use Crustum\Mongo\Database\Aggregation\Stage\ReplaceRoot;
 use Crustum\Mongo\Database\Aggregation\Stage\ReplaceWith;
 use Crustum\Mongo\Database\Aggregation\Stage\Sample;
 use Crustum\Mongo\Database\Aggregation\Stage\Search;
+use Crustum\Mongo\Database\Aggregation\Stage\SearchMeta;
 use Crustum\Mongo\Database\Aggregation\Stage\Set;
 use Crustum\Mongo\Database\Aggregation\Stage\SetWindowFields;
+use Crustum\Mongo\Database\Aggregation\Stage\ShardedDataDistribution;
 use Crustum\Mongo\Database\Aggregation\Stage\Skip;
 use Crustum\Mongo\Database\Aggregation\Stage\Sort;
 use Crustum\Mongo\Database\Aggregation\Stage\SortByCount;
@@ -433,6 +444,124 @@ class AggregationBuilder
     public function sortByCount(array|string $expression): SortByCount
     {
         return $this->pipeline->addStage(new SortByCount($this, $expression));
+    }
+
+    /**
+     * Add a $documents stage.
+     *
+     * @param list<array<string, mixed>> $documents The literal documents
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\Documents
+     */
+    public function documents(array $documents = []): Documents
+    {
+        return $this->pipeline->addStage(new Documents($this, $documents));
+    }
+
+    /**
+     * Add a $searchMeta stage.
+     *
+     * @param array<string, mixed> $spec The searchMeta specification
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\SearchMeta
+     */
+    public function searchMeta(array $spec): SearchMeta
+    {
+        return $this->pipeline->addStage(new SearchMeta($this, $spec));
+    }
+
+    /**
+     * Add a $changeStream stage.
+     *
+     * @param array<string, mixed> $options The change stream options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ChangeStream
+     */
+    public function changeStream(array $options = []): ChangeStream
+    {
+        return $this->pipeline->addStage(new ChangeStream($this, $options));
+    }
+
+    /**
+     * Add a $currentOp stage.
+     *
+     * @param array<string, mixed> $options The currentOp options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\CurrentOp
+     */
+    public function currentOp(array $options = []): CurrentOp
+    {
+        return $this->pipeline->addStage(new CurrentOp($this, $options));
+    }
+
+    /**
+     * Add a $planCacheStats stage.
+     *
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\PlanCacheStats
+     */
+    public function planCacheStats(): PlanCacheStats
+    {
+        return $this->pipeline->addStage(new PlanCacheStats($this));
+    }
+
+    /**
+     * Add a $changeStreamSplitLargeEvent stage.
+     *
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ChangeStreamSplitLargeEvent
+     */
+    public function changeStreamSplitLargeEvent(): ChangeStreamSplitLargeEvent
+    {
+        return $this->pipeline->addStage(new ChangeStreamSplitLargeEvent($this));
+    }
+
+    /**
+     * Add a $listLocalSessions stage.
+     *
+     * @param array<string, mixed> $options The stage options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ListLocalSessions
+     */
+    public function listLocalSessions(array $options = []): ListLocalSessions
+    {
+        return $this->pipeline->addStage(new ListLocalSessions($this, $options));
+    }
+
+    /**
+     * Add a $listSessions stage.
+     *
+     * @param array<string, mixed> $options The stage options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ListSessions
+     */
+    public function listSessions(array $options = []): ListSessions
+    {
+        return $this->pipeline->addStage(new ListSessions($this, $options));
+    }
+
+    /**
+     * Add a $listSampledQueries stage.
+     *
+     * @param array<string, mixed> $options The stage options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ListSampledQueries
+     */
+    public function listSampledQueries(array $options = []): ListSampledQueries
+    {
+        return $this->pipeline->addStage(new ListSampledQueries($this, $options));
+    }
+
+    /**
+     * Add a $listSearchIndexes stage.
+     *
+     * @param array<string, mixed> $options The stage options
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ListSearchIndexes
+     */
+    public function listSearchIndexes(array $options = []): ListSearchIndexes
+    {
+        return $this->pipeline->addStage(new ListSearchIndexes($this, $options));
+    }
+
+    /**
+     * Add a $shardedDataDistribution stage.
+     *
+     * @return \Crustum\Mongo\Database\Aggregation\Stage\ShardedDataDistribution
+     */
+    public function shardedDataDistribution(): ShardedDataDistribution
+    {
+        return $this->pipeline->addStage(new ShardedDataDistribution($this));
     }
 
     /**

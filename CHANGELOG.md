@@ -12,6 +12,7 @@ Initial release of `crustum/mongo` (`Crustum\Mongo`).
 ## Unreleased
 
 ### Added
+- **Aggregation stages long tail (doc 50 P1.1+P2.3, WS-A)** — 11 new `Database\Aggregation\Stage` classes with `AggregationBuilder` + `Stage` fluent registration and per-stage `getExpression()` tests (Stage suite: 181 pass): `Documents` (`$documents`), `SearchMeta` (`$searchMeta`, unblocks WS-E), `ChangeStream`, `CurrentOp`, `PlanCacheStats`, `ChangeStreamSplitLargeEvent`, `ListLocalSessions`, `ListSessions`, `ListSampledQueries`, `ListSearchIndexes`, `ShardedDataDistribution`.
 - **`ODM\Query\UnhydratedSelectQuery` ported test suite** — `tests/TestCase/ODM/Query/UnhydratedSelectQueryTest.php` (9 tests): `unhydratedFind()` type contract, `first()`/`firstOrFail()` array/exception paths, `all()` iteration shape, `contain()` interop, hydration re-enable, finder receiving the unhydrated query, injected `QueryFactory` honoring, and the fresh-query finder guard.
 - **`ODM\Behavior\Translate\EmbedStrategy`** — translations stored inline in the
   source document under the `_translations` embedded field (keyed by locale), so
