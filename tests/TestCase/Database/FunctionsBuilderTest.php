@@ -202,8 +202,8 @@ class FunctionsBuilderTest extends TestCase
     /**
      * Test aggregate and __call build an arbitrary operator.
      *
-     * Operators without a dedicated method (toUpper, toLower, binarySize, …)
-     * must resolve through `__call` → FunctionExpression.
+     * `toUpper()`/`toLower()`/`binarySize()` are explicit methods now; `__call`
+     * covers the remaining operators without a dedicated method.
      *
      * @return void
      */
@@ -215,9 +215,10 @@ class FunctionsBuilderTest extends TestCase
             $this->functions->aggregate('toLower', ['$name'])->getConditions(),
         );
 
-        // __call — no toUpper()/toLower()/binarySize() methods on FunctionsBuilder.
-        $this->assertFalse(method_exists($this->functions, 'toUpper'));
-        $this->assertFalse(method_exists($this->functions, 'toLower'));
+        // Explicit methods resolve directly (not through __call).
+        $this->assertTrue(method_exists($this->functions, 'toUpper'));
+        $this->assertTrue(method_exists($this->functions, 'toLower'));
+        $this->assertTrue(method_exists($this->functions, 'binarySize'));
         $this->assertSame(
             ['$toUpper' => '$title'],
             $this->functions->toUpper('$title')->getConditions(),
@@ -229,6 +230,13 @@ class FunctionsBuilderTest extends TestCase
         $this->assertSame(
             ['$binarySize' => '$data'],
             $this->functions->binarySize('$data')->getConditions(),
+        );
+
+        // __call — no myCustomOp() method on FunctionsBuilder.
+        $this->assertFalse(method_exists($this->functions, 'myCustomOp'));
+        $this->assertSame(
+            ['$myCustomOp' => '$field'],
+            $this->functions->myCustomOp('$field')->getConditions(),
         );
     }
 
@@ -453,6 +461,385 @@ class FunctionsBuilderTest extends TestCase
                 2,
             ]],
             $odd->getConditions(),
+        );
+    }
+
+    /**
+     * Test B1 trigonometry operators render their $-operator documents.
+     *
+     * @return void
+     */
+    public function testTrigonometryOperators(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$sin' => '$x'], $func->sin('$x')->getConditions());
+        $this->assertSame(['$sinh' => '$x'], $func->sinh('$x')->getConditions());
+        $this->assertSame(['$cos' => '$x'], $func->cos('$x')->getConditions());
+        $this->assertSame(['$cosh' => '$x'], $func->cosh('$x')->getConditions());
+        $this->assertSame(['$tan' => '$x'], $func->tan('$x')->getConditions());
+        $this->assertSame(['$tanh' => '$x'], $func->tanh('$x')->getConditions());
+        $this->assertSame(['$asin' => '$x'], $func->asin('$x')->getConditions());
+        $this->assertSame(['$asinh' => '$x'], $func->asinh('$x')->getConditions());
+        $this->assertSame(['$acos' => '$x'], $func->acos('$x')->getConditions());
+        $this->assertSame(['$acosh' => '$x'], $func->acosh('$x')->getConditions());
+        $this->assertSame(['$atan' => '$x'], $func->atan('$x')->getConditions());
+        $this->assertSame(['$atanh' => '$x'], $func->atanh('$x')->getConditions());
+        $this->assertSame(['$atan2' => ['$y', '$x']], $func->atan2('$y', '$x')->getConditions());
+        $this->assertSame(
+            ['$degreesToRadians' => '$deg'],
+            $func->degreesToRadians('$deg')->getConditions(),
+        );
+        $this->assertSame(
+            ['$radiansToDegrees' => '$rad'],
+            $func->radiansToDegrees('$rad')->getConditions(),
+        );
+    }
+
+    /**
+     * Test B2 bitwise operators render their $-operator documents.
+     *
+     * @return void
+     */
+    public function testBitwiseOperators(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$bitAnd' => ['$a', '$b']], $func->bitAnd('$a', '$b')->getConditions());
+        $this->assertSame(['$bitOr' => ['$a', '$b']], $func->bitOr('$a', '$b')->getConditions());
+        $this->assertSame(['$bitXor' => ['$a', '$b']], $func->bitXor('$a', '$b')->getConditions());
+        $this->assertSame(['$bitNot' => '$a'], $func->bitNot('$a')->getConditions());
+    }
+
+    /**
+     * Test B3 set operators render their $-operator documents.
+     *
+     * @return void
+     */
+    public function testSetOperators(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$setUnion' => ['$a', '$b']], $func->setUnion('$a', '$b')->getConditions());
+        $this->assertSame(
+            ['$setIntersection' => ['$a', '$b']],
+            $func->setIntersection('$a', '$b')->getConditions(),
+        );
+        $this->assertSame(
+            ['$setDifference' => ['$a', '$b']],
+            $func->setDifference('$a', '$b')->getConditions(),
+        );
+        $this->assertSame(
+            ['$setIsSubset' => ['$a', '$b']],
+            $func->setIsSubset('$a', '$b')->getConditions(),
+        );
+        $this->assertSame(['$setEquals' => ['$a', '$b']], $func->setEquals('$a', '$b')->getConditions());
+        $this->assertSame(['$allElementsTrue' => ['$set']], $func->allElementsTrue('$set')->getConditions());
+        $this->assertSame(['$anyElementTrue' => ['$set']], $func->anyElementTrue('$set')->getConditions());
+    }
+
+    /**
+     * Test B4 data-size operators render their $-operator documents.
+     *
+     * @return void
+     */
+    public function testDataSizeOperators(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$binarySize' => '$bin'], $func->binarySize('$bin')->getConditions());
+        $this->assertSame(['$bsonSize' => '$doc'], $func->bsonSize('$doc')->getConditions());
+    }
+
+    /**
+     * Test B5 array operators render their $-operator documents.
+     *
+     * @return void
+     */
+    public function testArrayOperators(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$concatArrays' => ['$a', '$b']],
+            $func->concatArrays('$a', '$b')->getConditions(),
+        );
+        $this->assertSame(
+            ['$arrayToObject' => '$arr'],
+            $func->arrayToObject('$arr')->getConditions(),
+        );
+        $this->assertSame(
+            ['$objectToArray' => '$doc'],
+            $func->objectToArray('$doc')->getConditions(),
+        );
+        $this->assertSame(
+            ['$indexOfArray' => ['$arr', 'x']],
+            $func->indexOfArray('$arr', 'x')->getConditions(),
+        );
+        $this->assertSame(
+            ['$slice' => ['$arr', 2]],
+            $func->slice('$arr', 2)->getConditions(),
+        );
+        $this->assertSame(
+            ['$slice' => ['$arr', 1, 2]],
+            $func->slice('$arr', 2, 1)->getConditions(),
+        );
+        $this->assertSame(
+            ['$reduce' => ['input' => '$arr', 'initialValue' => 0, 'in' => '$$value']],
+            $func->reduce('$arr', 0, '$$value')->getConditions(),
+        );
+        $this->assertSame(
+            ['$reverseArray' => '$arr'],
+            $func->reverseArray('$arr')->getConditions(),
+        );
+        $this->assertSame(
+            ['$zip' => ['inputs' => ['$a', '$b']]],
+            $func->zip(['$a', '$b'])->getConditions(),
+        );
+        $this->assertSame(
+            ['$zip' => ['inputs' => ['$a', '$b'], 'useLongestLength' => true]],
+            $func->zip(['$a', '$b'], null, true)->getConditions(),
+        );
+        $this->assertSame(['$range' => [0, 5]], $func->range(0, 5)->getConditions());
+        $this->assertSame(['$range' => [0, 10, 2]], $func->range(0, 10, 2)->getConditions());
+        $this->assertSame(['$sampleRate' => 0.33], $func->sampleRate(0.33)->getConditions());
+    }
+
+    /**
+     * Test B6 string operators render their $-operator documents.
+     *
+     * @return void
+     */
+    public function testStringOperators(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$toLower' => '$name'], $func->toLower('$name')->getConditions());
+        $this->assertSame(['$toUpper' => '$name'], $func->toUpper('$name')->getConditions());
+        $this->assertSame(['$split' => ['$s', ',']], $func->split('$s', ',')->getConditions());
+        $this->assertSame(
+            ['$substrBytes' => ['$s', 0, 2]],
+            $func->substrBytes('$s', 0, 2)->getConditions(),
+        );
+        $this->assertSame(['$strLenBytes' => '$s'], $func->strLenBytes('$s')->getConditions());
+        $this->assertSame(['$trim' => ['input' => '$s']], $func->trim('$s')->getConditions());
+        $this->assertSame(
+            ['$trim' => ['input' => '$s', 'chars' => ' ']],
+            $func->trim('$s', ' ')->getConditions(),
+        );
+        $this->assertSame(['$ltrim' => ['input' => '$s']], $func->ltrim('$s')->getConditions());
+        $this->assertSame(['$rtrim' => ['input' => '$s']], $func->rtrim('$s')->getConditions());
+        $this->assertSame(
+            ['$indexOfBytes' => ['$s', 'x']],
+            $func->indexOfBytes('$s', 'x')->getConditions(),
+        );
+        $this->assertSame(
+            ['$indexOfCP' => ['$s', 'x']],
+            $func->indexOfCP('$s', 'x')->getConditions(),
+        );
+        $this->assertSame(
+            ['$regexFind' => ['input' => '$s', 'regex' => 'a+']],
+            $func->regexFind('$s', 'a+')->getConditions(),
+        );
+        $this->assertSame(
+            ['$regexFindAll' => ['input' => '$s', 'regex' => 'a+']],
+            $func->regexFindAll('$s', 'a+')->getConditions(),
+        );
+        $this->assertSame(
+            ['$replaceOne' => ['input' => '$s', 'find' => 'a', 'replacement' => 'b']],
+            $func->replaceOne('$s', 'a', 'b')->getConditions(),
+        );
+        $this->assertSame(
+            ['$replaceAll' => ['input' => '$s', 'find' => 'a', 'replacement' => 'b']],
+            $func->replaceAll('$s', 'a', 'b')->getConditions(),
+        );
+        $this->assertSame(
+            ['$strcasecmp' => ['$a', '$b']],
+            $func->strCaseCmp('$a', '$b')->getConditions(),
+        );
+    }
+
+    /**
+     * Test B7 date operators render their $-operator documents.
+     *
+     * @return void
+     */
+    public function testDateConversionAndPartOperators(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$dateToString' => ['date' => '$d']],
+            $func->dateToString('$d')->getConditions(),
+        );
+        $this->assertSame(
+            ['$dateToString' => ['date' => '$d', 'format' => '%Y']],
+            $func->dateToString('$d', '%Y')->getConditions(),
+        );
+        $this->assertSame(
+            ['$dateFromString' => ['dateString' => '$s']],
+            $func->dateFromString('$s')->getConditions(),
+        );
+        $this->assertSame(
+            ['$dateFromParts' => ['year' => 2024]],
+            $func->dateFromParts(2024)->getConditions(),
+        );
+        $this->assertSame(
+            ['$dateFromParts' => ['isoWeekYear' => 2024]],
+            $func->dateFromIsoWeekParts(2024)->getConditions(),
+        );
+        $this->assertSame(
+            ['$dateToParts' => ['date' => '$d']],
+            $func->dateToParts('$d')->getConditions(),
+        );
+        $this->assertSame(
+            ['$dateTrunc' => ['date' => '$d', 'unit' => 'day']],
+            $func->dateTrunc('$d', 'day')->getConditions(),
+        );
+        $this->assertSame(['$isoWeek' => ['date' => '$d']], $func->isoWeek('$d')->getConditions());
+        $this->assertSame(
+            ['$isoWeekYear' => ['date' => '$d']],
+            $func->isoWeekYear('$d')->getConditions(),
+        );
+        $this->assertSame(
+            ['$isoDayOfWeek' => ['date' => '$d']],
+            $func->isoDayOfWeek('$d')->getConditions(),
+        );
+        $this->assertSame(['$hour' => ['date' => '$d']], $func->hour('$d')->getConditions());
+        $this->assertSame(['$minute' => ['date' => '$d']], $func->minute('$d')->getConditions());
+        $this->assertSame(['$second' => ['date' => '$d']], $func->second('$d')->getConditions());
+        $this->assertSame(
+            ['$millisecond' => ['date' => '$d']],
+            $func->millisecond('$d')->getConditions(),
+        );
+        $this->assertSame(['$week' => ['date' => '$d']], $func->week('$d')->getConditions());
+        $this->assertSame(
+            ['$dayOfMonth' => ['date' => '$d']],
+            $func->dayOfMonth('$d')->getConditions(),
+        );
+        $this->assertSame(
+            ['$dayOfYear' => ['date' => '$d']],
+            $func->dayOfYear('$d')->getConditions(),
+        );
+    }
+
+    /**
+     * Test B8 conditional/type operators render their $-operator documents.
+     *
+     * @return void
+     */
+    public function testConditionalAndTypeOperators(): void
+    {
+        $func = $this->functions;
+        $branches = [['case' => ['$gt' => ['$a', 1]], 'then' => 'big']];
+
+        $this->assertSame(
+            ['$switch' => ['branches' => $branches]],
+            $func->switchExpr($branches)->getConditions(),
+        );
+        $this->assertSame(
+            ['$switch' => ['branches' => $branches, 'default' => 'small']],
+            $func->switchExpr($branches, 'small')->getConditions(),
+        );
+        $this->assertSame(['$toBool' => '$x'], $func->toBool('$x')->getConditions());
+        $this->assertSame(['$toDate' => '$x'], $func->toDate('$x')->getConditions());
+        $this->assertSame(['$toDecimal' => '$x'], $func->toDecimal('$x')->getConditions());
+        $this->assertSame(['$toDouble' => '$x'], $func->toDouble('$x')->getConditions());
+        $this->assertSame(['$toLong' => '$x'], $func->toLong('$x')->getConditions());
+        $this->assertSame(['$toObjectId' => '$x'], $func->toObjectId('$x')->getConditions());
+        $this->assertSame(['$isNumber' => '$x'], $func->isNumber('$x')->getConditions());
+    }
+
+    /**
+     * Test B9 accumulator operators render their $-operator documents.
+     *
+     * @return void
+     */
+    public function testAccumulatorOperators(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$push' => '$x'], $func->push('$x')->getConditions());
+        $this->assertSame(['$addToSet' => '$x'], $func->addToSet('$x')->getConditions());
+        $this->assertSame(['$first' => '$x'], $func->first('$x')->getConditions());
+        $this->assertSame(['$last' => '$x'], $func->last('$x')->getConditions());
+        $this->assertSame(['$stdDevPop' => '$x'], $func->stdDevPop('$x')->getConditions());
+        $this->assertSame(['$stdDevSamp' => '$x'], $func->stdDevSamp('$x')->getConditions());
+        $this->assertSame(
+            ['$mergeObjects' => ['$a', '$b']],
+            $func->mergeObjects('$a', '$b')->getConditions(),
+        );
+        $this->assertSame(
+            ['$median' => ['input' => '$x', 'method' => 'approximate']],
+            $func->median('$x')->getConditions(),
+        );
+        $this->assertSame(
+            ['$percentile' => ['input' => '$x', 'p' => [0.5], 'method' => 'approximate']],
+            $func->percentile('$x', [0.5])->getConditions(),
+        );
+        $this->assertSame(
+            ['$top' => ['sortBy' => ['score' => -1], 'output' => '$player']],
+            $func->top('$player', ['score' => -1])->getConditions(),
+        );
+        $this->assertSame(
+            ['$topN' => ['n' => 3, 'sortBy' => ['score' => -1], 'output' => '$player']],
+            $func->topN(3, ['score' => -1], '$player')->getConditions(),
+        );
+        $this->assertSame(
+            ['$bottom' => ['sortBy' => ['score' => -1], 'output' => '$player']],
+            $func->bottom('$player', ['score' => -1])->getConditions(),
+        );
+        $this->assertSame(
+            ['$bottomN' => ['n' => 3, 'sortBy' => ['score' => -1], 'output' => '$player']],
+            $func->bottomN(3, ['score' => -1], '$player')->getConditions(),
+        );
+        $this->assertSame(
+            ['$covariancePop' => ['$a', '$b']],
+            $func->covariancePop('$a', '$b')->getConditions(),
+        );
+        $this->assertSame(
+            ['$covarianceSamp' => ['$a', '$b']],
+            $func->covarianceSamp('$a', '$b')->getConditions(),
+        );
+    }
+
+    /**
+     * Test B10 custom/misc operators render their $-operator documents.
+     *
+     * @return void
+     */
+    public function testCustomAndMiscOperators(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            [
+                '$accumulator' => [
+                    'init' => 'initFn',
+                    'accumulate' => 'accFn',
+                    'accumulateArgs' => ['$x'],
+                    'merge' => 'mergeFn',
+                    'lang' => 'js',
+                ],
+            ],
+            $func->accumulator('initFn', 'accFn', ['$x'], 'mergeFn')->getConditions(),
+        );
+        $this->assertSame(
+            ['$function' => ['body' => 'function(x) { return x; }', 'args' => ['$x'], 'lang' => 'js']],
+            $func->functionOperator('function(x) { return x; }', ['$x'])->getConditions(),
+        );
+        $this->assertSame(
+            ['$let' => ['vars' => ['a' => 1], 'in' => '$out']],
+            $func->let(['a' => 1], '$out')->getConditions(),
+        );
+        $this->assertSame(['$meta' => 'textScore'], $func->meta('textScore')->getConditions());
+        $this->assertSame(
+            ['$setField' => ['field' => 'f', 'value' => '$v']],
+            $func->setField('f', '$v')->getConditions(),
+        );
+        $this->assertSame(
+            ['$setField' => ['field' => 'f', 'value' => '$v', 'input' => '$doc']],
+            $func->setField('f', '$v', '$doc')->getConditions(),
         );
     }
 }
