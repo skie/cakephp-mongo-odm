@@ -5,23 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0]
-
-Initial release of `crustum/mongo` (`Crustum\Mongo`).
-
 ## Unreleased
 
 ### Added
-- **Aggregation stages long tail (doc 50 P1.1+P2.3, WS-A)** — 11 new `Database\Aggregation\Stage` classes with `AggregationBuilder` + `Stage` fluent registration and per-stage `getExpression()` tests (Stage suite: 181 pass): `Documents` (`$documents`), `SearchMeta` (`$searchMeta`, unblocks WS-E), `ChangeStream`, `CurrentOp`, `PlanCacheStats`, `ChangeStreamSplitLargeEvent`, `ListLocalSessions`, `ListSessions`, `ListSampledQueries`, `ListSearchIndexes`, `ShardedDataDistribution`.
-- **Atlas Search sugar (doc 50 P2.1, WS-E)** — `Database\Aggregation\SearchSpec` static factories (`text`/`phrase`/`compound`/`range`/`wildcard`, shapes per mongodb-pipeline-builder), `SearchMetaHelper` collectors (`facet`/`count`/`stringFacet`/`numberFacet`/`dateFacet`/`combine`), `Search::operator()` ergonomic entry (raw-array path untouched); tests: `SearchSpecTest` (9) + 2 `SearchMetaTest` additions (Aggregation suite: 212 pass).
-- **Operator catalog (doc 50 P1.4, WS-B)** — 97 explicit `FunctionsBuilder` methods (trigonometry/bitwise/set/data-size/array/string/date/conditional-type/accumulator/custom) with `@since` version floors, object wire-forms per mongodb-pipeline-builder, `__call()` untouched; `QueryCompiler::GROUP_ACCUMULATORS` extended (`$median`/`$top(N)`/`$bottom(N)`/`$covariance*`); tests: `FunctionsBuilderTest` 28 pass + `QueryCompilerTest` 40 pass. No `//` section comments in src.
-- **Build-time pipeline validation (doc 50 P1.2, WS-C)** — `ValidStageList` (43 operators) + `NonDuplicableStageList` allow-lists, 12 shape-only `StageValidators`, `Pipeline::compile()` aggregated pass throwing `PipelineException` (stage index + message, `RawStage` skips payload checks but not whitelist), `QueryCompiler` head rule extended to `$vectorSearch`/`$changeStream`; tests: `PipelineTest` 7 new + 2 head-stage additions (Aggregation 219 + Query 233 pass).
-- **Coverage top-up A+E (mpb test parity)** — `CurrentOp::backtrace()` setter (was unreachable); `Search::option()/options()` stage-level pass-through (`concurrent`/`highlight`/`returnStoredSource`/`scoreDetails`/…); `compound()` docblock aligned with server (`score`/`minimumShouldMatch`); `StagePassThroughTest` (all 11 WS-A stages); duplicate `$changeStream`/`$changeStreamSplitLargeEvent` rejection; full `SearchSpec`/`SearchMetaHelper` matrices (fuzzy/scores/synonyms/slop/bounds/facets/count/combine incl. empty inputs); raw `near`/`queryString` pass-through; no-deprecation pin for `ListSessions` (Aggregation suite: 316 pass).
-- **Coverage top-up B (mpb operator parity)** — new methods `arrayElemAt`/`isArray`/`arraySize` (`$size`)/`dateSubtract`(+tz)/`month`/`year`/`getField`; new options `dateAdd.timezone`, `regexMatch.options`, `cast onError/onNull`, `arrayToObject.literal`, `filter`/`map` optional `as` + `limit`; `GROUP_ACCUMULATORS` +`$percentile`/`$accumulator` with `$group`+having tests; fixed `dateDiff` emitting `timezone:null`; pinned `mergeObjects` single→bare/multi→array per server docs; 32 new test methods + composition/`__call` coverage (FunctionsBuilder 60 + QueryCompiler 44 pass).
+- **Mongo cache engine** — `Cache\MongoCacheEngine` (`extends Cake\Cache\CacheEngine`) on `Crustum\Mongo\Database\Connection`: document-per-item storage (`_id`/`value`/`expires_at`), atomic `add()` via pipeline `$cond` takeover, `$inc` increment/decrement that create missing keys (Redis parity), prefix-scoped `clear()`, version-document groups with `clearGroup()` lazy invalidation, `touch()`/`forever()`/`createTTLIndex()` extras, lottery pruning of expired documents; suite `tests/TestCase/Cache/MongoCacheEngineTest.php` (34 tests incl. the `EngineEventsTrait` event contract). Docs: `docs/cache.md`.
+- **Mongo lock engine** — `Lock\MongoLockEngine` (`extends Cake\Lock\LockEngine`): atomic pipeline-upsert `acquire()` with missing/expired/same-token takeover, owner-guarded `release()`/`refresh()`, `isLocked()`/`forceRelease()`, inherited `acquireBlocking()`, `createTTLIndex()` opt-in, lottery pruning; suite `tests/TestCase/Lock/MongoLockEngineTest.php` (18 tests). Docs: `docs/locks.md`.
+- **Aggregation stages long tail** — 11 new `Database\Aggregation\Stage` classes with `AggregationBuilder` + `Stage` fluent registration and per-stage `getExpression()` tests (Stage suite: 181 pass): `Documents` (`$documents`), `SearchMeta` (`$searchMeta`, unblocks WS-E), `ChangeStream`, `CurrentOp`, `PlanCacheStats`, `ChangeStreamSplitLargeEvent`, `ListLocalSessions`, `ListSessions`, `ListSampledQueries`, `ListSearchIndexes`, `ShardedDataDistribution`.
+- **Atlas Search sugar** — `Database\Aggregation\SearchSpec` static factories (`text`/`phrase`/`compound`/`range`/`wildcard`, shapes per mongodb-pipeline-builder), `SearchMetaHelper` collectors (`facet`/`count`/`stringFacet`/`numberFacet`/`dateFacet`/`combine`), `Search::operator()` ergonomic entry (raw-array path untouched); tests: `SearchSpecTest` (9) + 2 `SearchMetaTest` additions (Aggregation suite: 212 pass).
+- **Operator catalog** — 97 explicit `FunctionsBuilder` methods (trigonometry/bitwise/set/data-size/array/string/date/conditional-type/accumulator/custom) with `@since` version floors, object wire-forms per mongodb-pipeline-builder, `__call()` untouched; `QueryCompiler::GROUP_ACCUMULATORS` extended (`$median`/`$top(N)`/`$bottom(N)`/`$covariance*`); tests: `FunctionsBuilderTest` 28 pass + `QueryCompilerTest` 40 pass. No `//` section comments in src.
+- **Build-time pipeline validation** — `ValidStageList` (43 operators) + `NonDuplicableStageList` allow-lists, 12 shape-only `StageValidators`, `Pipeline::compile()` aggregated pass throwing `PipelineException` (stage index + message, `RawStage` skips payload checks but not whitelist), `QueryCompiler` head rule extended to `$vectorSearch`/`$changeStream`; tests: `PipelineTest` 7 new + 2 head-stage additions (Aggregation 219 + Query 233 pass).
 - **Facet pagination** — `Database\Query\SelectQuery::paginate($perPage, $page)` compiles to a single `$facet` stage (`docs` + `count` branches, prior stages duplicated into both, `(page-1)*perPage` skip) with guards mirroring the reference builder (second call, skip/limit/count conflict, page size, interpolated page number); `Database\ResultSet::totalElements()/totalPages()` unwrap the facet shape (empty count → 0, non-facet shapes → `InvalidArgumentException`), `ODM\ResultSet` delegates without duplicated logic; tests: `SelectQueryPaginateTest` (28, incl. live round trip) + paging additions to both `ResultSetTest` suites.
 - **Validation coverage top-up** — pipeline-level cases for every payload validator (`$addFields`/`$project`/`$set` empties, `$bucket`/`$bucketAuto` shapes, `$collStats` positive, `$count` blank/dotted, all `$facet` branches, `$geoNear`/`$lookup` positives and equality halves, `$match`/`$sort` positives, `$geoNear`/`$merge` duplicates, falsy gate, multi-error aggregation, whitelist-negative, `Stage #N` prefix) plus a direct `StageValidatorsTest` shape table per validator; pins: `|` facet separator, quoted `$sort` rendering, empty pipeline compiling to `[]`, raw stages staying subject to the known-name check (top level and nested in `$facet`).
 - **Single-query paginator** — `Datasource\Paging\FacetPaginator` (default per-page + max-limit clamp, query cloned before use, one `$facet` round-trip, `PageOutOfBoundsException` past the last page, empty collection → empty first page) returning cake `PaginatedResultSet` (`totalCount`/`pageCount`/`currentPage`/`perPage`, `hasPrevPage`/`hasNextPage`, `pagingParams`), so view helpers keep working with a single aggregation instead of `NumericPaginator`'s items+count queries; 11 tests. No `final` classes (framework rule).
-- **Atlas connection support (doc 53)** — `Database\MongoDsn` dependency-free parser/builder (`mongodb://` single/multi-host + `mongodb+srv://`, which Cake's DSN parser rejects); `MongoDriver::buildDsn()` renders decomposed `hosts` list + `options` as query string so Atlas replica sets work through `ConnectionManager::setConfig()`; `docs/ODM/database-basics.md` gains a "Connecting to MongoDB Atlas" section; tests: `MongoDsnTest` (7) + `MongoDriverTest` multi-host case (27 pass).
+- **Atlas connection support** — `Database\MongoDsn` dependency-free parser/builder (`mongodb://` single/multi-host + `mongodb+srv://`, which Cake's DSN parser rejects); `MongoDriver::buildDsn()` renders decomposed `hosts` list + `options` as query string so Atlas replica sets work through `ConnectionManager::setConfig()`; `docs/ODM/database-basics.md` gains a "Connecting to MongoDB Atlas" section; tests: `MongoDsnTest` (7) + `MongoDriverTest` multi-host case (27 pass).
 
 ### Fixed
 - **`$sort` `$meta` tightening** — a `$meta` sort value must now be a non-empty value (`['$meta' => '']`/`null` rejected), matching the server requirement for a non-empty string.
@@ -65,7 +61,7 @@ Initial release of `crustum/mongo` (`Crustum\Mongo`).
   commands, `bake mongo_migration_simple`, and the adapter wrapper hierarchy
   (`WrapperInterface`/`AdapterWrapper`/`TimedOutputAdapter`,
   `RecordingAdapter extends AdapterWrapper`).
-- **Embedded bake (doc 36)** — `SchemaFields` detects nested validator shapes
+- **Embedded bake** — `SchemaFields` detects nested validator shapes
   (`array` + `items.properties` → embedMany, `object` + `properties` →
   embedOne); `bake document`/`bake mongo_model` emit `#[Embedded]` on the parent
   and generate the embedded Document class; `bake collection`/`bake mongo_model`
@@ -77,9 +73,8 @@ Initial release of `crustum/mongo` (`Crustum\Mongo`).
   without hand-writing `setValidator()`.
 
 ### Tests
-- Ported the reference `migrations` tests into `tests/TestCase/Migration/`
-  (**191 tests**, doc 33): engine core (Config/Util/ColumnParser/Manager/
-  Environment/facade), Mongo adapter journal + seed log + plugin isolation,
+- Ported the reference `migrations` tests into `tests/TestCase/Migration/`:
+  engine core (Config/Util/ColumnParser/Manager/Environment/facade), Mongo adapter journal + seed log + plugin isolation,
   `Db\Plan` conflict resolution, `Db\Collection` round-trips, SchemaDiff/Dumper,
   seed status/reset/upgrade commands, and `MigratorTest` against a dedicated
   `test_migrator` database. All collections are `mig_*`-namespaced and cleaned
@@ -367,7 +362,7 @@ Initial release of `crustum/mongo` (`Crustum\Mongo`).
   SQL-only cases (join/select-alias/auto-fields) marked skip (F25).
 
 ### Added
-- **Connection read/write roles (doc 30)** — dual-driver `Connection`
+- **Connection read/write roles** — dual-driver `Connection`
   (`getReadDriver()`/`getWriteDriver()`/`getDriver($role)`, `createDrivers()`
   split for `['read' => …, 'write' => …]`), `MongoDriver::getRole()` +
   `readPreference: secondaryPreferred` for the read role (via
@@ -434,3 +429,8 @@ Initial release of `crustum/mongo` (`Crustum\Mongo`).
 - Ported `Locator` suite (46/46): `CollectionLocatorTest` (expanded),
   `LocatorAwareTraitTest`, `CollectionContainerTest`.
 - `DateTypeTest` aligned to `Cake\I18n\DateTime` hydration.
+
+## [1.0.0]
+
+Initial release of `crustum/mongo` (`Crustum\Mongo`).
+

@@ -50,7 +50,8 @@ final class MongoDsn
 
         $username = null;
         $password = null;
-        if (($m['auth'] ?? '') !== '') {
+
+        if ($m['auth'] !== '') {
             $parts = explode(':', $m['auth'], 2);
             $username = rawurldecode($parts[0]);
             $password = isset($parts[1]) ? rawurldecode($parts[1]) : null;
@@ -70,7 +71,11 @@ final class MongoDsn
         if (($m['query'] ?? '') !== '') {
             parse_str($m['query'], $parsed);
             foreach ($parsed as $key => $value) {
-                $options[(string)$key] = (string)$value;
+                if (!is_scalar($value)) {
+                    continue;
+                }
+
+                $options[(string)$key] = $value;
             }
         }
 
@@ -103,6 +108,7 @@ final class MongoDsn
             if (isset($config['password']) && $config['password'] !== '') {
                 $credentials .= ':' . rawurlencode((string)$config['password']);
             }
+
             $credentials .= '@';
         }
 
@@ -113,6 +119,7 @@ final class MongoDsn
                 static fn(string $host): bool => $host !== '',
             ));
         }
+
         if (!is_array($hosts) || $hosts === []) {
             $host = (string)($config['host'] ?? 'localhost');
             $port = $config['port'] ?? 27017;
