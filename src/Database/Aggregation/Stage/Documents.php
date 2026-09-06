@@ -25,7 +25,7 @@ class Documents extends Stage
      * Constructor
      *
      * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The aggregation builder
-     * @param list<array<string, mixed>> $documents The literal documents
+     * @param array<array-key, array<string, mixed>> $documents The literal documents
      */
     public function __construct(AggregationBuilder $builder, array $documents = [])
     {

@@ -257,6 +257,7 @@ class FunctionsBuilder
         if ($expression instanceof IdentifierExpression) {
             $expression = '$' . $expression->getIdentifier();
         }
+
         return new FunctionExpression('$' . $part, [['date' => $expression]]);
     }
 

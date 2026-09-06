@@ -65,6 +65,7 @@ class QueryExpression extends AbstractExpression implements Countable
                     $existing[] = $condition;
                 }
             }
+
             $this->conditions = [$conjunction => $existing];
             $this->conjunction = $conjunction;
         }

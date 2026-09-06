@@ -22,7 +22,7 @@ use Cake\Datasource\ResultSetInterface;
 class ResultSet extends Collection implements ResultSetInterface
 {
     /**
-     * @param iterable<array-key, mixed> $items Raw cursor rows.
+     * @param iterable<TKey, TValue> $items Raw cursor rows.
      */
     public function __construct(iterable $items)
     {

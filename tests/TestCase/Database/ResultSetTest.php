@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Test\TestCase\Database;
 
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\ResultSet;
+use Generator;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -24,7 +25,7 @@ class ResultSetTest extends TestCase
      */
     public function testFirstCountToArrayOnSinglePassRows(): void
     {
-        $rows = static function (): \Generator {
+        $rows = static function (): Generator {
             yield ['a' => 1];
             yield ['a' => 2];
         };
