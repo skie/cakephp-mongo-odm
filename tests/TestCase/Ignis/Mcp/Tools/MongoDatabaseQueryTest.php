@@ -15,6 +15,7 @@ use Mockery\MockInterface;
 use MongoDB\Database;
 use PHPUnit\Framework\Attributes\CoversClass;
 use RuntimeException;
+use stdClass;
 
 /**
  * Tests the MongoDB query MCP tool.
@@ -30,6 +31,13 @@ class MongoDatabaseQueryTest extends TestCase
     private array $connections = [];
 
     /**
+     * Displaced `mongo` connection state.
+     *
+     * @var array{config: mixed, alias: string|null}|null
+     */
+    private ?array $displacedMongo = null;
+
+    /**
      * Drop the connections registered by these tests.
      *
      * @return void
@@ -43,6 +51,8 @@ class MongoDatabaseQueryTest extends TestCase
         }
 
         $this->connections = [];
+
+        $this->restoreMongoConnection();
 
         parent::tearDown();
     }
@@ -132,7 +142,7 @@ class MongoDatabaseQueryTest extends TestCase
 
             $this->assertTrue($response->isError());
             $this->assertStringContainsString(
-                'Please pass a valid MongoDB command',
+                'Please pass a valid Mongo command',
                 (string)$response->content(),
             );
         }
@@ -376,7 +386,7 @@ class MongoDatabaseQueryTest extends TestCase
 
             $this->assertTrue($response->isError());
             $this->assertStringContainsString(
-                'Please pass a valid MongoDB command',
+                'Please pass a valid Mongo command',
                 (string)$response->content(),
             );
         }
@@ -409,6 +419,77 @@ class MongoDatabaseQueryTest extends TestCase
     }
 
     /**
+     * Empty documents are normalized so the driver encodes BSON objects.
+     *
+     * `{}` becomes an empty PHP array after the MCP JSON round-trip.
+     * Normalization covers only positions where the server grammar demands a
+     * document (`filter`, `cursor`, `$match` bodies); valid empty arrays
+     * (`pipeline`, `$in` operands) are left untouched.
+     *
+     * @return void
+     */
+    public function testEmptyDocumentsAreNormalized(): void
+    {
+        $this->registerConnection('mongo_query_cursor', $this->mockConnection());
+
+        $tool = Mockery::mock(MongoDatabaseQuery::class)->makePartial();
+        $tool->shouldAllowMockingProtectedMethods();
+        $tool->shouldReceive('executeCommand')
+            ->with(Mockery::type(Database::class), [
+                'find' => 'users',
+                'filter' => new stdClass(),
+                'projection' => new stdClass(),
+            ])
+            ->andReturn([['_id' => 1]]);
+
+        $data = $this->toolJson($tool->handle(new Request([
+            'database' => 'mongo_query_cursor',
+            'command' => ['find' => 'users', 'filter' => [], 'projection' => []],
+        ])));
+
+        $this->assertSame([['_id' => 1]], $data);
+    }
+
+    /**
+     * Stage bodies and cursor normalize recursively; array positions survive.
+     *
+     * @return void
+     */
+    public function testStageDocumentsAreNormalizedRecursively(): void
+    {
+        $this->registerConnection('mongo_query_normalize', $this->mockConnection());
+
+        $tool = Mockery::mock(MongoDatabaseQuery::class)->makePartial();
+        $tool->shouldAllowMockingProtectedMethods();
+        $tool->shouldReceive('executeCommand')
+            ->with(Mockery::type(Database::class), [
+                'aggregate' => 'users',
+                'pipeline' => [
+                    ['$match' => new stdClass()],
+                    ['$match' => ['status' => ['$in' => []]]],
+                    ['$facet' => ['a' => [['$match' => new stdClass()]]]],
+                ],
+                'cursor' => new stdClass(),
+            ])
+            ->andReturn([['_id' => 1]]);
+
+        $data = $this->toolJson($tool->handle(new Request([
+            'database' => 'mongo_query_normalize',
+            'command' => [
+                'aggregate' => 'users',
+                'pipeline' => [
+                    ['$match' => []],
+                    ['$match' => ['status' => ['$in' => []]]],
+                    ['$facet' => ['a' => [['$match' => []]]]],
+                ],
+                'cursor' => [],
+            ],
+        ])));
+
+        $this->assertSame([['_id' => 1]], $data);
+    }
+
+    /**
      * Missing connections surface as query failures.
      *
      * @return void
@@ -422,6 +503,25 @@ class MongoDatabaseQueryTest extends TestCase
 
         $this->assertTrue($response->isError());
         $this->assertStringContainsString('Query failed:', (string)$response->content());
+    }
+
+    /**
+     * The connection defaults to `mongo` like the rest of the plugin.
+     *
+     * @return void
+     */
+    public function testDefaultsToMongoConnection(): void
+    {
+        $this->swapMongoConnection($this->mockConnection());
+
+        $rows = [['ok' => 1]];
+        $data = $this->toolJson(
+            $this->mockTool($rows)->handle(new Request([
+                'command' => ['find' => 'users'],
+            ])),
+        );
+
+        $this->assertSame($rows, $data);
     }
 
     /**
@@ -475,11 +575,62 @@ class MongoDatabaseQueryTest extends TestCase
             ConnectionManager::drop($name);
         }
 
-        ConnectionManager::setConfig($name, function () use ($connection): object {
-            return $connection;
-        });
+        ConnectionManager::setConfig($name, fn(): object => $connection);
 
         $this->connections[] = $name;
+    }
+
+    /**
+     * Swap the testsuite `mongo` connection (an alias to live `test_mongo`) for a mock.
+     *
+     * Restored in `tearDown()` so the shared suite wiring survives.
+     *
+     * @param object $connection Connection instance
+     * @return void
+     */
+    private function swapMongoConnection(object $connection): void
+    {
+        $aliases = ConnectionManager::aliases();
+        $this->displacedMongo = [
+            'config' => ConnectionManager::getConfig('mongo'),
+            'alias' => $aliases['mongo'] ?? null,
+        ];
+
+        if (array_key_exists('mongo', $aliases)) {
+            ConnectionManager::dropAlias('mongo');
+        }
+
+        if (ConnectionManager::getConfig('mongo') !== null) {
+            ConnectionManager::drop('mongo');
+        }
+
+        ConnectionManager::setConfig('mongo', fn(): object => $connection);
+    }
+
+    /**
+     * Restore the testsuite `mongo` connection displaced by `swapMongoConnection()`.
+     *
+     * @return void
+     */
+    private function restoreMongoConnection(): void
+    {
+        if ($this->displacedMongo === null) {
+            return;
+        }
+
+        if (ConnectionManager::getConfig('mongo') !== null) {
+            ConnectionManager::drop('mongo');
+        }
+
+        if ($this->displacedMongo['config'] !== null) {
+            ConnectionManager::setConfig('mongo', $this->displacedMongo['config']);
+        }
+
+        if ($this->displacedMongo['alias'] !== null) {
+            ConnectionManager::alias($this->displacedMongo['alias'], 'mongo');
+        }
+
+        $this->displacedMongo = null;
     }
 
     /**
@@ -490,7 +641,7 @@ class MongoDatabaseQueryTest extends TestCase
      */
     private function toolJson(Response $response): array
     {
-        $this->assertFalse($response->isError(), 'Tool response: ' . (string)$response->content());
+        $this->assertFalse($response->isError(), 'Tool response: ' . $response->content());
 
         $decoded = json_decode((string)$response->content(), true);
         $this->assertIsArray($decoded);

@@ -13,12 +13,13 @@ use Crustum\Mongo\Database\Connection;
 use InvalidArgumentException;
 use MongoDB\Database;
 use Override;
+use stdClass;
 use Throwable;
 
 /**
- * MongoDB equivalent of the Ignis `database-query` tool.
+ * Mongo equivalent of the Ignis `database-query` tool.
  *
- * Runs read-only MQL commands against a MongoDB connection. The Ignis
+ * Runs read-only MQL commands against a Mongo connection. The Ignis
  * `database-query` tool only understands SQL, so MQL needs this dispatching
  * counterpart: same `database` connection param and `#[IsReadOnly]` plumbing,
  * but a `command` object (MQL document) instead of a SQL string.
@@ -49,7 +50,7 @@ class MongoDatabaseQuery extends Tool
      *
      * @var string
      */
-    protected string $description = 'Execute a read-only MQL command against a MongoDB connection. Pass a "command" argument (an MQL command document, e.g. {"find": "users", "filter": {"active": true}}) — never SQL. Only read commands are allowed (aggregate, count, distinct, find). Only use this tool with a connection you already know uses MongoDB.';
+    protected string $description = 'Execute a read-only MQL command against a Mongo connection. Pass a "command" argument (an MQL command document, e.g. {"find": "users", "filter": {"active": true}}) — never SQL. Only read commands are allowed (aggregate, count, distinct, find). Aggregate commands require a "cursor" document (pass {} for default behavior). Only use this tool with a connection you already know uses Mongo.';
 
     /**
      * Define the tool input schema.
@@ -62,10 +63,10 @@ class MongoDatabaseQuery extends Tool
     {
         return [
             'command' => $schema->object()
-                ->description('The MQL command to execute. Only read commands are allowed (i.e. aggregate, count, distinct, find).')
+                ->description('The MQL command to execute. Only read commands are allowed (i.e. aggregate, count, distinct, find). Aggregate requires a "cursor" object ({} is fine).')
                 ->required(),
             'database' => $schema->string()
-                ->description('CakePHP datasource connection name. Must resolve to a MongoDB connection. Defaults to default.'),
+                ->description('CakePHP datasource connection name. Must resolve to a Mongo connection. Defaults to mongo.'),
         ];
     }
 
@@ -77,10 +78,10 @@ class MongoDatabaseQuery extends Tool
      */
     public function handle(Request $request): Response
     {
-        $connectionName = (string)$request->get('database', 'default');
+        $connectionName = (string)$request->get('database', 'mongo');
 
         try {
-            $connection = ConnectionManager::get($connectionName !== '' ? $connectionName : 'default');
+            $connection = ConnectionManager::get($connectionName !== '' ? $connectionName : 'mongo');
 
             if (!$connection instanceof Connection) {
                 return Response::error('The configured connection does not support MQL execution.');
@@ -98,14 +99,14 @@ class MongoDatabaseQuery extends Tool
      * Validate an MQL command document and run it.
      *
      * @param array<string, mixed> $command MQL command document
-     * @param \Crustum\Mongo\Database\Connection $connection MongoDB connection
+     * @param \Crustum\Mongo\Database\Connection $connection Mongo connection
      * @return array<int, mixed> Command result documents
      * @throws \InvalidArgumentException When the command is not a read-only command
      */
     private function handleMql(array $command, Connection $connection): array
     {
         if ($command === []) {
-            throw new InvalidArgumentException('Please pass a valid MongoDB command');
+            throw new InvalidArgumentException('Please pass a valid Mongo command');
         }
 
         // Allowed CRUD commands (https://www.mongodb.com/docs/manual/reference/mql/crud-commands/)
@@ -120,23 +121,104 @@ class MongoDatabaseQuery extends Tool
             $pipeline = $command['pipeline'] ?? [];
 
             if (!is_array($pipeline)) {
-                throw new InvalidArgumentException('Please pass a valid MongoDB command');
+                throw new InvalidArgumentException('Please pass a valid Mongo command');
             }
 
             // Check nested write ops recursively with conservative allow list
             $this->ensureNoNestedWriteInAggregation($pipeline);
         }
 
-        return $this->executeCommand($connection->getDatabase(), $command);
+        return $this->executeCommand($connection->getDatabase(), $this->normalizeCommand($command));
     }
 
     /**
-     * Run the validated command against the MongoDB database.
+     * Normalize ambiguous empty arrays into empty BSON documents.
+     *
+     * After the MCP JSON round-trip `{}` and `[]` are indistinguishable (both
+     * decode to an empty PHP array), which the driver would encode as a BSON
+     * array. Conversion happens only where the server grammar demands a
+     * document — an array there is always a server error, so normalization
+     * can only fix commands, never break working ones. Positions where empty
+     * arrays are valid (`pipeline`, `$facet` branches, `$in`-style operator
+     * operands) are left untouched.
+     *
+     * @param array<string, mixed> $command Validated MQL command
+     * @return array<string, mixed> Command with documents normalized
+     */
+    private function normalizeCommand(array $command): array
+    {
+        foreach (['cursor', 'filter', 'query', 'projection', 'sort'] as $key) {
+            if (($command[$key] ?? null) === []) {
+                $command[$key] = new stdClass();
+            }
+        }
+
+        if (isset($command['pipeline']) && is_array($command['pipeline'])) {
+            $command['pipeline'] = array_map($this->normalizeStage(...), $command['pipeline']);
+        }
+
+        return $command;
+    }
+
+    /**
+     * Normalize one aggregation stage, recursing into sub-pipelines.
+     *
+     * @param mixed $stage Single-key stage document
+     * @return mixed Stage with documents normalized
+     */
+    private function normalizeStage(mixed $stage): mixed
+    {
+        if (!is_array($stage)) {
+            return $stage;
+        }
+
+        $operator = array_key_first($stage);
+
+        if (!is_string($operator)) {
+            return $stage;
+        }
+
+        $stageName = str_replace('$', '', $operator);
+        $stageBody = $stage[$operator];
+
+        if ($stageName === 'facet' && is_array($stageBody)) {
+            foreach ($stageBody as $branch => $subPipeline) {
+                if (is_array($subPipeline)) {
+                    $stageBody[$branch] = array_map($this->normalizeStage(...), $subPipeline);
+                }
+            }
+
+            $stage[$operator] = $stageBody;
+
+            return $stage;
+        }
+
+        if (
+            ($stageName === 'lookup' || $stageName === 'unionWith')
+            && is_array($stageBody)
+            && isset($stageBody['pipeline'])
+            && is_array($stageBody['pipeline'])
+        ) {
+            $stageBody['pipeline'] = array_map($this->normalizeStage(...), $stageBody['pipeline']);
+            $stage[$operator] = $stageBody;
+
+            return $stage;
+        }
+
+        if ($stageBody === []) {
+            $stage[$operator] = new stdClass();
+        }
+
+        return $stage;
+    }
+
+    /**
+     * Run the validated command against the Mongo database.
      *
      * Split out so tests can stub execution without a live server or a mock
      * of the final `MongoDB\Driver\Cursor` class.
      *
-     * @param \MongoDB\Database $database MongoDB database
+     * @param \MongoDB\Database $database Mongo database
      * @param array<string, mixed> $command Validated MQL command
      * @return array<int, mixed> Command result documents
      */
@@ -221,13 +303,13 @@ class MongoDatabaseQuery extends Tool
         // A pipeline is a list of single-key stage documents, e.g. [['$match' => [...]], ...].
         foreach ($pipeline as $stage) {
             if (!is_array($stage)) {
-                throw new InvalidArgumentException('Please pass a valid MongoDB command');
+                throw new InvalidArgumentException('Please pass a valid Mongo command');
             }
 
             $operator = array_key_first($stage);
 
             if (!is_string($operator)) {
-                throw new InvalidArgumentException('Please pass a valid MongoDB command');
+                throw new InvalidArgumentException('Please pass a valid Mongo command');
             }
 
             $stageName = str_replace('$', '', $operator);
@@ -244,12 +326,12 @@ class MongoDatabaseQuery extends Tool
             switch ($stageName) {
                 case 'facet':
                     if (!is_array($stageBody)) {
-                        throw new InvalidArgumentException('Please pass a valid MongoDB command');
+                        throw new InvalidArgumentException('Please pass a valid Mongo command');
                     }
 
                     array_walk($stageBody, function (mixed $subPipeline) use ($level): void {
                         if (!is_array($subPipeline)) {
-                            throw new InvalidArgumentException('Please pass a valid MongoDB command');
+                            throw new InvalidArgumentException('Please pass a valid Mongo command');
                         }
 
                         $this->ensureNoNestedWriteInAggregation($subPipeline, $level + 1);
@@ -264,7 +346,7 @@ class MongoDatabaseQuery extends Tool
                         $nested = $stageBody['pipeline'];
 
                         if (!is_array($nested)) {
-                            throw new InvalidArgumentException('Please pass a valid MongoDB command');
+                            throw new InvalidArgumentException('Please pass a valid Mongo command');
                         }
 
                         $this->ensureNoNestedWriteInAggregation($nested, $level + 1);

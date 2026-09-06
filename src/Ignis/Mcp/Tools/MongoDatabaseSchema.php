@@ -18,9 +18,9 @@ use Override;
 use Throwable;
 
 /**
- * MongoDB equivalent of the Ignis `database-schema` tool.
+ * Mongo equivalent of the Ignis `database-schema` tool.
  *
- * Reads collection metadata from a CakePHP MongoDB connection. MongoDB has no
+ * Reads collection metadata from a CakePHP Mongo connection. Mongo has no
  * tables or columns, so this returns collection names, types, estimated
  * document counts, options, fields, and indexes instead of the SQL table
  * shape. Field types come from the ODM Schema layer (validator-derived, the
@@ -40,7 +40,7 @@ class MongoDatabaseSchema extends Tool
      *
      * @var string
      */
-    protected string $description = 'Read information about a MongoDB database. MongoDB does not use tables and columns, so this returns a summary of the collections. Use "summary" mode first to get an overview (collection names, types, and estimated document counts), then call again with "summary" set to false and a "filter" to get full details for specific collections (options and indexes). Only use this tool with a connection you already know uses MongoDB.';
+    protected string $description = 'Read information about a Mongo database. Mongo does not use tables and columns, so this returns a summary of the collections. Use "summary" mode first to get an overview (collection names, types, and estimated document counts), then call again with "summary" set to false and a "filter" to get full details for specific collections (options and indexes). Only use this tool with a connection you already know uses Mongo.';
 
     /**
      * Define the tool input schema.
@@ -55,7 +55,7 @@ class MongoDatabaseSchema extends Tool
             'summary' => $schema->boolean()
                 ->description('Return only collection names, types, and estimated document counts. Defaults to false.'),
             'database' => $schema->string()
-                ->description('CakePHP datasource connection name. Must resolve to a MongoDB connection. Defaults to default.'),
+                ->description('CakePHP datasource connection name. Must resolve to a Mongo connection. Defaults to mongo.'),
             'filter' => $schema->string()
                 ->description('Filter collections by name (substring match).'),
         ];
@@ -69,10 +69,10 @@ class MongoDatabaseSchema extends Tool
      */
     public function handle(Request $request): Response
     {
-        $connectionName = (string)$request->get('database', 'default');
+        $connectionName = (string)$request->get('database', 'mongo');
 
         if ($connectionName === '') {
-            $connectionName = 'default';
+            $connectionName = 'mongo';
         }
 
         $filter = (string)$request->get('filter', '');
@@ -82,7 +82,7 @@ class MongoDatabaseSchema extends Tool
             $connection = ConnectionManager::get($connectionName);
 
             if (!$connection instanceof Connection) {
-                return Response::error('The configured connection does not support MongoDB inspection.');
+                return Response::error('The configured connection does not support Mongo inspection.');
             }
 
             return Response::json($this->rememberDatabaseInfo($connection, $connectionName, $filter, $summary));
@@ -94,7 +94,7 @@ class MongoDatabaseSchema extends Tool
     /**
      * Read database info with a short-lived cache and an uncached fallback.
      *
-     * @param \Crustum\Mongo\Database\Connection $connection MongoDB connection
+     * @param \Crustum\Mongo\Database\Connection $connection Mongo connection
      * @param string $connectionName Datasource connection name
      * @param string $filter Collection name filter
      * @param bool $summary Whether to return summaries only
@@ -138,7 +138,7 @@ class MongoDatabaseSchema extends Tool
     /**
      * Build the database info payload.
      *
-     * @param \Crustum\Mongo\Database\Connection $connection MongoDB connection
+     * @param \Crustum\Mongo\Database\Connection $connection Mongo connection
      * @param string $filter Collection name filter
      * @param bool $summary Whether to return summaries only
      * @return array{database: string, engine: string, collections: array<string, mixed>}
@@ -170,7 +170,7 @@ class MongoDatabaseSchema extends Tool
     /**
      * Build the summary row for one collection.
      *
-     * @param \MongoDB\Database $database MongoDB database
+     * @param \MongoDB\Database $database Mongo database
      * @param \MongoDB\Model\CollectionInfo $collectionInfo Collection metadata
      * @return array{type: string, estimated_document_count: int}
      */
@@ -191,7 +191,7 @@ class MongoDatabaseSchema extends Tool
      * count, and raw options have no Schema-layer equivalent and stay
      * driver-level reads.
      *
-     * @param \Crustum\Mongo\Database\Connection $connection MongoDB connection
+     * @param \Crustum\Mongo\Database\Connection $connection Mongo connection
      * @param \MongoDB\Model\CollectionInfo $collectionInfo Collection metadata
      * @return array<string, mixed>
      */
@@ -217,7 +217,7 @@ class MongoDatabaseSchema extends Tool
     /**
      * Estimate the document count for a collection, defaulting to zero.
      *
-     * @param \MongoDB\Database $database MongoDB database
+     * @param \MongoDB\Database $database Mongo database
      * @param string $collection Collection name
      * @return int Estimated document count
      */

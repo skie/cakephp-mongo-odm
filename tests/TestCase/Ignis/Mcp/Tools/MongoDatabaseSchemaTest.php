@@ -25,7 +25,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Tests the MongoDB schema/info MCP tool.
+ * Tests the Mongo schema/info MCP tool.
  */
 #[CoversClass(MongoDatabaseSchema::class)]
 class MongoDatabaseSchemaTest extends TestCase
@@ -36,6 +36,13 @@ class MongoDatabaseSchemaTest extends TestCase
      * @var array<int, string>
      */
     private array $connections = [];
+
+    /**
+     * Displaced `mongo` connection state.
+     *
+     * @var array{config: mixed, alias: string|null}|null
+     */
+    private ?array $displacedMongo = null;
 
     /**
      * Drop the connections registered by these tests.
@@ -51,6 +58,8 @@ class MongoDatabaseSchemaTest extends TestCase
         }
 
         $this->connections = [];
+
+        $this->restoreMongoConnection();
 
         parent::tearDown();
     }
@@ -177,7 +186,7 @@ class MongoDatabaseSchemaTest extends TestCase
 
         $this->assertTrue($response->isError());
         $this->assertStringContainsString(
-            'does not support MongoDB inspection',
+            'does not support Mongo inspection',
             (string)$response->content(),
         );
     }
@@ -247,6 +256,28 @@ class MongoDatabaseSchemaTest extends TestCase
     }
 
     /**
+     * The connection defaults to `mongo` like the rest of the plugin.
+     *
+     * @return void
+     */
+    public function testDefaultsToMongoConnection(): void
+    {
+        $connection = $this->makeConnection('testdb', [
+            'users' => ['type' => 'collection', 'count' => 1],
+        ]);
+        $this->swapMongoConnection($connection);
+
+        $data = $this->toolJson((new MongoDatabaseSchema())->handle(new Request([
+            'summary' => true,
+        ])));
+
+        $this->assertSame(
+            ['type' => 'collection', 'estimated_document_count' => 1],
+            $data['collections']['users'],
+        );
+    }
+
+    /**
      * The derived tool name never collides with the Ignis built-in tools.
      *
      * @return void
@@ -269,11 +300,62 @@ class MongoDatabaseSchemaTest extends TestCase
             ConnectionManager::drop($name);
         }
 
-        ConnectionManager::setConfig($name, function () use ($connection): object {
-            return $connection;
-        });
+        ConnectionManager::setConfig($name, fn(): object => $connection);
 
         $this->connections[] = $name;
+    }
+
+    /**
+     * Swap the testsuite `mongo` connection (an alias to live `test_mongo`) for a mock.
+     *
+     * Restored in `tearDown()` so the shared suite wiring survives.
+     *
+     * @param object $connection Connection instance
+     * @return void
+     */
+    private function swapMongoConnection(object $connection): void
+    {
+        $aliases = ConnectionManager::aliases();
+        $this->displacedMongo = [
+            'config' => ConnectionManager::getConfig('mongo'),
+            'alias' => $aliases['mongo'] ?? null,
+        ];
+
+        if (array_key_exists('mongo', $aliases)) {
+            ConnectionManager::dropAlias('mongo');
+        }
+
+        if (ConnectionManager::getConfig('mongo') !== null) {
+            ConnectionManager::drop('mongo');
+        }
+
+        ConnectionManager::setConfig('mongo', fn(): object => $connection);
+    }
+
+    /**
+     * Restore the testsuite `mongo` connection displaced by `swapMongoConnection()`.
+     *
+     * @return void
+     */
+    private function restoreMongoConnection(): void
+    {
+        if ($this->displacedMongo === null) {
+            return;
+        }
+
+        if (ConnectionManager::getConfig('mongo') !== null) {
+            ConnectionManager::drop('mongo');
+        }
+
+        if ($this->displacedMongo['config'] !== null) {
+            ConnectionManager::setConfig('mongo', $this->displacedMongo['config']);
+        }
+
+        if ($this->displacedMongo['alias'] !== null) {
+            ConnectionManager::alias($this->displacedMongo['alias'], 'mongo');
+        }
+
+        $this->displacedMongo = null;
     }
 
     /**
@@ -284,7 +366,7 @@ class MongoDatabaseSchemaTest extends TestCase
      */
     private function toolJson(Response $response): array
     {
-        $this->assertFalse($response->isError(), 'Tool response: ' . (string)$response->content());
+        $this->assertFalse($response->isError(), 'Tool response: ' . $response->content());
 
         $decoded = json_decode((string)$response->content(), true);
         $this->assertIsArray($decoded);
@@ -325,9 +407,7 @@ class MongoDatabaseSchemaTest extends TestCase
         $database->shouldReceive('getDatabaseName')->andReturn($dbName);
         $database->shouldReceive('listCollections')->andReturn(new ArrayIterator($infos));
         $database->shouldReceive('getCollection')->andReturnUsing(
-            function (string $name) use ($collections): Collection {
-                return $collections[$name];
-            },
+            fn(string $name): Collection => $collections[$name],
         );
 
         $schemaCollection = Mockery::mock(SchemaCollectionInterface::class);
