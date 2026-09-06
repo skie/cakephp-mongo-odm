@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Test\TestCase\ODM;
 
 use Crustum\Mongo\ODM\Document;
 use Crustum\Mongo\ODM\ResultSet;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -273,5 +274,52 @@ class ResultSetTest extends TestCase
         $max = $results->max('counter');
 
         $this->assertTrue($max > $min);
+    }
+
+    /**
+     * Test facet rows expose paging totals through delegation.
+     *
+     * @return void
+     */
+    public function testPagingTotalsDelegate(): void
+    {
+        $results = new ResultSet([
+            [
+                'docs' => [['title' => 'First'], ['title' => 'Second']],
+                'count' => [['totalElements' => 7]],
+            ],
+        ]);
+
+        $this->assertSame(7, $results->totalElements());
+        $this->assertSame(3, $results->totalPages(3));
+        $this->assertSame(0, $results->totalPages(0));
+    }
+
+    /**
+     * Test empty facet branches report zero without throwing.
+     *
+     * @return void
+     */
+    public function testPagingTotalsEmpty(): void
+    {
+        $results = new ResultSet([['docs' => [], 'count' => []]]);
+
+        $this->assertSame(0, $results->totalElements());
+        $this->assertSame(0, $results->totalPages(5));
+    }
+
+    /**
+     * Test non-facet shapes throw on the paging accessors.
+     *
+     * @return void
+     */
+    public function testPagingTotalsRejectPlainShapes(): void
+    {
+        $results = new ResultSet([['title' => 'First']]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Application not possible, use the GetResult method.');
+
+        $results->totalElements();
     }
 }

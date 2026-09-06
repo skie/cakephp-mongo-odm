@@ -59,7 +59,7 @@ final class BucketAutoPayloadValidator implements StagePayloadValidatorInterface
         }
 
         $buckets = $payload['buckets'];
-        if ((!is_int($buckets) && !is_float($buckets)) || $buckets < 1) {
+        if (!is_int($buckets) || $buckets < 1) {
             return 'The buckets value is not valid. You must specify a positive 32-bit integer.';
         }
 

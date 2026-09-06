@@ -43,7 +43,7 @@ final class FacetPayloadValidator implements StagePayloadValidatorInterface
 
         $invalid = [];
         foreach ($payload as $name => $subPipeline) {
-            if (!is_array($subPipeline)) {
+            if (!is_array($subPipeline) || !array_is_list($subPipeline)) {
                 $invalid[] = (string)$name;
             }
         }

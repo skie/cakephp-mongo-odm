@@ -11,6 +11,7 @@ use Cake\I18n\DateTime as CakeDateTime;
 use Countable;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Driver\MongoDriver;
+use Crustum\Mongo\Database\ResultSet as DatabaseResultSet;
 use Crustum\Mongo\Database\Type\TypeFactory;
 use Crustum\Mongo\ODM\Association\BelongsToMany;
 use Crustum\Mongo\ODM\Association\Embedded;
@@ -886,6 +887,35 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
         }
 
         return count($this->toArray());
+    }
+
+    /**
+     * Returns the total element count of a paginated `$facet` result.
+     *
+     * Delegates to the database result set so the facet unwrapping lives in
+     * exactly one place.
+     *
+     * @return int
+     * @throws \InvalidArgumentException When the rows are not a paginated facet shape.
+     */
+    public function totalElements(): int
+    {
+        return DatabaseResultSet::totalElementsForRows($this->toArray());
+    }
+
+    /**
+     * Returns the total page count for a paginated `$facet` result.
+     *
+     * Delegates to the database result set so the facet unwrapping lives in
+     * exactly one place.
+     *
+     * @param int $perPage The page size.
+     * @return int
+     * @throws \InvalidArgumentException When the rows are not a paginated facet shape.
+     */
+    public function totalPages(int $perPage): int
+    {
+        return DatabaseResultSet::totalPagesForRows($this->toArray(), $perPage);
     }
 
     /**

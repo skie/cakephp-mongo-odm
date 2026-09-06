@@ -37,7 +37,7 @@ final class SortPayloadValidator implements StagePayloadValidatorInterface
                 continue;
             }
 
-            if (is_array($value) && isset($value['$meta'])) {
+            if (is_array($value) && !empty($value['$meta'])) {
                 continue;
             }
 

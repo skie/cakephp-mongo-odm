@@ -360,6 +360,8 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
         $clone->limit(null);
         $clone->orderBy([], true);
         $clone->offset(null);
+        $clone->pagingPerPage = null;
+        $clone->pagingPage = null;
         $clone->mapReduce(null, null, true);
         $clone->formatResults(null, true);
 
@@ -644,6 +646,8 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
 
         if ($complex) {
             $clone = clone $this;
+            $clone->pagingPerPage = null;
+            $clone->pagingPage = null;
             $clone->addDefaultFields();
             if ($clone->repository instanceof BaseCollection) {
                 $clone->eagerLoader->attachAssociations($clone, $clone->repository);

@@ -13,6 +13,7 @@ use Crustum\Mongo\Database\Expression\QueryExpression;
 use Crustum\Mongo\Database\ResultSet;
 use Crustum\Mongo\Database\Type\TypeFactory;
 use Crustum\Mongo\Database\TypeMap;
+use InvalidArgumentException;
 use IteratorAggregate;
 use Override;
 use Traversable;
@@ -55,6 +56,20 @@ class SelectQuery extends Query implements IteratorAggregate
      * @var bool
      */
     protected bool $typeCastEnabled = true;
+
+    /**
+     * Page size of a requested `$facet` pagination, if any.
+     *
+     * @var int|null
+     */
+    protected ?int $pagingPerPage = null;
+
+    /**
+     * Page number of a requested `$facet` pagination, if any.
+     *
+     * @var int|null
+     */
+    protected ?int $pagingPage = null;
 
     /**
      * Sets the field projection.
@@ -198,6 +213,133 @@ class SelectQuery extends Query implements IteratorAggregate
         $this->dirty();
 
         return $this;
+    }
+
+    /**
+     * Paginates the query through a `$facet` stage with `docs` and `count` branches.
+     *
+     * Every stage compiled so far is duplicated into both branches; the `docs`
+     * branch appends `$skip` (`(page - 1) * perPage`) and `$limit` (`perPage`),
+     * while the `count` branch appends `$count: 'totalElements'`. The compiled
+     * query is always an aggregation, and the executed rows fit
+     * `ResultSet::totalElements()` / `ResultSet::totalPages()`.
+     *
+     * @param int $perPage The number of elements per page.
+     * @param int $page The page number, starting at 1.
+     * @return $this
+     * @throws \InvalidArgumentException When pagination was already requested, a skip/limit/count stage exists, or the arguments are invalid.
+     */
+    public function paginate(int $perPage, int $page = 1): static
+    {
+        if ($this->pagingPerPage !== null) {
+            throw new InvalidArgumentException('A Paging stage has already been added.');
+        }
+
+        $this->assertNoPagingConflict();
+
+        if ($perPage < 1) {
+            throw new InvalidArgumentException('You must specify at least 1 element per page.');
+        }
+
+        if ($page < 1) {
+            throw new InvalidArgumentException(sprintf('The page %d does not exist.', $page));
+        }
+
+        $this->pagingPerPage = $perPage;
+        $this->pagingPage = $page;
+        $this->dirty();
+
+        return $this;
+    }
+
+    /**
+     * Rejects pagination when a skip, limit, or count stage already exists.
+     *
+     * Covers both compiler state (`limit()` / `skip()` / `offset()`, including
+     * values set via `page()`) and raw pipeline stages.
+     *
+     * @return void
+     * @throws \InvalidArgumentException When a skip, limit, or count stage already exists.
+     */
+    protected function assertNoPagingConflict(): void
+    {
+        if ($this->builder->getLimit() !== null || $this->builder->getSkip() !== null) {
+            throw new InvalidArgumentException(
+                'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
+            );
+        }
+
+        foreach ($this->builder->getPipeline() as $stage) {
+            $operator = array_key_first($stage);
+            if (in_array($operator, ['$skip', '$limit', '$count'], true)) {
+                throw new InvalidArgumentException(
+                    'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
+                );
+            }
+        }
+    }
+
+    /**
+     * Compiles the query into its executable shape.
+     *
+     * A paginated query always compiles to an aggregation whose single stage is
+     * the pagination `$facet`; every other clause folds into both facet
+     * branches. Later `limit()` / `skip()` / `offset()` / `$skip` / `$limit` /
+     * `$count` additions are rejected here as well.
+     *
+     * @return array<string, mixed>
+     */
+    #[Override]
+    public function compile(): array
+    {
+        $compiled = parent::compile();
+        if ($this->pagingPerPage === null) {
+            return $compiled;
+        }
+
+        $this->assertNoPagingConflict();
+
+        $perPage = $this->pagingPerPage;
+        $page = $this->pagingPage ?? 1;
+        if (($compiled['type'] ?? null) === 'aggregate') {
+            $stages = $compiled['pipeline'] ?? [];
+            $options = $compiled['options'] ?? [];
+        } else {
+            $stages = [];
+            $filter = $compiled['filter'] ?? [];
+            if ($filter !== []) {
+                $stages[] = ['$match' => $filter];
+            }
+
+            $sort = $compiled['options']['sort'] ?? [];
+            if ($sort !== []) {
+                $stages[] = ['$sort' => $sort];
+            }
+
+            $projection = $compiled['options']['projection'] ?? [];
+            if ($projection !== []) {
+                $stages[] = ['$project' => $projection];
+            }
+
+            $options = $compiled['options'] ?? [];
+            unset($options['projection'], $options['sort'], $options['limit'], $options['skip']);
+        }
+
+        $skip = ($page - 1) * $perPage;
+
+        return [
+            'type' => 'aggregate',
+            'pipeline' => [
+                [
+                    '$facet' => [
+                        'docs' => [...$stages, ['$skip' => $skip], ['$limit' => $perPage]],
+                        'count' => [...$stages, ['$count' => 'totalElements']],
+                    ],
+                ],
+            ],
+            'options' => $options,
+            'collection' => $compiled['collection'] ?? $this->collection,
+        ];
     }
 
     /**
