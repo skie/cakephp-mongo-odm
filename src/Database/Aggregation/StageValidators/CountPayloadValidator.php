@@ -9,7 +9,7 @@ namespace Crustum\Mongo\Database\Aggregation\StageValidators;
  * The body is the output field name: a non-empty string that neither starts
  * with `$` nor contains `.`.
  */
-final class CountPayloadValidator implements StagePayloadValidatorInterface
+class CountPayloadValidator implements StagePayloadValidatorInterface
 {
     /**
      * Validates a compiled `$count` body.

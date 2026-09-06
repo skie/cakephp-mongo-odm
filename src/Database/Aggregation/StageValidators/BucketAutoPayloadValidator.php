@@ -9,7 +9,7 @@ namespace Crustum\Mongo\Database\Aggregation\StageValidators;
  * The `groupBy` and `buckets` properties are required, `buckets` must be a
  * positive number, and `granularity` must be a known value when present.
  */
-final class BucketAutoPayloadValidator implements StagePayloadValidatorInterface
+class BucketAutoPayloadValidator implements StagePayloadValidatorInterface
 {
     /**
      * Accepted granularity values.

@@ -14,7 +14,7 @@ namespace Crustum\Mongo\Database\Aggregation;
  * Shapes mirror mongodb-pipeline-builder's `SearchOperator` models
  * (`lib/models/shared/search-operators/*`), read-only reference.
  */
-final class SearchSpec
+class SearchSpec
 {
     /**
      * Build a `text` operator spec.

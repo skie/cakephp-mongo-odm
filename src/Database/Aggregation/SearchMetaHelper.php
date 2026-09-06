@@ -15,7 +15,7 @@ namespace Crustum\Mongo\Database\Aggregation;
  * `FacetSearch`/`CountOptions` models (`lib/models/shared/*`), read-only
  * reference.
  */
-final class SearchMetaHelper
+class SearchMetaHelper
 {
     /**
      * Build a `facet` collector spec.

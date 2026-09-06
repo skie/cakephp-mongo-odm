@@ -8,7 +8,7 @@ namespace Crustum\Mongo\Database\Aggregation\StageValidators;
  *
  * The `near` and `distanceField` properties are required.
  */
-final class GeoNearPayloadValidator implements StagePayloadValidatorInterface
+class GeoNearPayloadValidator implements StagePayloadValidatorInterface
 {
     /**
      * Validates a compiled `$geoNear` body.

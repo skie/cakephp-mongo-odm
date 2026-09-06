@@ -8,7 +8,7 @@ namespace Crustum\Mongo\Database\Aggregation\StageValidators;
  *
  * The body must be a non-empty field document; a bare list is rejected.
  */
-final class SetPayloadValidator implements StagePayloadValidatorInterface
+class SetPayloadValidator implements StagePayloadValidatorInterface
 {
     /**
      * Validates a compiled `$set` body.

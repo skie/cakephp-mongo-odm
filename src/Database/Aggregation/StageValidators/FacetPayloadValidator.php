@@ -12,7 +12,7 @@ use Crustum\Mongo\Database\Aggregation\ValidStageList;
  * must be known, and stages that cannot run inside a facet sub-pipeline are
  * rejected.
  */
-final class FacetPayloadValidator implements StagePayloadValidatorInterface
+class FacetPayloadValidator implements StagePayloadValidatorInterface
 {
     /**
      * Stages that cannot appear inside a facet sub-pipeline.

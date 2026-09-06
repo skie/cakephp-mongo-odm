@@ -9,7 +9,7 @@ namespace Crustum\Mongo\Database\Aggregation;
  * The single allow-list used by the pipeline compiler to reject unknown
  * stage names at build time instead of failing on the server.
  */
-final class ValidStageList
+class ValidStageList
 {
     /**
      * Every stage operator accepted by the pipeline compiler.

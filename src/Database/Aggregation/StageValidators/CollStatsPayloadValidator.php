@@ -8,7 +8,7 @@ namespace Crustum\Mongo\Database\Aggregation\StageValidators;
  *
  * An empty specification is accepted and requests the default statistics.
  */
-final class CollStatsPayloadValidator implements StagePayloadValidatorInterface
+class CollStatsPayloadValidator implements StagePayloadValidatorInterface
 {
     /**
      * Validates a compiled `$collStats` body.

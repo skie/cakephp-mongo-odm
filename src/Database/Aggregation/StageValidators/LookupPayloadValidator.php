@@ -10,7 +10,7 @@ namespace Crustum\Mongo\Database\Aggregation\StageValidators;
  * `localField` or `foreignField` is present, both become required for the
  * equality form.
  */
-final class LookupPayloadValidator implements StagePayloadValidatorInterface
+class LookupPayloadValidator implements StagePayloadValidatorInterface
 {
     /**
      * Validates a compiled `$lookup` body.

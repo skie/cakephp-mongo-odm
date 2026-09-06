@@ -9,7 +9,7 @@ namespace Crustum\Mongo\Database\Aggregation\StageValidators;
  * The `groupBy` and `boundaries` properties are required, and at least two
  * boundaries must be given.
  */
-final class BucketPayloadValidator implements StagePayloadValidatorInterface
+class BucketPayloadValidator implements StagePayloadValidatorInterface
 {
     /**
      * Validates a compiled `$bucket` body.

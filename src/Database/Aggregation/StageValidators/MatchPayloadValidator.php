@@ -8,7 +8,7 @@ namespace Crustum\Mongo\Database\Aggregation\StageValidators;
  *
  * The body must be a non-empty condition document.
  */
-final class MatchPayloadValidator implements StagePayloadValidatorInterface
+class MatchPayloadValidator implements StagePayloadValidatorInterface
 {
     /**
      * Validates a compiled `$match` body.

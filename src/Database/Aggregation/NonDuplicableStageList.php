@@ -9,7 +9,7 @@ namespace Crustum\Mongo\Database\Aggregation;
  * A pipeline containing one of these operators twice is rejected at build
  * time; the server would reject it at execution time.
  */
-final class NonDuplicableStageList
+class NonDuplicableStageList
 {
     /**
      * Stage operators allowed at most once per pipeline.

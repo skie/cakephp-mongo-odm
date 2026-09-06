@@ -9,7 +9,7 @@ namespace Crustum\Mongo\Database\Aggregation\StageValidators;
  * The body must be a non-empty field document, and every value must be a
  * `1` or `-1` direction or a `$meta` expression.
  */
-final class SortPayloadValidator implements StagePayloadValidatorInterface
+class SortPayloadValidator implements StagePayloadValidatorInterface
 {
     /**
      * Validates a compiled `$sort` body.
