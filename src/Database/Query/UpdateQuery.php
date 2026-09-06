@@ -3,8 +3,11 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Database\Query;
 
+use Crustum\Mongo\Database\Connection;
+use Crustum\Mongo\Database\Expression\MongoExpressionInterface;
 use Crustum\Mongo\Database\Expression\UpdateOperatorExpression;
 use Crustum\Mongo\Database\FunctionsBuilder;
+use Crustum\Mongo\Database\Update\UpdateBuilder;
 use Crustum\Mongo\Database\UpdateFunctionsBuilder;
 use InvalidArgumentException;
 use Override;
@@ -19,16 +22,78 @@ use Override;
 class UpdateQuery extends Query
 {
     /**
-     * The compiled update operators (`$set`, `$unset`, `$inc`, ...).
+     * The update document builder.
      *
-     * @var array<string, array<string, mixed>>
+     * All operator assignments (`$set`, `$inc`, …) are accumulated here so
+     * the query and hand-rolled `updateMany` call sites share one source of
+     * truth instead of two parallel implementations.
+     *
+     * @var \Crustum\Mongo\Database\Update\UpdateBuilder
      */
-    protected array $update = [];
+    protected UpdateBuilder $updates;
+
+    /**
+     * `$currentDate` assignments kept in raw form.
+     *
+     * Known divergence: the pinned shape is `{field: 'date'|'timestamp'}`,
+     * while `UpdateBuilder::currentDate()` normalizes to
+     * `{field: ['$type' => ...]}`. The raw shape is preserved verbatim until
+     * the divergence is decided (see doc 56).
+     *
+     * @var array<string, string|null>
+     */
+    protected array $currentDateAssignments = [];
+
+    /**
+     * Whether the update is executed with `upsert: true`.
+     *
+     * @var bool
+     */
+    protected bool $upsert = false;
+
+    /**
+     * Whether the update compiles to aggregation-pipeline form.
+     *
+     * Enabled only by {@see pipeline()}: aggregation expressions are valid
+     * solely inside a pipeline update, never inside operator assignments.
+     *
+     * @var bool
+     */
+    protected bool $pipeline = false;
+
+    /**
+     * Aggregation-pipeline stages used as the update.
+     *
+     * @var list<array<string, mixed>>
+     */
+    protected array $stages = [];
 
     /**
      * @var \Crustum\Mongo\Database\UpdateFunctionsBuilder|null
      */
     protected ?UpdateFunctionsBuilder $updateFunctionsBuilder = null;
+
+    /**
+     * Constructor.
+     *
+     * @param \Crustum\Mongo\Database\Connection|null $connection The connection to execute on.
+     * @param string $collection The target collection name.
+     */
+    public function __construct(?Connection $connection = null, string $collection = '')
+    {
+        parent::__construct($connection, $collection);
+        $this->updates = new UpdateBuilder();
+    }
+
+    /**
+     * Deep-clones the query so the clone owns an independent update builder.
+     */
+    #[Override]
+    public function __clone()
+    {
+        parent::__clone();
+        $this->updates = clone $this->updates;
+    }
 
     /**
      * Returns a builder for Mongo update operator expressions.
@@ -82,17 +147,39 @@ class UpdateQuery extends Query
             }
 
             if ($set !== []) {
-                $this->update['$set'] = array_merge($this->update['$set'] ?? [], $set);
+                $this->updates->set($set);
             }
         } elseif ($value instanceof UpdateOperatorExpression) {
             $this->applyUpdateOperator($field, $value);
         } else {
-            $this->update['$set'] = array_merge(
-                $this->update['$set'] ?? [],
-                [$field => $value],
-            );
+            $this->updates->set([$field => $value]);
         }
 
+        $this->dirty();
+
+        return $this;
+    }
+
+    /**
+     * Sets the update to aggregation-pipeline form.
+     *
+     * Pipeline stages are the aggregation language, so stage values may hold
+     * aggregation expressions (`FunctionExpression`, for example
+     * `func()->cond()`); they are compiled to operator documents when the
+     * query compiles, mirroring `Aggregation\Stage\Set::field()`. Cannot be
+     * combined with operator assignments (`set()`, `increment()`, …) or
+     * `$setOnInsert`.
+     *
+     * @param list<array<string, mixed>> $stages Pipeline stages used as the update.
+     * @return $this
+     */
+    public function pipeline(array $stages): static
+    {
+        foreach ($stages as $stage) {
+            $this->stages[] = $stage;
+        }
+
+        $this->pipeline = $this->stages !== [];
         $this->dirty();
 
         return $this;
@@ -125,11 +212,7 @@ class UpdateQuery extends Query
      */
     public function unset(array|string $field): static
     {
-        $fields = is_array($field) ? $field : [$field];
-        $this->update['$unset'] = array_merge(
-            $this->update['$unset'] ?? [],
-            array_fill_keys($fields, ''),
-        );
+        $this->updates->unset(is_array($field) ? $field : [$field]);
         $this->dirty();
 
         return $this;
@@ -144,10 +227,7 @@ class UpdateQuery extends Query
      */
     public function increment(array|string $field, int|float $amount = 1): static
     {
-        $this->update['$inc'] = array_merge(
-            $this->update['$inc'] ?? [],
-            is_array($field) ? $field : [$field => $amount],
-        );
+        $this->updates->inc(is_array($field) ? $field : [$field => $amount]);
         $this->dirty();
 
         return $this;
@@ -179,10 +259,14 @@ class UpdateQuery extends Query
      */
     public function push(array|string $field, mixed $value = null): static
     {
-        $this->update['$push'] = array_merge(
-            $this->update['$push'] ?? [],
-            is_array($field) ? $field : [$field => $value],
-        );
+        if (is_array($field)) {
+            foreach ($field as $key => $item) {
+                $this->updates->push($key, $item);
+            }
+        } else {
+            $this->updates->push($field, $value);
+        }
+
         $this->dirty();
 
         return $this;
@@ -197,10 +281,14 @@ class UpdateQuery extends Query
      */
     public function pull(array|string $field, mixed $value = null): static
     {
-        $this->update['$pull'] = array_merge(
-            $this->update['$pull'] ?? [],
-            is_array($field) ? $field : [$field => $value],
-        );
+        if (is_array($field)) {
+            foreach ($field as $key => $item) {
+                $this->updates->pull($key, $item);
+            }
+        } else {
+            $this->updates->pull($field, $value);
+        }
+
         $this->dirty();
 
         return $this;
@@ -215,10 +303,14 @@ class UpdateQuery extends Query
      */
     public function addToSet(array|string $field, mixed $value = null): static
     {
-        $this->update['$addToSet'] = array_merge(
-            $this->update['$addToSet'] ?? [],
-            is_array($field) ? $field : [$field => $value],
-        );
+        if (is_array($field)) {
+            foreach ($field as $key => $item) {
+                $this->updates->addToSet($key, $item);
+            }
+        } else {
+            $this->updates->addToSet($field, $value);
+        }
+
         $this->dirty();
 
         return $this;
@@ -233,10 +325,7 @@ class UpdateQuery extends Query
      */
     public function pop(array|string $field, int $direction = 1): static
     {
-        $this->update['$pop'] = array_merge(
-            $this->update['$pop'] ?? [],
-            is_array($field) ? $field : [$field => $direction],
-        );
+        $this->updates->pop(is_array($field) ? $field : [$field => $direction]);
         $this->dirty();
 
         return $this;
@@ -251,10 +340,7 @@ class UpdateQuery extends Query
      */
     public function multiply(array|string $field, int|float $value = 1): static
     {
-        $this->update['$mul'] = array_merge(
-            $this->update['$mul'] ?? [],
-            is_array($field) ? $field : [$field => $value],
-        );
+        $this->updates->mul(is_array($field) ? $field : [$field => $value]);
         $this->dirty();
 
         return $this;
@@ -269,10 +355,14 @@ class UpdateQuery extends Query
      */
     public function rename(array|string $field, ?string $value = null): static
     {
-        $this->update['$rename'] = array_merge(
-            $this->update['$rename'] ?? [],
-            is_array($field) ? $field : [$field => $value],
-        );
+        if (is_array($field)) {
+            foreach ($field as $key => $item) {
+                $this->updates->rename($key, $item);
+            }
+        } else {
+            $this->updates->rename($field, $value);
+        }
+
         $this->dirty();
 
         return $this;
@@ -287,10 +377,7 @@ class UpdateQuery extends Query
      */
     public function min(array|string $field, mixed $value = null): static
     {
-        $this->update['$min'] = array_merge(
-            $this->update['$min'] ?? [],
-            is_array($field) ? $field : [$field => $value],
-        );
+        $this->updates->min(is_array($field) ? $field : [$field => $value]);
         $this->dirty();
 
         return $this;
@@ -305,10 +392,7 @@ class UpdateQuery extends Query
      */
     public function max(array|string $field, mixed $value = null): static
     {
-        $this->update['$max'] = array_merge(
-            $this->update['$max'] ?? [],
-            is_array($field) ? $field : [$field => $value],
-        );
+        $this->updates->max(is_array($field) ? $field : [$field => $value]);
         $this->dirty();
 
         return $this;
@@ -323,13 +407,51 @@ class UpdateQuery extends Query
      */
     public function currentDate(array|string $field, ?string $value = 'date'): static
     {
-        $this->update['$currentDate'] = array_merge(
-            $this->update['$currentDate'] ?? [],
+        $this->currentDateAssignments = array_merge(
+            $this->currentDateAssignments,
             is_array($field) ? $field : [$field => $value],
         );
         $this->dirty();
 
         return $this;
+    }
+
+    /**
+     * Adds `$setOnInsert` assignments applied only when an upsert inserts.
+     *
+     * @param array<string, mixed> $fields Field => value map.
+     * @return $this
+     */
+    public function setOnInsert(array $fields): static
+    {
+        $this->updates->setOnInsert($fields);
+        $this->dirty();
+
+        return $this;
+    }
+
+    /**
+     * Enables or disables `upsert` for the update.
+     *
+     * @param bool $upsert Whether a missing document is inserted.
+     * @return $this
+     */
+    public function upsert(bool $upsert = true): static
+    {
+        $this->upsert = $upsert;
+        $this->dirty();
+
+        return $this;
+    }
+
+    /**
+     * Returns whether the update is executed with `upsert: true`.
+     *
+     * @return bool
+     */
+    public function isUpsert(): bool
+    {
+        return $this->upsert;
     }
 
     /**
@@ -339,7 +461,15 @@ class UpdateQuery extends Query
      */
     public function getUpdate(): array
     {
-        return $this->update;
+        $update = $this->updates->getUpdate();
+        if ($this->currentDateAssignments !== []) {
+            $update['$currentDate'] = array_merge(
+                $update['$currentDate'] ?? [],
+                $this->currentDateAssignments,
+            );
+        }
+
+        return $update;
     }
 
     /**
@@ -348,12 +478,47 @@ class UpdateQuery extends Query
     #[Override]
     public function compile(): array
     {
+        $update = $this->getUpdate();
+        if ($this->pipeline) {
+            if ($update !== []) {
+                throw new InvalidArgumentException(
+                    'Pipeline updates cannot be combined with operator assignments.',
+                );
+            }
+
+            $update = array_map(self::compileStage(...), $this->stages);
+        }
+
         return [
             'type' => self::TYPE_UPDATE,
             'collection' => $this->collection,
             'filter' => $this->builder->getFilter(),
-            'update' => $this->update,
-            'options' => [],
+            'update' => $update,
+            'options' => $this->upsert ? ['upsert' => true] : [],
         ];
+    }
+
+    /**
+     * Compiles a pipeline stage, resolving nested aggregation expressions.
+     *
+     * @param mixed $stage The stage value.
+     * @return mixed The compiled stage value.
+     */
+    protected static function compileStage(mixed $stage): mixed
+    {
+        if ($stage instanceof MongoExpressionInterface) {
+            return $stage->getConditions();
+        }
+
+        if (is_array($stage)) {
+            $compiled = [];
+            foreach ($stage as $key => $value) {
+                $compiled[$key] = self::compileStage($value);
+            }
+
+            return $compiled;
+        }
+
+        return $stage;
     }
 }

@@ -143,6 +143,26 @@ class UpdateBuilder
     }
 
     /**
+     * Pop elements from arrays
+     *
+     * @param array<string, -1|1> $fields The fields and pop directions
+     * @return $this
+     */
+    public function pop(array $fields)
+    {
+        if (!isset($this->_updates['$pop'])) {
+            $this->_updates['$pop'] = [];
+        }
+
+        $this->_updates['$pop'] = array_merge(
+            $this->_updates['$pop'],
+            $fields,
+        );
+
+        return $this;
+    }
+
+    /**
      * Multiply field values
      *
      * @param array<string, int|float> $fields The fields and multipliers
@@ -226,11 +246,11 @@ class UpdateBuilder
     /**
      * Rename field
      *
-     * @param string $oldName The old field name
-     * @param string $newName The new field name
+     * @param string      $oldName The old field name
+     * @param string|null $newName The new field name
      * @return $this
      */
-    public function rename(string $oldName, string $newName)
+    public function rename(string $oldName, ?string $newName)
     {
         if (!isset($this->_updates['$rename'])) {
             $this->_updates['$rename'] = [];

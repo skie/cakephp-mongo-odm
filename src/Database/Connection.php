@@ -472,14 +472,40 @@ class Connection implements ConnectionInterface
             'find' => $collection->find($compiled['filter'] ?? [], $options),
             'aggregate' => $collection->aggregate($compiled['pipeline'] ?? [], $options),
             Query::TYPE_INSERT => $this->doInsert($collection, $compiled['documents'] ?? [], $options),
-            Query::TYPE_UPDATE => $collection
-                ->updateMany($compiled['filter'] ?? [], $compiled['update'] ?? [], $options)
-                ->getModifiedCount(),
+            Query::TYPE_UPDATE => $this->doUpdate(
+                $collection,
+                $compiled['filter'] ?? [],
+                $compiled['update'] ?? [],
+                $options,
+            ),
             Query::TYPE_DELETE => $collection
                 ->deleteMany($compiled['filter'] ?? [], $options)
                 ->getDeletedCount(),
             default => throw new CakeException(sprintf('Unsupported query type `%s`.', $compiled['type'])),
         };
+    }
+
+    /**
+     * Runs an update and returns the number of written documents.
+     *
+     * An upserted insert counts as written, so callers can treat any
+     * positive count as success without inspecting the write result.
+     *
+     * @param \MongoDB\Collection $collection The collection.
+     * @param array<string, mixed> $filter The filter conditions.
+     * @param list<array<string, mixed>>|array<string, mixed> $update The update operators or pipeline.
+     * @param array<string, mixed> $options Update options.
+     * @return int The number of modified plus upserted documents.
+     */
+    protected function doUpdate(
+        Collection $collection,
+        array $filter,
+        array $update,
+        array $options,
+    ): int {
+        $result = $collection->updateMany($filter, $update, $options);
+
+        return $result->getModifiedCount() + $result->getUpsertedCount();
     }
 
     /**
