@@ -45,13 +45,14 @@ final class SearchSpec
     /**
      * Build a `compound` operator spec combining clause operators.
      *
-     * Empty clauses are dropped from the spec.
+     * Empty clauses are dropped from the spec. Compound-level settings such
+     * as `score` or `minimumShouldMatch` merge into the `compound` body.
      *
      * @param list<array<string, mixed>> $must Clauses that must match (AND).
      * @param list<array<string, mixed>> $mustNot Clauses that must not match (AND NOT).
      * @param list<array<string, mixed>> $should Preferred clauses boosting score (OR).
      * @param list<array<string, mixed>> $filter Clauses that must match without scoring.
-     * @param array<string, mixed> $options Extra options (`score`, `minimumShouldMatch`).
+     * @param array<string, mixed> $options Compound-level settings (`score`, `minimumShouldMatch`).
      * @return array<string, mixed> The `compound` operator spec.
      */
     public static function compound(

@@ -31,6 +31,13 @@ class Search extends Stage
     protected ?string $index = null;
 
     /**
+     * Extra stage-level fields merged over the operator spec.
+     *
+     * @var array<string, mixed>
+     */
+    protected array $options = [];
+
+    /**
      * Constructor
      *
      * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The aggregation builder
@@ -72,13 +79,44 @@ class Search extends Stage
     }
 
     /**
+     * Set a stage-level field merged over the operator spec.
+     *
+     * Accepts any documented `$search` field such as `concurrent`, `count`,
+     * `highlight`, `returnStoredSource`, `scoreDetails`, `searchAfter`,
+     * `searchBefore`, `sort` or `tracking`.
+     *
+     * @param string $name The field name
+     * @param mixed $value The field value
+     * @return $this
+     */
+    public function option(string $name, mixed $value): static
+    {
+        $this->options[$name] = $value;
+
+        return $this;
+    }
+
+    /**
+     * Set several stage-level fields merged over the operator spec.
+     *
+     * @param array<string, mixed> $options The fields keyed by name
+     * @return $this
+     */
+    public function options(array $options): static
+    {
+        $this->options = $options + $this->options;
+
+        return $this;
+    }
+
+    /**
      * Get the MongoDB aggregation stage expression
      *
      * @return array<string, mixed> The $search stage expression
      */
     public function getExpression(): array
     {
-        $searchStage = $this->search;
+        $searchStage = array_merge($this->search, $this->options);
 
         if ($this->index !== null) {
             $searchStage = ['index' => $this->index] + $searchStage;

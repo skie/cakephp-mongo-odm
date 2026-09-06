@@ -62,4 +62,31 @@ class ListLocalSessionsTest extends TestCase
         $stage = new ListLocalSessions($builder);
         $this->assertSame($stage, $stage->allUsers());
     }
+
+    /**
+     * Test listLocalSessions with users passed through the constructor options
+     */
+    public function testListLocalSessionsWithUsersOption(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->listLocalSessions(['users' => [['user' => 'app', 'db' => 'admin']]]);
+
+        $pipeline = $builder->getPipeline();
+        $this->assertSame(
+            [['user' => 'app', 'db' => 'admin']],
+            $pipeline[0]['$listLocalSessions']['users'],
+        );
+    }
+
+    /**
+     * Test empty listLocalSessions compiles to an empty object
+     */
+    public function testEmptyExpressionIsEmptyObject(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new ListLocalSessions($builder);
+
+        $expression = $stage->getExpression();
+        $this->assertEquals((object)[], $expression['$listLocalSessions']);
+    }
 }

@@ -62,4 +62,31 @@ class ListSearchIndexesTest extends TestCase
         $stage = new ListSearchIndexes($builder);
         $this->assertSame($stage, $stage->name('default'));
     }
+
+    /**
+     * Test listSearchIndexes with id option
+     */
+    public function testListSearchIndexesWithId(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->listSearchIndexes(['id' => 'abc']);
+
+        $pipeline = $builder->getPipeline();
+        $this->assertSame('abc', $pipeline[0]['$listSearchIndexes']['id']);
+    }
+
+    /**
+     * Test listSearchIndexes stage directly with id setter
+     */
+    public function testListSearchIndexesStageDirectWithId(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new ListSearchIndexes($builder);
+        $stage->id('abc');
+
+        $expression = $stage->getExpression();
+        $this->assertArrayHasKey('$listSearchIndexes', $expression);
+        $this->assertSame('abc', $expression['$listSearchIndexes']['id']);
+        $this->assertSame($stage, $stage->id('abc'));
+    }
 }

@@ -64,4 +64,71 @@ class CurrentOpTest extends TestCase
         $stage = new CurrentOp($builder);
         $this->assertSame($stage, $stage->allUsers());
     }
+
+    /**
+     * Test idle setters write their values to the payload
+     */
+    public function testIdleSetters(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new CurrentOp($builder);
+        $stage->idleConnections()->idleCursors()->idleSessions(false);
+
+        $expression = $stage->getExpression();
+        $this->assertTrue($expression['$currentOp']['idleConnections']);
+        $this->assertTrue($expression['$currentOp']['idleCursors']);
+        $this->assertFalse($expression['$currentOp']['idleSessions']);
+    }
+
+    /**
+     * Test backtrace setter writes its value to the payload
+     */
+    public function testBacktraceSetter(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new CurrentOp($builder);
+        $stage->backtrace();
+
+        $expression = $stage->getExpression();
+        $this->assertTrue($expression['$currentOp']['backtrace']);
+    }
+
+    /**
+     * Test backtrace setter accepts an explicit false
+     */
+    public function testBacktraceSetterFalse(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new CurrentOp($builder);
+        $stage->backtrace(false);
+
+        $expression = $stage->getExpression();
+        $this->assertFalse($expression['$currentOp']['backtrace']);
+    }
+
+    /**
+     * Test option() passes arbitrary options through
+     */
+    public function testOptionPassThrough(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new CurrentOp($builder);
+        $stage->option('backtrace', true)->option('localOps', true);
+
+        $expression = $stage->getExpression();
+        $this->assertTrue($expression['$currentOp']['backtrace']);
+        $this->assertTrue($expression['$currentOp']['localOps']);
+    }
+
+    /**
+     * Test empty currentOp compiles to an empty object
+     */
+    public function testEmptyExpressionIsEmptyObject(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new CurrentOp($builder);
+
+        $expression = $stage->getExpression();
+        $this->assertEquals((object)[], $expression['$currentOp']);
+    }
 }

@@ -62,4 +62,16 @@ class ListSampledQueriesTest extends TestCase
         $stage = new ListSampledQueries($builder);
         $this->assertSame($stage, $stage->namespace('social.post'));
     }
+
+    /**
+     * Test empty listSampledQueries compiles to an empty object
+     */
+    public function testEmptyExpressionIsEmptyObject(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new ListSampledQueries($builder);
+
+        $expression = $stage->getExpression();
+        $this->assertEquals((object)[], $expression['$listSampledQueries']);
+    }
 }

@@ -98,6 +98,19 @@ class CurrentOp extends Stage
     }
 
     /**
+     * Set whether callstack information is returned with waiting-for-latch output.
+     *
+     * @param bool $backtrace Whether to include callstack information
+     * @return $this
+     */
+    public function backtrace(bool $backtrace = true): static
+    {
+        $this->options['backtrace'] = $backtrace;
+
+        return $this;
+    }
+
+    /**
      * Set an arbitrary currentOp option.
      *
      * @param string $name The option name

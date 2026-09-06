@@ -51,4 +51,30 @@ class DocumentsTest extends TestCase
         $stage = new Documents($builder);
         $this->assertSame($stage, $stage->addDocument(['a' => 1]));
     }
+
+    /**
+     * Test empty documents list compiles to an empty array
+     */
+    public function testEmptyDocuments(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->documents([]);
+
+        $pipeline = $builder->getPipeline();
+        $this->assertCount(1, $pipeline);
+        $this->assertSame([], $pipeline[0]['$documents']);
+    }
+
+    /**
+     * Test repeated addDocument calls accumulate documents in order
+     */
+    public function testAddDocumentAccumulates(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new Documents($builder);
+        $stage->addDocument(['output1' => []])->addDocument(['output2' => []]);
+
+        $expression = $stage->getExpression();
+        $this->assertSame([['output1' => []], ['output2' => []]], $expression['$documents']);
+    }
 }

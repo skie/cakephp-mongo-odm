@@ -62,4 +62,53 @@ class ListSessionsTest extends TestCase
         $stage = new ListSessions($builder);
         $this->assertSame($stage, $stage->allUsers());
     }
+
+    /**
+     * Test listSessions emits no deprecation warning
+     */
+    public function testListSessionsEmitsNoDeprecation(): void
+    {
+        $triggered = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$triggered): bool {
+            $triggered[] = [$errno, $errstr];
+
+            return true;
+        }, E_USER_DEPRECATED | E_DEPRECATED);
+
+        try {
+            $builder = new AggregationBuilder();
+            $builder->listSessions(['allUsers' => true]);
+
+            $pipeline = $builder->getPipeline();
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $triggered);
+        $this->assertTrue($pipeline[0]['$listSessions']['allUsers']);
+    }
+
+    /**
+     * Test listSessions passes arbitrary options through
+     */
+    public function testListSessionsAcceptsArbitraryOptions(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->listSessions(['tests' => 'unit']);
+
+        $pipeline = $builder->getPipeline();
+        $this->assertSame('unit', $pipeline[0]['$listSessions']['tests']);
+    }
+
+    /**
+     * Test empty listSessions compiles to an empty object
+     */
+    public function testEmptyExpressionIsEmptyObject(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new ListSessions($builder);
+
+        $expression = $stage->getExpression();
+        $this->assertEquals((object)[], $expression['$listSessions']);
+    }
 }

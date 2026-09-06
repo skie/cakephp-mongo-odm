@@ -7,6 +7,8 @@ use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Aggregation\AggregationBuilder;
 use Crustum\Mongo\Database\Aggregation\Pipeline;
 use Crustum\Mongo\Database\Aggregation\PipelineException;
+use Crustum\Mongo\Database\Aggregation\Stage\ChangeStream;
+use Crustum\Mongo\Database\Aggregation\Stage\ChangeStreamSplitLargeEvent;
 use Crustum\Mongo\Database\Aggregation\Stage\Count;
 use Crustum\Mongo\Database\Aggregation\Stage\Group;
 use Crustum\Mongo\Database\Aggregation\Stage\MatchStage;
@@ -111,6 +113,48 @@ class PipelineTest extends TestCase
     }
 
     /**
+     * Test compile rejects a duplicated $changeStreamSplitLargeEvent stage.
+     *
+     * @return void
+     */
+    public function testCompileRejectsDuplicateChangeStreamSplitLargeEventStage(): void
+    {
+        $pipeline = new Pipeline();
+        $builder = new AggregationBuilder();
+        $pipeline->addStage(new ChangeStreamSplitLargeEvent($builder));
+        $pipeline->addStage(new ChangeStreamSplitLargeEvent($builder));
+
+        try {
+            $pipeline->compile();
+            $this->fail('Expected PipelineException was not thrown.');
+        } catch (PipelineException $pipelineException) {
+            $this->assertStringContainsString('Stage #1', $pipelineException->getMessage());
+            $this->assertStringContainsString('$changeStreamSplitLargeEvent', $pipelineException->getMessage());
+        }
+    }
+
+    /**
+     * Test compile rejects a duplicated $changeStream stage.
+     *
+     * @return void
+     */
+    public function testCompileRejectsDuplicateChangeStreamStage(): void
+    {
+        $pipeline = new Pipeline();
+        $builder = new AggregationBuilder();
+        $pipeline->addStage(new ChangeStream($builder));
+        $pipeline->addStage(new ChangeStream($builder));
+
+        try {
+            $pipeline->compile();
+            $this->fail('Expected PipelineException was not thrown.');
+        } catch (PipelineException $pipelineException) {
+            $this->assertStringContainsString('Stage #1', $pipelineException->getMessage());
+            $this->assertStringContainsString('$changeStream', $pipelineException->getMessage());
+        }
+    }
+
+    /**
      * Test compile rejects an empty `$match` specification.
      *
      * @return void
@@ -179,9 +223,9 @@ class PipelineTest extends TestCase
         try {
             $pipeline->compile();
             $this->fail('Expected PipelineException was not thrown.');
-        } catch (PipelineException $exception) {
-            $this->assertStringContainsString('Stage #0', $exception->getMessage());
-            $this->assertStringContainsString('Stage #1', $exception->getMessage());
+        } catch (PipelineException $pipelineException) {
+            $this->assertStringContainsString('Stage #0', $pipelineException->getMessage());
+            $this->assertStringContainsString('Stage #1', $pipelineException->getMessage());
         }
     }
 
