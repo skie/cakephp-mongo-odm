@@ -958,7 +958,8 @@ class QueryCompiler
     protected const GROUP_ACCUMULATORS = [
         '$sum', '$avg', '$min', '$max', '$push', '$addToSet', '$first', '$last',
         '$mergeObjects', '$stdDevPop', '$stdDevSamp', '$median', '$top', '$topN',
-        '$bottom', '$bottomN', '$covariancePop', '$covarianceSamp',
+        '$bottom', '$bottomN', '$covariancePop', '$covarianceSamp', '$percentile',
+        '$accumulator',
     ];
 
     /**

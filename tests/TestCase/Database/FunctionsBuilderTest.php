@@ -126,8 +126,12 @@ class FunctionsBuilderTest extends TestCase
     public function testDateOperators(): void
     {
         $this->assertSame(
-            ['$dateDiff' => ['startDate' => '$a', 'endDate' => '$b', 'unit' => 'day', 'timezone' => null]],
+            ['$dateDiff' => ['startDate' => '$a', 'endDate' => '$b', 'unit' => 'day']],
             $this->functions->dateDiff('$a', '$b', 'day')->getConditions(),
+        );
+        $this->assertSame(
+            ['$dateDiff' => ['startDate' => '$a', 'endDate' => '$b', 'unit' => 'day', 'timezone' => 'Europe/Moscow']],
+            $this->functions->dateDiff('$a', '$b', 'day', 'Europe/Moscow')->getConditions(),
         );
         $this->assertSame(
             ['$dateAdd' => ['startDate' => '$installed', 'unit' => 'day', 'amount' => 30]],
@@ -840,6 +844,690 @@ class FunctionsBuilderTest extends TestCase
         $this->assertSame(
             ['$setField' => ['field' => 'f', 'value' => '$v', 'input' => '$doc']],
             $func->setField('f', '$v', '$doc')->getConditions(),
+        );
+    }
+
+    /**
+     * Test bitwise single-operand and n-ary forms.
+     *
+     * @return void
+     */
+    public function testBitwiseSingleAndNaryForms(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$bitAnd' => '$mask'], $func->bitAnd('$mask')->getConditions());
+        $this->assertSame(['$bitAnd' => [0, 127, 5]], $func->bitAnd(0, 127, 5)->getConditions());
+        $this->assertSame(['$bitOr' => '$mask'], $func->bitOr('$mask')->getConditions());
+        $this->assertSame(['$bitOr' => [0, 127, 5]], $func->bitOr(0, 127, 5)->getConditions());
+        $this->assertSame(['$bitXor' => '$mask'], $func->bitXor('$mask')->getConditions());
+        $this->assertSame(['$bitXor' => [0, 127, 5]], $func->bitXor(0, 127, 5)->getConditions());
+    }
+
+    /**
+     * Test set operators with one and three inputs.
+     *
+     * @return void
+     */
+    public function testSetNaryForms(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$setUnion' => ['$a', '$b', '$c']],
+            $func->setUnion('$a', '$b', '$c')->getConditions(),
+        );
+        $this->assertSame(
+            ['$setEquals' => ['$a', '$b', '$c']],
+            $func->setEquals('$a', '$b', '$c')->getConditions(),
+        );
+        $this->assertSame(
+            ['$setIntersection' => '$a'],
+            $func->setIntersection('$a')->getConditions(),
+        );
+        $this->assertSame(
+            ['$setIntersection' => ['$a', '$b', '$c']],
+            $func->setIntersection('$a', '$b', '$c')->getConditions(),
+        );
+    }
+
+    /**
+     * Test element access, array check, and array size operators.
+     *
+     * @return void
+     */
+    public function testArrayElementAccessors(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$arrayElemAt' => ['$arr', 2]],
+            $func->arrayElemAt('$arr', 2)->getConditions(),
+        );
+        $this->assertSame(
+            ['$arrayElemAt' => ['$arr', -1]],
+            $func->arrayElemAt('$arr', -1)->getConditions(),
+        );
+        $this->assertSame(['$isArray' => '$x'], $func->isArray('$x')->getConditions());
+        $this->assertSame(['$size' => '$arr'], $func->arraySize('$arr')->getConditions());
+        $this->assertSame(['$size' => '$arr'], $func->aggregate('$size', ['$arr'])->getConditions());
+        $this->assertSame(['$size' => '$arr'], $func->size('$arr')->getConditions());
+    }
+
+    /**
+     * Test filter() without an alias and with a limit.
+     *
+     * @return void
+     */
+    public function testFilterOptionalAsAndLimit(): void
+    {
+        $func = $this->functions;
+        $cond = $func->eq('$$this.status', 'active');
+
+        $this->assertSame(
+            ['$filter' => ['input' => '$tags', 'cond' => ['$eq' => ['$$this.status', 'active']]]],
+            $func->filter('$tags', $cond)->getConditions(),
+        );
+        $this->assertSame(
+            ['$filter' => [
+                'input' => '$tags',
+                'as' => 'item',
+                'cond' => ['$eq' => ['$$item.status', 'active']],
+                'limit' => 2,
+            ]],
+            $func->filter('$tags', 'item', $func->eq('$$item.status', 'active'), 2)->getConditions(),
+        );
+        $this->assertSame(
+            ['$filter' => [
+                'input' => '$tags',
+                'cond' => ['$eq' => ['$$this.status', 'active']],
+                'limit' => 3,
+            ]],
+            $func->filter('$tags', null, $cond, 3)->getConditions(),
+        );
+    }
+
+    /**
+     * Test map() without an alias.
+     *
+     * @return void
+     */
+    public function testMapOptionalAs(): void
+    {
+        $func = $this->functions;
+        $projection = ['id' => '$$this.id'];
+
+        $this->assertSame(
+            ['$map' => ['input' => '$tags', 'in' => $projection]],
+            $func->map('$tags', $projection)->getConditions(),
+        );
+        $this->assertSame(
+            ['$map' => ['input' => '$tags', 'as' => 'item', 'in' => ['id' => '$$item.id']]],
+            $func->map('$tags', 'item', ['id' => '$$item.id'])->getConditions(),
+        );
+    }
+
+    /**
+     * Test arrayToObject() with the literal flag.
+     *
+     * @return void
+     */
+    public function testArrayToObjectLiteral(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$arrayToObject' => ['$literal' => '$arr']],
+            $func->arrayToObject('$arr', true)->getConditions(),
+        );
+    }
+
+    /**
+     * Test indexOfArray() with start and start plus end bounds.
+     *
+     * @return void
+     */
+    public function testIndexOfArrayBounds(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$indexOfArray' => ['$arr', 'x', 2]],
+            $func->indexOfArray('$arr', 'x', 2)->getConditions(),
+        );
+        $this->assertSame(
+            ['$indexOfArray' => ['$arr', 'x', 2, 5]],
+            $func->indexOfArray('$arr', 'x', 2, 5)->getConditions(),
+        );
+        $this->assertSame(
+            ['$indexOfArray' => ['$arr', 'x', '$pos']],
+            $func->indexOfArray('$arr', 'x', '$pos')->getConditions(),
+        );
+    }
+
+    /**
+     * Test zip() with defaults and the longest-length flag.
+     *
+     * @return void
+     */
+    public function testZipFullForm(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$zip' => ['inputs' => ['$a', '$b'], 'defaults' => [0, 0], 'useLongestLength' => true]],
+            $func->zip(['$a', '$b'], [0, 0], true)->getConditions(),
+        );
+    }
+
+    /**
+     * Test concatArrays() with one and three inputs.
+     *
+     * @return void
+     */
+    public function testConcatArraysArity(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$concatArrays' => '$a'], $func->concatArrays('$a')->getConditions());
+        $this->assertSame(
+            ['$concatArrays' => ['$a', '$b', '$c']],
+            $func->concatArrays('$a', '$b', '$c')->getConditions(),
+        );
+    }
+
+    /**
+     * Test expression operands survive in range/slice/index positions.
+     *
+     * @return void
+     */
+    public function testExpressionBoundsArePreserved(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$range' => ['$start', '$end', '$step']], $func->range('$start', '$end', '$step')->getConditions());
+        $this->assertSame(
+            ['$slice' => ['$arr', '$pos', '$n']],
+            $func->slice('$arr', '$n', '$pos')->getConditions(),
+        );
+        $this->assertSame(
+            ['$indexOfBytes' => ['$s', 'x', '$start', '$end']],
+            $func->indexOfBytes('$s', 'x', '$start', '$end')->getConditions(),
+        );
+        $this->assertSame(
+            ['$indexOfCP' => ['$s', 'x', '$start', '$end']],
+            $func->indexOfCP('$s', 'x', '$start', '$end')->getConditions(),
+        );
+    }
+
+    /**
+     * Test regexMatch() with options.
+     *
+     * @return void
+     */
+    public function testRegexMatchOptions(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$regexMatch' => ['input' => '$s', 'regex' => 'a+', 'options' => 'i']],
+            $func->regexMatch('$s', 'a+', 'i')->getConditions(),
+        );
+    }
+
+    /**
+     * Test indexOfBytes()/indexOfCP() with start and start plus end bounds.
+     *
+     * @return void
+     */
+    public function testIndexOfBytesAndCPBounds(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$indexOfBytes' => ['$s', 'x', 2]],
+            $func->indexOfBytes('$s', 'x', 2)->getConditions(),
+        );
+        $this->assertSame(
+            ['$indexOfBytes' => ['$s', 'x', 2, 5]],
+            $func->indexOfBytes('$s', 'x', 2, 5)->getConditions(),
+        );
+        $this->assertSame(
+            ['$indexOfCP' => ['$s', 'x', 2]],
+            $func->indexOfCP('$s', 'x', 2)->getConditions(),
+        );
+        $this->assertSame(
+            ['$indexOfCP' => ['$s', 'x', 2, 5]],
+            $func->indexOfCP('$s', 'x', 2, 5)->getConditions(),
+        );
+    }
+
+    /**
+     * Test ltrim()/rtrim() with characters.
+     *
+     * @return void
+     */
+    public function testLtrimRtrimChars(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$ltrim' => ['input' => '$s', 'chars' => ' ']],
+            $func->ltrim('$s', ' ')->getConditions(),
+        );
+        $this->assertSame(
+            ['$rtrim' => ['input' => '$s', 'chars' => ' ']],
+            $func->rtrim('$s', ' ')->getConditions(),
+        );
+    }
+
+    /**
+     * Test regexFind()/regexFindAll() with options.
+     *
+     * @return void
+     */
+    public function testRegexFindOptions(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$regexFind' => ['input' => '$s', 'regex' => 'a+', 'options' => 'i']],
+            $func->regexFind('$s', 'a+', 'i')->getConditions(),
+        );
+        $this->assertSame(
+            ['$regexFindAll' => ['input' => '$s', 'regex' => 'a+', 'options' => 'i']],
+            $func->regexFindAll('$s', 'a+', 'i')->getConditions(),
+        );
+    }
+
+    /**
+     * Test dateSubtract() with and without a timezone.
+     *
+     * @return void
+     */
+    public function testDateSubtract(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$dateSubtract' => ['startDate' => '$d', 'unit' => 'day', 'amount' => 1]],
+            $func->dateSubtract('$d', 'day', 1)->getConditions(),
+        );
+        $this->assertSame(
+            ['$dateSubtract' => ['startDate' => '$d', 'unit' => 'day', 'amount' => 1, 'timezone' => 'Europe/Moscow']],
+            $func->dateSubtract('$d', 'day', 1, 'Europe/Moscow')->getConditions(),
+        );
+    }
+
+    /**
+     * Test month()/year() with and without a timezone.
+     *
+     * @return void
+     */
+    public function testMonthAndYear(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$month' => ['date' => '$d']], $func->month('$d')->getConditions());
+        $this->assertSame(
+            ['$month' => ['date' => '$d', 'timezone' => 'Europe/Moscow']],
+            $func->month('$d', 'Europe/Moscow')->getConditions(),
+        );
+        $this->assertSame(['$year' => ['date' => '$d']], $func->year('$d')->getConditions());
+        $this->assertSame(
+            ['$year' => ['date' => '$d', 'timezone' => 'Europe/Moscow']],
+            $func->year('$d', 'Europe/Moscow')->getConditions(),
+        );
+    }
+
+    /**
+     * Test dateAdd() with a timezone.
+     *
+     * @return void
+     */
+    public function testDateAddTimezone(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$dateAdd' => ['startDate' => '$d', 'unit' => 'day', 'amount' => 1, 'timezone' => 'Europe/Moscow']],
+            $func->dateAdd('$d', 'day', 1, 'Europe/Moscow')->getConditions(),
+        );
+    }
+
+    /**
+     * Test date part operators with a timezone.
+     *
+     * @return void
+     */
+    public function testDatePartOperatorsWithTimezone(): void
+    {
+        $func = $this->functions;
+        $tz = 'Europe/Moscow';
+
+        $this->assertSame(['$hour' => ['date' => '$d', 'timezone' => $tz]], $func->hour('$d', $tz)->getConditions());
+        $this->assertSame(['$minute' => ['date' => '$d', 'timezone' => $tz]], $func->minute('$d', $tz)->getConditions());
+        $this->assertSame(['$second' => ['date' => '$d', 'timezone' => $tz]], $func->second('$d', $tz)->getConditions());
+        $this->assertSame(
+            ['$millisecond' => ['date' => '$d', 'timezone' => $tz]],
+            $func->millisecond('$d', $tz)->getConditions(),
+        );
+        $this->assertSame(['$week' => ['date' => '$d', 'timezone' => $tz]], $func->week('$d', $tz)->getConditions());
+        $this->assertSame(
+            ['$dayOfMonth' => ['date' => '$d', 'timezone' => $tz]],
+            $func->dayOfMonth('$d', $tz)->getConditions(),
+        );
+        $this->assertSame(
+            ['$dayOfYear' => ['date' => '$d', 'timezone' => $tz]],
+            $func->dayOfYear('$d', $tz)->getConditions(),
+        );
+        $this->assertSame(['$isoWeek' => ['date' => '$d', 'timezone' => $tz]], $func->isoWeek('$d', $tz)->getConditions());
+        $this->assertSame(
+            ['$isoWeekYear' => ['date' => '$d', 'timezone' => $tz]],
+            $func->isoWeekYear('$d', $tz)->getConditions(),
+        );
+        $this->assertSame(
+            ['$isoDayOfWeek' => ['date' => '$d', 'timezone' => $tz]],
+            $func->isoDayOfWeek('$d', $tz)->getConditions(),
+        );
+    }
+
+    /**
+     * Test dateToString() with format, timezone, and onNull.
+     *
+     * @return void
+     */
+    public function testDateToStringFullForm(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$dateToString' => ['date' => '$d', 'format' => '%Y-%m-%d', 'timezone' => 'Europe/Moscow', 'onNull' => 'n/a']],
+            $func->dateToString('$d', '%Y-%m-%d', 'Europe/Moscow', 'n/a')->getConditions(),
+        );
+    }
+
+    /**
+     * Test dateFromString() with format, timezone, onError, and onNull.
+     *
+     * @return void
+     */
+    public function testDateFromStringFullForm(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$dateFromString' => [
+                'dateString' => '$s',
+                'format' => '%Y-%m-%d',
+                'timezone' => 'Europe/Moscow',
+                'onError' => 'bad',
+                'onNull' => 'empty',
+            ]],
+            $func->dateFromString('$s', '%Y-%m-%d', 'Europe/Moscow', 'bad', 'empty')->getConditions(),
+        );
+    }
+
+    /**
+     * Test dateFromParts() and dateFromIsoWeekParts() with every field.
+     *
+     * @return void
+     */
+    public function testDateFromPartsFullForms(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$dateFromParts' => [
+                'year' => 2024,
+                'month' => 2,
+                'day' => 15,
+                'hour' => 1,
+                'minute' => 5,
+                'second' => 6,
+                'millisecond' => 45,
+                'timezone' => 'Europe/Moscow',
+            ]],
+            $func->dateFromParts(2024, 2, 15, 1, 5, 6, 45, 'Europe/Moscow')->getConditions(),
+        );
+        $this->assertSame(
+            ['$dateFromParts' => [
+                'isoWeekYear' => 2024,
+                'isoWeek' => 2,
+                'isoDayOfWeek' => 3,
+                'hour' => 1,
+                'minute' => 5,
+                'second' => 6,
+                'millisecond' => 45,
+                'timezone' => 'Europe/Moscow',
+            ]],
+            $func->dateFromIsoWeekParts(2024, 2, 3, 1, 5, 6, 45, 'Europe/Moscow')->getConditions(),
+        );
+    }
+
+    /**
+     * Test dateToParts() with timezone and ISO week fields.
+     *
+     * @return void
+     */
+    public function testDateToPartsFullForm(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$dateToParts' => ['date' => '$d', 'timezone' => 'Europe/Moscow', 'iso8601' => true]],
+            $func->dateToParts('$d', 'Europe/Moscow', true)->getConditions(),
+        );
+    }
+
+    /**
+     * Test dateTrunc() with bin size, timezone, and start of week.
+     *
+     * @return void
+     */
+    public function testDateTruncForms(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$dateTrunc' => ['date' => '$d', 'unit' => 'day', 'binSize' => 7]],
+            $func->dateTrunc('$d', 'day', 7)->getConditions(),
+        );
+        $this->assertSame(
+            ['$dateTrunc' => ['date' => '$d', 'unit' => 'week', 'binSize' => 2, 'timezone' => 'Europe/Moscow', 'startOfWeek' => 'mon']],
+            $func->dateTrunc('$d', 'week', 2, 'Europe/Moscow', 'mon')->getConditions(),
+        );
+    }
+
+    /**
+     * Test cast() with onError and onNull options.
+     *
+     * @return void
+     */
+    public function testCastOptions(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$convert' => ['input' => '$age', 'to' => 'int', 'onError' => 0, 'onNull' => 0]],
+            $func->cast('$age', 'int', 0, 0)->getConditions(),
+        );
+        $this->assertSame(
+            ['$convert' => ['input' => '$age', 'to' => 'int', 'onError' => 'bad']],
+            $func->cast('$age', 'int', 'bad')->getConditions(),
+        );
+    }
+
+    /**
+     * Test coalesce() renders the `$ifNull` operator.
+     *
+     * @return void
+     */
+    public function testIfNullBridging(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$ifNull' => ['$nickname', 'anon']],
+            $func->coalesce(['$nickname', 'anon'])->getConditions(),
+        );
+    }
+
+    /**
+     * Test stdDevPop()/stdDevSamp() with several expressions.
+     *
+     * @return void
+     */
+    public function testStdDevNaryForms(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$stdDevPop' => ['$a', '$b']],
+            $func->stdDevPop('$a', '$b')->getConditions(),
+        );
+        $this->assertSame(
+            ['$stdDevSamp' => ['$a', '$b']],
+            $func->stdDevSamp('$a', '$b')->getConditions(),
+        );
+    }
+
+    /**
+     * Test sum()/avg() with an expression list.
+     *
+     * @return void
+     */
+    public function testSumAvgExpressionLists(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$sum' => ['$a', '$b']], $func->sum(['$a', '$b'])->getConditions());
+        $this->assertSame(['$avg' => ['$a', '$b']], $func->avg(['$a', '$b'])->getConditions());
+    }
+
+    /**
+     * Test mergeObjects() with one, two, and zero documents.
+     *
+     * A single document renders bare (the `$group` accumulator form) while
+     * several documents render as an array (the expression form).
+     *
+     * @return void
+     */
+    public function testMergeObjectsArity(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(['$mergeObjects' => '$a'], $func->mergeObjects('$a')->getConditions());
+        $this->assertSame(
+            ['$mergeObjects' => ['$a', '$b']],
+            $func->mergeObjects('$a', '$b')->getConditions(),
+        );
+        $this->assertEquals(
+            ['$mergeObjects' => (object)[]],
+            $func->mergeObjects()->getConditions(),
+        );
+    }
+
+    /**
+     * Test getField() with and without an input document.
+     *
+     * @return void
+     */
+    public function testGetField(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$getField' => ['field' => 'meta']],
+            $func->getField('meta')->getConditions(),
+        );
+        $this->assertSame(
+            ['$getField' => ['field' => 'meta', 'input' => '$doc']],
+            $func->getField('meta', '$doc')->getConditions(),
+        );
+    }
+
+    /**
+     * Test accumulator() with init args, finalize, and a custom language.
+     *
+     * @return void
+     */
+    public function testAccumulatorFullForm(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            [
+                '$accumulator' => [
+                    'init' => 'initFn',
+                    'initArgs' => ['$x'],
+                    'accumulate' => 'accFn',
+                    'accumulateArgs' => ['$y'],
+                    'merge' => 'mergeFn',
+                    'finalize' => 'finalFn',
+                    'lang' => 'js',
+                ],
+            ],
+            $func->accumulator('initFn', 'accFn', ['$y'], 'mergeFn', ['$x'], 'finalFn')->getConditions(),
+        );
+        $this->assertSame(
+            [
+                '$function' => ['body' => 'function(x) { return x; }', 'args' => ['$x'], 'lang' => 'python'],
+            ],
+            $func->functionOperator('function(x) { return x; }', ['$x'], 'python')->getConditions(),
+        );
+        $this->assertSame(['$meta' => 'indexKey'], $func->meta('indexKey')->getConditions());
+    }
+
+    /**
+     * Test the magic fallback with several arguments and a spec object.
+     *
+     * @return void
+     */
+    public function testMagicCallForms(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$myCustomOp' => ['$a', '$b']],
+            $func->myCustomOp('$a', '$b')->getConditions(),
+        );
+        $this->assertSame(
+            ['$firstN' => ['input' => '$x', 'n' => 2]],
+            $func->aggregate('firstN', [['input' => '$x', 'n' => 2]])->getConditions(),
+        );
+    }
+
+    /**
+     * Test nested composition of operators.
+     *
+     * @return void
+     */
+    public function testNestedComposition(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$month' => ['date' => ['$dateFromString' => ['dateString' => '$s']]]],
+            $func->month($func->dateFromString('$s'))->getConditions(),
+        );
+        $this->assertSame(
+            ['$regexFind' => [
+                'input' => ['$concat' => ['$first', '$last']],
+                'regex' => '^a',
+                'options' => 'i',
+            ]],
+            $func->regexFind($func->concat(['$first', '$last']), '^a', 'i')->getConditions(),
+        );
+        $this->assertSame(
+            ['$arrayElemAt' => [
+                ['$filter' => [
+                    'input' => '$items',
+                    'cond' => ['$eq' => ['$$this.status', 'active']],
+                ]],
+                0,
+            ]],
+            $func->arrayElemAt($func->filter('$items', $func->eq('$$this.status', 'active')), 0)->getConditions(),
         );
     }
 }

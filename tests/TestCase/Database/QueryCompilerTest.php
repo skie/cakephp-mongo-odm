@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Test\TestCase\Database;
 
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Expression\ComparisonExpression;
+use Crustum\Mongo\Database\FunctionsBuilder;
 use Crustum\Mongo\Database\Query\QueryCompiler;
 use Crustum\Mongo\Database\QueryBuilder;
 
@@ -695,5 +696,76 @@ class QueryCompilerTest extends TestCase
         $result = $this->compiler->compile();
 
         $this->assertFilter(['age' => ['$gt' => 10, '$lt' => 20]], $result);
+    }
+
+    /**
+     * Test accumulator expressions compile through the `$group` stage.
+     *
+     * @return void
+     */
+    public function testGroupAccumulators(): void
+    {
+        $func = new FunctionsBuilder();
+        $this->compiler
+            ->select([
+                'med' => $func->median('$x'),
+                'top' => $func->top('$player', ['score' => -1]),
+                'topN' => $func->topN(3, ['score' => -1], '$player'),
+                'bottom' => $func->bottom('$player', ['score' => -1]),
+                'bottomN' => $func->bottomN(3, ['score' => -1], '$player'),
+                'covPop' => $func->covariancePop('$a', '$b'),
+                'covSamp' => $func->covarianceSamp('$a', '$b'),
+                'pct' => $func->percentile('$x', [0.5]),
+                'custom' => $func->accumulator('initFn', 'accFn', ['$x'], 'mergeFn'),
+            ])
+            ->groupBy(['category']);
+        $result = $this->compiler->compile();
+
+        $this->assertQueryType('aggregate', $result);
+        $this->assertSame(
+            ['$group' => [
+                '_id' => '$category',
+                'med' => ['$median' => ['input' => '$x', 'method' => 'approximate']],
+                'top' => ['$top' => ['sortBy' => ['score' => -1], 'output' => '$player']],
+                'topN' => ['$topN' => ['n' => 3, 'sortBy' => ['score' => -1], 'output' => '$player']],
+                'bottom' => ['$bottom' => ['sortBy' => ['score' => -1], 'output' => '$player']],
+                'bottomN' => ['$bottomN' => ['n' => 3, 'sortBy' => ['score' => -1], 'output' => '$player']],
+                'covPop' => ['$covariancePop' => ['$a', '$b']],
+                'covSamp' => ['$covarianceSamp' => ['$a', '$b']],
+                'pct' => ['$percentile' => ['input' => '$x', 'p' => [0.5], 'method' => 'approximate']],
+                'custom' => ['$accumulator' => [
+                    'init' => 'initFn',
+                    'accumulate' => 'accFn',
+                    'accumulateArgs' => ['$x'],
+                    'merge' => 'mergeFn',
+                    'lang' => 'js',
+                ]],
+            ]],
+            $result['pipeline'][0],
+        );
+    }
+
+    /**
+     * Test a post-`$group` having clause over an accumulator field.
+     *
+     * @return void
+     */
+    public function testGroupAccumulatorWithHaving(): void
+    {
+        $func = new FunctionsBuilder();
+        $this->compiler
+            ->select(['med' => $func->median('$score')])
+            ->groupBy(['category'])
+            ->having(['med >' => 80]);
+        $result = $this->compiler->compile();
+
+        $this->assertSame(
+            ['$group' => [
+                '_id' => '$category',
+                'med' => ['$median' => ['input' => '$score', 'method' => 'approximate']],
+            ]],
+            $result['pipeline'][0],
+        );
+        $this->assertSame(['$match' => ['med' => ['$gt' => 80]]], $result['pipeline'][1]);
     }
 }

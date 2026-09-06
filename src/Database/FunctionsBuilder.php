@@ -214,13 +214,31 @@ class FunctionsBuilder
     /**
      * Converts a value to a BSON type.
      *
+     * An explicit `null` `$onNull` is indistinguishable from omitting it and
+     * is not rendered; pass a non-null expression to set the `onNull` option.
+     *
      * @param mixed $field The input expression
      * @param string $type The target BSON type
+     * @param mixed|null $onError The value to return on conversion failure
+     * @param mixed|null $onNull The value to return when the input is null or missing
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
      */
-    public function cast(mixed $field, string $type): FunctionExpression
-    {
-        return new FunctionExpression('$convert', [['input' => $field, 'to' => $type]]);
+    public function cast(
+        mixed $field,
+        string $type,
+        mixed $onError = null,
+        mixed $onNull = null,
+    ): FunctionExpression {
+        $spec = ['input' => $field, 'to' => $type];
+        if ($onError !== null) {
+            $spec['onError'] = $onError;
+        }
+
+        if ($onNull !== null) {
+            $spec['onNull'] = $onNull;
+        }
+
+        return new FunctionExpression('$convert', [$spec]);
     }
 
     /**
@@ -234,12 +252,16 @@ class FunctionsBuilder
      */
     public function dateDiff(mixed $startDate, mixed $endDate, string $unit, mixed $timezone = null): FunctionExpression
     {
-        return new FunctionExpression('$dateDiff', [[
+        $spec = [
             'startDate' => $startDate,
             'endDate' => $endDate,
             'unit' => $unit,
-            'timezone' => $timezone,
-        ]]);
+        ];
+        if ($timezone !== null) {
+            $spec['timezone'] = $timezone;
+        }
+
+        return new FunctionExpression('$dateDiff', [$spec]);
     }
 
     /**
@@ -279,15 +301,48 @@ class FunctionsBuilder
      * @param mixed $startDate The start date
      * @param string $unit The unit
      * @param mixed $amount The amount
+     * @param mixed|null $timezone The optional timezone
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
      */
-    public function dateAdd(mixed $startDate, string $unit, mixed $amount): FunctionExpression
+    public function dateAdd(mixed $startDate, string $unit, mixed $amount, mixed $timezone = null): FunctionExpression
     {
-        return new FunctionExpression('$dateAdd', [[
+        $spec = [
             'startDate' => $startDate,
             'unit' => $unit,
             'amount' => $amount,
-        ]]);
+        ];
+        if ($timezone !== null) {
+            $spec['timezone'] = $timezone;
+        }
+
+        return new FunctionExpression('$dateAdd', [$spec]);
+    }
+
+    /**
+     * Subtracts an amount from a date.
+     *
+     * @param mixed $startDate The start date
+     * @param string $unit The unit
+     * @param mixed $amount The amount
+     * @param mixed|null $timezone The optional timezone
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     */
+    public function dateSubtract(
+        mixed $startDate,
+        string $unit,
+        mixed $amount,
+        mixed $timezone = null,
+    ): FunctionExpression {
+        $spec = [
+            'startDate' => $startDate,
+            'unit' => $unit,
+            'amount' => $amount,
+        ];
+        if ($timezone !== null) {
+            $spec['timezone'] = $timezone;
+        }
+
+        return new FunctionExpression('$dateSubtract', [$spec]);
     }
 
     /**
@@ -310,6 +365,42 @@ class FunctionsBuilder
     public function weekday(mixed $expression): FunctionExpression
     {
         return $this->dayOfWeek($expression);
+    }
+
+    /**
+     * Returns the month of a date, 1 to 12 (`$month`).
+     *
+     * @param mixed $date The date expression.
+     * @param mixed|null $timezone The optional timezone.
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 3.6
+     */
+    public function month(mixed $date, mixed $timezone = null): FunctionExpression
+    {
+        $spec = ['date' => $date];
+        if ($timezone !== null) {
+            $spec['timezone'] = $timezone;
+        }
+
+        return new FunctionExpression('$month', [$spec]);
+    }
+
+    /**
+     * Returns the year of a date (`$year`).
+     *
+     * @param mixed $date The date expression.
+     * @param mixed|null $timezone The optional timezone.
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 3.6
+     */
+    public function year(mixed $date, mixed $timezone = null): FunctionExpression
+    {
+        $spec = ['date' => $date];
+        if ($timezone !== null) {
+            $spec['timezone'] = $timezone;
+        }
+
+        return new FunctionExpression('$year', [$spec]);
     }
 
     /**
@@ -379,46 +470,91 @@ class FunctionsBuilder
     }
 
     /**
-     * Builds a `$filter` array-filter expression.
+     * Reads a document field by name (`$getField`).
      *
-     * `$filter` iterates `input`, aliases each element as `as`, and keeps the
-     * elements for which `cond` (an `$expr`-style condition, e.g. built with
-     * `eq()`/`and()`/`or()`) evaluates truthy. Used to filter in-document
-     * arrays of embedded/joined documents.
-     *
-     * @param mixed $input The input array expression (`$field` path or expression).
-     * @param string $as The element variable name (without `$`).
-     * @param mixed $cond The filter condition expression.
+     * @param string $field The field name
+     * @param mixed|null $input The input document expression
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
      */
-    public function filter(mixed $input, string $as, mixed $cond): FunctionExpression
+    public function getField(string $field, mixed $input = null): FunctionExpression
     {
-        return new FunctionExpression('$filter', [[
-            'input' => $input,
-            'as' => $as,
-            'cond' => $cond,
-        ]]);
+        $args = ['field' => $field];
+        if ($input !== null) {
+            $args['input'] = $input;
+        }
+
+        return new FunctionExpression('$getField', [$args]);
+    }
+
+    /**
+     * Builds a `$filter` array-filter expression.
+     *
+     * `$filter` iterates `input` and keeps the elements for which `cond`
+     * (an `$expr`-style condition, e.g. built with `eq()`/`and()`/`or()`)
+     * evaluates truthy. The element variable defaults to `this`; pass `$as`
+     * to alias each element (referenced as `$$as.field`). Pass `$limit` to
+     * cap the number of returned elements.
+     *
+     * Called with two arguments the second one is the condition and no alias
+     * is set: `filter($input, $cond)`.
+     *
+     * @param mixed $input The input array expression (`$field` path or expression).
+     * @param mixed|null $as The element variable name (without `$`) or the condition when called with two arguments.
+     * @param mixed|null $cond The filter condition expression.
+     * @param mixed|null $limit The optional maximum number of elements to return.
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     */
+    public function filter(mixed $input, mixed $as = null, mixed $cond = null, mixed $limit = null): FunctionExpression
+    {
+        if (func_num_args() === 2) {
+            $cond = $as;
+            $as = null;
+        }
+
+        $spec = ['input' => $input];
+        if ($as !== null) {
+            $spec['as'] = $as;
+        }
+
+        $spec['cond'] = $cond;
+        if ($limit !== null) {
+            $spec['limit'] = $limit;
+        }
+
+        return new FunctionExpression('$filter', [$spec]);
     }
 
     /**
      * Builds a `$map` array-transform expression.
      *
-     * `$map` iterates `input`, aliases each element as `as`, and replaces the
-     * array with the values produced by `in` (a field path, projection object,
-     * or nested operator expression).
+     * `$map` iterates `input` and replaces the array with the values produced
+     * by `in` (a field path, projection object, or nested operator
+     * expression). The element variable defaults to `this`; pass `$as` to
+     * alias each element (referenced as `$$as.field`).
+     *
+     * Called with two arguments the second one is the per-element output and
+     * no alias is set: `map($input, $in)`.
      *
      * @param mixed $input The input array expression (`$field` path or expression).
-     * @param string $as The element variable name (without `$`).
-     * @param mixed $in The per-element output expression.
+     * @param mixed|null $as The element variable name (without `$`) or the output expression when called with two arguments.
+     * @param mixed|null $in The per-element output expression.
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
      */
-    public function map(mixed $input, string $as, mixed $in): FunctionExpression
+    public function map(mixed $input, mixed $as = null, mixed $in = null): FunctionExpression
     {
-        return new FunctionExpression('$map', [[
-            'input' => $input,
-            'as' => $as,
-            'in' => $in,
-        ]]);
+        if (func_num_args() === 2) {
+            $in = $as;
+            $as = null;
+        }
+
+        $spec = ['input' => $input];
+        if ($as !== null) {
+            $spec['as'] = $as;
+        }
+
+        $spec['in'] = $in;
+
+        return new FunctionExpression('$map', [$spec]);
     }
 
     /**
@@ -532,14 +668,20 @@ class FunctionsBuilder
      *
      * @param mixed $input The value to test.
      * @param string $regex The regex pattern.
+     * @param string|null $options The optional regex options (e.g. `'i'`).
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
      */
-    public function regexMatch(mixed $input, string $regex): FunctionExpression
+    public function regexMatch(mixed $input, string $regex, ?string $options = null): FunctionExpression
     {
-        return new FunctionExpression('$regexMatch', [[
+        $spec = [
             'input' => $input,
             'regex' => $regex,
-        ]]);
+        ];
+        if ($options !== null) {
+            $spec['options'] = $options;
+        }
+
+        return new FunctionExpression('$regexMatch', [$spec]);
     }
 
     /**
@@ -1052,6 +1194,43 @@ class FunctionsBuilder
     }
 
     /**
+     * Returns the element at the given array index (`$arrayElemAt`).
+     *
+     * @param mixed $array The input array expression.
+     * @param mixed $index The index expression (negative counts from the end).
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 3.2
+     */
+    public function arrayElemAt(mixed $array, mixed $index): FunctionExpression
+    {
+        return new FunctionExpression('$arrayElemAt', [$array, $index]);
+    }
+
+    /**
+     * Returns whether an expression resolves to an array (`$isArray`).
+     *
+     * @param mixed $expression The expression to test.
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 3.2
+     */
+    public function isArray(mixed $expression): FunctionExpression
+    {
+        return new FunctionExpression('$isArray', [$expression]);
+    }
+
+    /**
+     * Returns the number of elements in an array (`$size`).
+     *
+     * @param mixed $array The input array expression.
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 3.2
+     */
+    public function arraySize(mixed $array): FunctionExpression
+    {
+        return new FunctionExpression('$size', [$array]);
+    }
+
+    /**
      * Concatenates arrays into a single array (`$concatArrays`).
      *
      * @param mixed ...$arrays The input array expressions.
@@ -1067,11 +1246,16 @@ class FunctionsBuilder
      * Converts an array into a single document (`$arrayToObject`).
      *
      * @param mixed $array The input array expression.
+     * @param mixed $literal When truthy the input is treated as a literal value.
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
      * @since MongoDB 3.4
      */
-    public function arrayToObject(mixed $array): FunctionExpression
+    public function arrayToObject(mixed $array, mixed $literal = false): FunctionExpression
     {
+        if ($literal) {
+            return new FunctionExpression('$arrayToObject', [['$literal' => $array]]);
+        }
+
         return new FunctionExpression('$arrayToObject', [$array]);
     }
 
