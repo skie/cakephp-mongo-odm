@@ -15,6 +15,8 @@ use Cake\Http\MiddlewareQueue;
 use Cake\Routing\RouteBuilder;
 use Crustum\Mongo\Command\MongoSchemaCacheBuildCommand;
 use Crustum\Mongo\Command\MongoSchemaCacheClearCommand;
+use Crustum\Mongo\Ignis\Mcp\Tools\MongoDatabaseQuery;
+use Crustum\Mongo\Ignis\Mcp\Tools\MongoDatabaseSchema;
 use Crustum\Mongo\Migration\Command\BakeMigrationCommand;
 use Crustum\Mongo\Migration\Command\BakeMigrationDiffCommand;
 use Crustum\Mongo\Migration\Command\BakeMigrationSnapshotCommand;
@@ -67,6 +69,8 @@ class MongoPlugin extends BasePlugin implements ManifestInterface
             }
         }
 
+        static::registerMcpTools();
+
         EventManager::instance()->on('View.beforeRender', function ($event): void {
             $view = $event->getSubject();
             $view->Form->addContextProvider('mongo', function ($request, array $data) {
@@ -80,6 +84,32 @@ class MongoPlugin extends BasePlugin implements ManifestInterface
                 }
             });
         });
+    }
+
+    /**
+     * Register the Mongo MCP tools with Ignis.
+     *
+     * Merges into `Ignis.mcp.tools.include` (never overwrites) so other
+     * plugins — e.g. a future Panifex tool set — can append their own tools
+     * the same way and `ToolRegistry` picks them all up.
+     *
+     * @return void
+     */
+    public static function registerMcpTools(): void
+    {
+        $included = Configure::read('Ignis.mcp.tools.include', []);
+
+        if (!is_array($included)) {
+            $included = [];
+        }
+
+        foreach ([MongoDatabaseSchema::class, MongoDatabaseQuery::class] as $tool) {
+            if (!in_array($tool, $included, true)) {
+                $included[] = $tool;
+            }
+        }
+
+        Configure::write('Ignis.mcp.tools.include', $included);
     }
 
     /**

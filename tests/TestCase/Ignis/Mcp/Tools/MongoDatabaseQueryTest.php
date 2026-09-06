@@ -1,0 +1,500 @@
+<?php
+declare(strict_types=1);
+
+namespace Crustum\Mongo\Test\TestCase\Ignis\Mcp\Tools;
+
+use Cake\Database\Connection as CakeConnection;
+use Cake\Datasource\ConnectionManager;
+use Cake\TestSuite\TestCase;
+use Crustum\Mcp\Request;
+use Crustum\Mcp\Response;
+use Crustum\Mongo\Database\Connection;
+use Crustum\Mongo\Ignis\Mcp\Tools\MongoDatabaseQuery;
+use Mockery;
+use Mockery\MockInterface;
+use MongoDB\Database;
+use PHPUnit\Framework\Attributes\CoversClass;
+use RuntimeException;
+
+/**
+ * Tests the MongoDB query MCP tool.
+ */
+#[CoversClass(MongoDatabaseQuery::class)]
+class MongoDatabaseQueryTest extends TestCase
+{
+    /**
+     * Connections registered by these tests.
+     *
+     * @var array<int, string>
+     */
+    private array $connections = [];
+
+    /**
+     * Drop the connections registered by these tests.
+     *
+     * @return void
+     */
+    protected function tearDown(): void
+    {
+        foreach ($this->connections as $name) {
+            if (ConnectionManager::getConfig($name) !== null) {
+                ConnectionManager::drop($name);
+            }
+        }
+
+        $this->connections = [];
+
+        parent::tearDown();
+    }
+
+    /**
+     * Allowed read commands pass through and return rows.
+     *
+     * @return void
+     */
+    public function testAllowedReadCommandsPass(): void
+    {
+        $commands = [
+            ['find' => 'users', 'filter' => ['active' => true]],
+            ['aggregate' => 'users', 'pipeline' => [['$match' => ['active' => true]]]],
+            ['count' => 'users'],
+            ['distinct' => 'users', 'key' => 'email'],
+        ];
+
+        foreach ($commands as $index => $command) {
+            $name = 'mongo_query_allow_' . $index;
+            $this->registerConnection($name, $this->mockConnection());
+
+            $rows = [['ok' => 1, 'command' => $index]];
+            $data = $this->toolJson(
+                $this->mockTool($rows)->handle(new Request([
+                    'database' => $name,
+                    'command' => $command,
+                ])),
+            );
+
+            $this->assertSame($rows, $data);
+        }
+    }
+
+    /**
+     * Write commands are blocked before touching the database.
+     *
+     * @return void
+     */
+    public function testWriteCommandsAreBlocked(): void
+    {
+        $commands = [
+            ['insert' => 'users'],
+            ['update' => 'users'],
+            ['delete' => 'users'],
+            ['drop' => 'users'],
+            ['dropDatabase' => 1],
+            ['create' => 'users'],
+            ['createIndexes' => 'users'],
+            ['dropIndexes' => 'users'],
+            ['findAndModify' => 'users'],
+        ];
+
+        foreach ($commands as $index => $command) {
+            $name = 'mongo_query_block_' . $index;
+            $this->registerConnection($name, $this->mockConnection());
+
+            $response = $this->mockTool()->handle(new Request([
+                'database' => $name,
+                'command' => $command,
+            ]));
+
+            $this->assertTrue($response->isError());
+            $this->assertStringContainsString(
+                'Only read commands are allowed (aggregate, count, distinct, find).',
+                (string)$response->content(),
+            );
+        }
+    }
+
+    /**
+     * Empty commands are rejected.
+     *
+     * @return void
+     */
+    public function testEmptyCommandIsRejected(): void
+    {
+        $this->registerConnection('mongo_query_empty', $this->mockConnection());
+
+        $argumentSets = [
+            ['database' => 'mongo_query_empty'],
+            ['database' => 'mongo_query_empty', 'command' => []],
+        ];
+
+        foreach ($argumentSets as $arguments) {
+            $response = $this->mockTool()->handle(new Request($arguments));
+
+            $this->assertTrue($response->isError());
+            $this->assertStringContainsString(
+                'Please pass a valid MongoDB command',
+                (string)$response->content(),
+            );
+        }
+    }
+
+    /**
+     * Write stages are blocked at the top level and inside sub-pipelines.
+     *
+     * @return void
+     */
+    public function testWriteStagesAreBlocked(): void
+    {
+        $pipelines = [
+            'top-level $merge' => [['$merge' => 'other']],
+            'top-level $out' => [['$out' => 'other']],
+            '$merge in $facet' => [['$facet' => ['a' => [['$merge' => 'other']]]]],
+            '$out in $lookup' => [
+                ['$lookup' => ['from' => 'other', 'pipeline' => [['$out' => 'backup']]]],
+            ],
+            '$merge in $unionWith' => [
+                ['$unionWith' => ['coll' => 'other', 'pipeline' => [['$merge' => 'backup']]]],
+            ],
+        ];
+
+        foreach (array_values($pipelines) as $index => $pipeline) {
+            $name = 'mongo_query_stage_' . $index;
+            $this->registerConnection($name, $this->mockConnection());
+
+            $response = $this->mockTool()->handle(new Request([
+                'database' => $name,
+                'command' => ['aggregate' => 'users', 'pipeline' => $pipeline],
+            ]));
+
+            $this->assertTrue($response->isError());
+            $this->assertStringContainsString(
+                'Only read aggregation stages are allowed.',
+                (string)$response->content(),
+            );
+        }
+    }
+
+    /**
+     * Read stages and nested read sub-pipelines pass.
+     *
+     * @return void
+     */
+    public function testReadStagesAndNestedReadsPass(): void
+    {
+        $this->registerConnection('mongo_query_reads', $this->mockConnection());
+
+        $rows = [['_id' => 1]];
+        $data = $this->toolJson(
+            $this->mockTool($rows)->handle(new Request([
+                'database' => 'mongo_query_reads',
+                'command' => [
+                    'aggregate' => 'users',
+                    'pipeline' => [
+                        ['$match' => ['active' => true]],
+                        ['$lookup' => [
+                            'from' => 'orders',
+                            'pipeline' => [['$match' => ['paid' => true]]],
+                        ]],
+                        ['$facet' => ['a' => [['$group' => ['_id' => null]]]]],
+                        ['$unionWith' => 'archived'],
+                        ['$sort' => ['name' => 1]],
+                    ],
+                ],
+            ])),
+        );
+
+        $this->assertSame($rows, $data);
+    }
+
+    /**
+     * Deep sub-pipeline nesting is rejected.
+     *
+     * @return void
+     */
+    public function testNestingCapIsEnforced(): void
+    {
+        $this->registerConnection('mongo_query_nesting', $this->mockConnection());
+
+        $pipeline = [['$match' => []]];
+
+        for ($i = 0; $i < 101; $i++) {
+            $pipeline = [['$facet' => ['nested' => $pipeline]]];
+        }
+
+        $response = $this->mockTool()->handle(new Request([
+            'database' => 'mongo_query_nesting',
+            'command' => ['aggregate' => 'users', 'pipeline' => $pipeline],
+        ]));
+
+        $this->assertTrue($response->isError());
+        $this->assertStringContainsString(
+            'Aggregation nesting exceeds the maximum of 100 levels.',
+            (string)$response->content(),
+        );
+    }
+
+    /**
+     * Oversized pipelines are rejected.
+     *
+     * @return void
+     */
+    public function testStageCapIsEnforced(): void
+    {
+        $this->registerConnection('mongo_query_stages', $this->mockConnection());
+
+        $response = $this->mockTool()->handle(new Request([
+            'database' => 'mongo_query_stages',
+            'command' => [
+                'aggregate' => 'users',
+                'pipeline' => array_fill(0, 1001, ['$match' => ['active' => true]]),
+            ],
+        ]));
+
+        $this->assertTrue($response->isError());
+        $this->assertStringContainsString(
+            'A pipeline exceeds the maximum of 1000 stages.',
+            (string)$response->content(),
+        );
+    }
+
+    /**
+     * Non-Mongo connections are rejected.
+     *
+     * @return void
+     */
+    public function testNonMongoConnectionReturnsError(): void
+    {
+        $this->registerConnection('mongo_query_sql', Mockery::mock(CakeConnection::class));
+
+        $response = $this->mockTool()->handle(new Request([
+            'database' => 'mongo_query_sql',
+            'command' => ['find' => 'users'],
+        ]));
+
+        $this->assertTrue($response->isError());
+        $this->assertStringContainsString(
+            'does not support MQL execution',
+            (string)$response->content(),
+        );
+    }
+
+    /**
+     * Driver failures are wrapped without leaking the guard wording.
+     *
+     * @return void
+     */
+    public function testDriverFailureIsWrapped(): void
+    {
+        $this->registerConnection('mongo_query_fail', $this->mockConnection());
+
+        $tool = Mockery::mock(MongoDatabaseQuery::class)->makePartial();
+        $tool->shouldAllowMockingProtectedMethods();
+        $tool->shouldReceive('executeCommand')->andThrow(new RuntimeException('boom'));
+
+        $response = $tool->handle(new Request([
+            'database' => 'mongo_query_fail',
+            'command' => ['find' => 'users'],
+        ]));
+
+        $this->assertTrue($response->isError());
+        $this->assertStringContainsString('Query failed: boom', (string)$response->content());
+    }
+
+    /**
+     * Read commands stay allowed even when collection names look like write verbs.
+     *
+     * Only the first command key is validated, never the collection name.
+     *
+     * @return void
+     */
+    public function testWriteNamedCollectionsPass(): void
+    {
+        $commands = [
+            ['find' => 'insert'],
+            ['count' => 'update'],
+            ['distinct' => 'drop', 'key' => 'email'],
+            ['aggregate' => 'delete', 'pipeline' => []],
+        ];
+
+        foreach ($commands as $index => $command) {
+            $name = 'mongo_query_named_' . $index;
+            $this->registerConnection($name, $this->mockConnection());
+
+            $rows = [['ok' => 1]];
+            $data = $this->toolJson(
+                $this->mockTool($rows)->handle(new Request([
+                    'database' => $name,
+                    'command' => $command,
+                ])),
+            );
+
+            $this->assertSame($rows, $data);
+        }
+    }
+
+    /**
+     * Unknown stages are rejected so future write stages fail closed.
+     *
+     * @return void
+     */
+    public function testUnknownStageIsBlocked(): void
+    {
+        $this->registerConnection('mongo_query_unknown', $this->mockConnection());
+
+        $response = $this->mockTool()->handle(new Request([
+            'database' => 'mongo_query_unknown',
+            'command' => ['aggregate' => 'users', 'pipeline' => [['$someFutureWriteStage' => []]]],
+        ]));
+
+        $this->assertTrue($response->isError());
+        $this->assertStringContainsString(
+            'Only read aggregation stages are allowed. Found: someFutureWriteStage',
+            (string)$response->content(),
+        );
+    }
+
+    /**
+     * Malformed pipelines are rejected as invalid commands.
+     *
+     * @return void
+     */
+    public function testMalformedPipelineIsRejected(): void
+    {
+        $this->registerConnection('mongo_query_malformed', $this->mockConnection());
+
+        $commands = [
+            ['aggregate' => 'users', 'pipeline' => 'not-an-array'],
+            ['aggregate' => 'users', 'pipeline' => ['not-a-stage']],
+            ['aggregate' => 'users', 'pipeline' => [['$facet' => 'not-an-array']]],
+        ];
+
+        foreach ($commands as $command) {
+            $response = $this->mockTool()->handle(new Request([
+                'database' => 'mongo_query_malformed',
+                'command' => $command,
+            ]));
+
+            $this->assertTrue($response->isError());
+            $this->assertStringContainsString(
+                'Please pass a valid MongoDB command',
+                (string)$response->content(),
+            );
+        }
+    }
+
+    /**
+     * Stage bodies are never inspected, so write-like field names pass.
+     *
+     * @return void
+     */
+    public function testWriteLikeFieldNamesPass(): void
+    {
+        $this->registerConnection('mongo_query_fields', $this->mockConnection());
+
+        $rows = [['_id' => 1]];
+        $data = $this->toolJson(
+            $this->mockTool($rows)->handle(new Request([
+                'database' => 'mongo_query_fields',
+                'command' => [
+                    'aggregate' => 'users',
+                    'pipeline' => [
+                        ['$match' => ['merge' => ['$exists' => true]]],
+                        ['$project' => ['merge' => 1, 'out' => 1]],
+                    ],
+                ],
+            ])),
+        );
+
+        $this->assertSame($rows, $data);
+    }
+
+    /**
+     * Missing connections surface as query failures.
+     *
+     * @return void
+     */
+    public function testMissingConnectionReturnsError(): void
+    {
+        $response = $this->mockTool()->handle(new Request([
+            'database' => 'mongo_query_ghost',
+            'command' => ['find' => 'users'],
+        ]));
+
+        $this->assertTrue($response->isError());
+        $this->assertStringContainsString('Query failed:', (string)$response->content());
+    }
+
+    /**
+     * The derived tool name never collides with the Ignis built-in tools.
+     *
+     * @return void
+     */
+    public function testToolNameDoesNotCollideWithIgnisBuiltins(): void
+    {
+        $this->assertSame('mongo-database-query', (new MongoDatabaseQuery())->name());
+    }
+
+    /**
+     * Build a mocked Mongo connection.
+     *
+     * @return \Crustum\Mongo\Database\Connection&MockInterface Mocked connection
+     */
+    private function mockConnection(): Connection&MockInterface
+    {
+        $connection = Mockery::mock(Connection::class);
+        $connection->shouldReceive('getDatabase')->andReturn(Mockery::mock(Database::class));
+
+        return $connection;
+    }
+
+    /**
+     * Build a tool with stubbed command execution.
+     *
+     * @param array<int, mixed> $rows Rows to return from execution
+     * @return \Crustum\Mongo\Ignis\Mcp\Tools\MongoDatabaseQuery&MockInterface Tool with stubbed execution
+     */
+    private function mockTool(array $rows = [['ok' => 1]]): MongoDatabaseQuery&MockInterface
+    {
+        $tool = Mockery::mock(MongoDatabaseQuery::class)->makePartial();
+        $tool->shouldAllowMockingProtectedMethods();
+        $tool->shouldReceive('executeCommand')->andReturn($rows);
+
+        return $tool;
+    }
+
+    /**
+     * Register a connection under a test-only name.
+     *
+     * @param string $name Connection name
+     * @param object $connection Connection instance
+     * @return void
+     */
+    private function registerConnection(string $name, object $connection): void
+    {
+        if (ConnectionManager::getConfig($name) !== null) {
+            ConnectionManager::drop($name);
+        }
+
+        ConnectionManager::setConfig($name, function () use ($connection): object {
+            return $connection;
+        });
+
+        $this->connections[] = $name;
+    }
+
+    /**
+     * Decode a successful tool response.
+     *
+     * @param \Crustum\Mcp\Response $response Tool response
+     * @return array<int, mixed> Decoded payload
+     */
+    private function toolJson(Response $response): array
+    {
+        $this->assertFalse($response->isError(), 'Tool response: ' . (string)$response->content());
+
+        $decoded = json_decode((string)$response->content(), true);
+        $this->assertIsArray($decoded);
+
+        return $decoded;
+    }
+}
