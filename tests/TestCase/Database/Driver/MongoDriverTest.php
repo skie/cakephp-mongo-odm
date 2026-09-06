@@ -83,7 +83,7 @@ class MongoDriverTest extends TestCase
         ]);
 
         $dsn = $this->invokeBuildDsn($driver);
-        $this->assertSame('mongodb://127.0.0.1:27018', $dsn);
+        $this->assertSame('mongodb://127.0.0.1:27018/test_db', $dsn);
     }
 
     /**
@@ -102,7 +102,30 @@ class MongoDriverTest extends TestCase
         ]);
 
         $dsn = $this->invokeBuildDsn($driver);
-        $this->assertSame('mongodb://user:pass%40word@localhost:27017', $dsn);
+        $this->assertSame('mongodb://user:pass%40word@localhost:27017/test_db', $dsn);
+    }
+
+    /**
+     * Test the driver builds a DSN from a multi-host list with options
+     * (Atlas replica set through ConnectionManager — see 53-cakecore-dsn-parser).
+     *
+     * @return void
+     */
+    public function testBuildDsnFromHostsWithOptions(): void
+    {
+        $driver = new MongoDriver([
+            'username' => 'u',
+            'password' => 'p',
+            'hosts' => ['h1:27017', 'h2:27017'],
+            'database' => 'mydb',
+            'options' => ['ssl' => 'true', 'replicaSet' => 'rs0', 'authSource' => 'admin'],
+        ]);
+
+        $dsn = $this->invokeBuildDsn($driver);
+        $this->assertSame(
+            'mongodb://u:p@h1:27017,h2:27017/mydb?ssl=true&replicaSet=rs0&authSource=admin',
+            $dsn,
+        );
     }
 
     /**

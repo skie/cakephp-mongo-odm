@@ -212,6 +212,43 @@ When using a connection string you can define any additional driver parameters
 and options as URI query arguments (they are forwarded to the MongoDB client
 options).
 
+### Connecting to MongoDB Atlas
+
+Atlas replica sets expose multiple hosts, which do not fit the single
+`host`/`port` keys. Use the decomposed `hosts` list with `options` — this is
+the only Atlas shape that works through `ConnectionManager::setConfig()`:
+
+```php
+ConnectionManager::setConfig('default', [
+    'className' => 'Crustum\Mongo\Database\Connection',
+    'driver' => 'Crustum\Mongo\Database\Driver\MongoDriver',
+    'username' => 'my_app',
+    'password' => 'secret',
+    'hosts' => [
+        'ac-xxxx-shard-00-00.55xcrke.mongodb.net:27017',
+        'ac-xxxx-shard-00-01.55xcrke.mongodb.net:27017',
+        'ac-xxxx-shard-00-02.55xcrke.mongodb.net:27017',
+    ],
+    'database' => 'my_app',
+    'options' => ['ssl' => 'true', 'replicaSet' => 'atlas-xxxx-shard-0', 'authSource' => 'admin'],
+]);
+```
+
+Two limits apply, both inherited from Cake's DSN parser (not from this
+plugin), so do not pass an Atlas URL as `url` to `setConfig()`:
+
+- `mongodb+srv://…` is rejected (`+` is not a valid scheme character).
+- `mongodb://…` with comma-separated hosts is rejected (single `host:port`
+  only).
+
+A verbatim `url` still works when the connection is constructed directly
+(`new Connection(['url' => $atlasUrl, 'database' => …])`), because
+`MongoDriver` forwards it to the MongoDB client untouched — but then the
+connection bypasses `ConnectionManager`. To inspect or rebuild a URL string
+(for the migrator, tooling, or diagnostics), use
+`Crustum\Mongo\Database\MongoDsn::parse()` / `::build()` instead of
+hand-rolled splits.
+
 By default, all Collection objects will use the `default` connection. To use a
 non-default connection, see [Configuring Collection Connections](collections.md#configuring-connections).
 
@@ -228,7 +265,11 @@ as follows:
   `Crustum\Mongo\Database\Driver\MongoDriver`.
 
 - `host`: The database server's hostname (or IP address). Defaults to
-  `localhost`.
+  `localhost`. Ignored when `hosts` is set.
+
+- `hosts`: A list of `host` / `host:port` entries for replica sets and Atlas
+  (see [Connecting to MongoDB Atlas](#connecting-to-mongodb-atlas)). Takes
+  precedence over `host`/`port`.
 
 - `port`: The TCP port used to connect to the server. Defaults to `27017`.
 
@@ -239,13 +280,18 @@ as follows:
   use. The driver throws if this key is missing.
 
 - `url`: A full `mongodb://` connection string. When set, it is used verbatim
-  instead of assembling one from `host`/`port`/`username`/`password`.
+  instead of assembling one from `host`/`port`/`hosts`/`username`/`password`.
+  Must be a single-host URL when passed through `ConnectionManager::setConfig()`
+  (Cake's DSN parser rejects `mongodb+srv://` and multi-host strings — use the
+  decomposed `hosts`/`options` keys for Atlas, or construct the connection
+  directly).
 
 - `options`: An associative array of options passed to the MongoDB client
   constructor — TLS settings, `readPreference`, `retryWrites`, `replicaSet`,
   and any other `MongoDB\Client` option. When the read role is active, a
   `readPreference` of `secondaryPreferred` is injected unless one is pinned
-  here.
+  here. When no `url` is set, these are also rendered into the assembled
+  connection string as URI query arguments.
 
 - `log`: Set to `true`, a logger class name, or a `Psr\Log\LoggerInterface`
   instance to enable query logging. When enabled, commands are logged at a

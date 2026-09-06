@@ -10,6 +10,7 @@ use Crustum\Mongo\Database\Enum\DriverFeature;
 use Crustum\Mongo\Database\Log\CommandSubscriber;
 use Crustum\Mongo\Database\Log\MongoLogger;
 use Crustum\Mongo\Database\Log\QueryLogger;
+use Crustum\Mongo\Database\MongoDsn;
 use MongoDB\Client;
 use MongoDB\Collection;
 use MongoDB\Database;
@@ -383,6 +384,13 @@ class MongoDriver implements DriverInterface, LoggerAwareInterface
     /**
      * Builds the MongoDB connection string from config.
      *
+     * A verbatim `url` wins (Atlas standard/`+srv` forms pass through to
+     * ext-mongodb untouched); otherwise the decomposed keys (`hosts` list or
+     * single `host`/`port`, credentials, `database`, `options`) render via
+     * `MongoDsn::build()`. The `hosts` list is what makes multi-host Atlas
+     * replica sets work through `ConnectionManager::setConfig()`, whose Cake
+     * DSN parser rejects comma-separated hosts (see `53-cakecore-dsn-parser`).
+     *
      * @return string
      */
     protected function buildDsn(): string
@@ -391,15 +399,7 @@ class MongoDriver implements DriverInterface, LoggerAwareInterface
             return (string)$this->config['url'];
         }
 
-        $host = $this->config['host'] ?? 'localhost';
-        $port = $this->config['port'] ?? 27017;
-        $credentials = '';
-        if (!empty($this->config['username']) || !empty($this->config['password'])) {
-            $credentials = rawurlencode((string)($this->config['username'] ?? ''))
-                . ':' . rawurlencode((string)($this->config['password'] ?? '')) . '@';
-        }
-
-        return sprintf('mongodb://%s%s:%s', $credentials, $host, $port);
+        return MongoDsn::build($this->config);
     }
 
     /**
