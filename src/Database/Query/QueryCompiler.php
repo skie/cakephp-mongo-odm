@@ -793,15 +793,17 @@ class QueryCompiler
 
         $headIsFixed = isset($this->pipeline[0]['$search'])
             || isset($this->pipeline[0]['$geoNear'])
-            || isset($this->pipeline[0]['$indexStats']);
+            || isset($this->pipeline[0]['$indexStats'])
+            || isset($this->pipeline[0]['$vectorSearch'])
+            || isset($this->pipeline[0]['$changeStream']);
 
         if ($this->filter !== [] && !$headIsFixed) {
             $pipeline[] = ['$match' => $this->filter];
         }
 
-        // Split ad-hoc stages: joinWith/matching (`$lookup`/`$unwind`/`$match`
-        // prefix) must run before `$group` (SQL JOIN → GROUP BY), while stages
-        // like `$count` (performCount) must run after the grouped row set.
+        /* Split ad-hoc stages: joinWith/matching (`$lookup`/`$unwind`/`$match`
+         * prefix) must run before `$group` (SQL JOIN → GROUP BY), while stages
+         * like `$count` (performCount) must run after the grouped row set. */
         [$preGroup, $postGroup] = $headIsFixed
             ? [[], $this->pipeline]
             : $this->splitPipelineAroundGroup($this->pipeline);
@@ -907,8 +909,8 @@ class QueryCompiler
             }
 
             if (!is_array($value)) {
-                // A plain field (functionally dependent on the group key) has
-                // no accumulator; keep the group's representative via `$first`.
+                /* A plain field (functionally dependent on the group key) has
+                 * no accumulator; keep the group's representative via `$first`. */
                 if ($field !== '_id') {
                     $group[$field] = ['$first' => '$' . $field];
                 }
@@ -925,7 +927,7 @@ class QueryCompiler
                 continue;
             }
 
-            // `COUNT(*)` has no `$group` accumulator; the Mongo analog is `$sum: 1`.
+            /* `COUNT(*)` has no `$group` accumulator; the Mongo analog is `$sum: 1`. */
             if ($operator === '$count' && empty((array)$value['$count'])) {
                 $value = ['$sum' => 1];
                 $group[$field] = $value;
@@ -939,9 +941,9 @@ class QueryCompiler
                 continue;
             }
 
-            // A computed (non-aggregate) projection field has no accumulator;
-            // keep the group's representative value via `$first` (cake subquery
-            // semantics: a per-row expression over the group key).
+            /* A computed (non-aggregate) projection field has no accumulator;
+             * keep the group's representative value via `$first` (cake subquery
+             * semantics: a per-row expression over the group key). */
             $group[$field] = ['$first' => $value];
         }
 
@@ -988,16 +990,16 @@ class QueryCompiler
                 && is_string($operator)
                 && str_starts_with($operator, '$');
 
-            // Aggregate accumulators and plain `$first` fields are materialized
-            // by `$group`; project them through as-is.
+            /* Aggregate accumulators and plain `$first` fields are materialized
+             * by `$group`; project them through as-is. */
             if ($isAggregate || !is_array($value)) {
                 $projection[$field] = 1;
             }
         }
 
-        // Eager loaders (HasMany select/subquery) match on a scalar source `_id`.
-        // A multi-field `$group` stores the key as `_id: { _id: …, name: … }`;
-        // projecting `_id: 1` would keep that document and break FK collection.
+        /* Eager loaders (HasMany select/subquery) match on a scalar source `_id`.
+         * A multi-field `$group` stores the key as `_id: { _id: …, name: … }`;
+         * projecting `_id: 1` would keep that document and break FK collection. */
         if (count($this->group) > 1 && in_array('_id', $this->group, true)) {
             $projection['_id'] = '$_id._id';
         } elseif (count($this->group) === 1 && $this->group[0] === '_id') {

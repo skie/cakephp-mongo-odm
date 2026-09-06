@@ -401,6 +401,50 @@ class QueryCompilerTest extends TestCase
     }
 
     /**
+     * Test that the $match prepend is skipped for $vectorSearch heads.
+     *
+     * @return void
+     */
+    public function testMatchPrependSkippedForVectorSearchHead(): void
+    {
+        $this->compiler
+            ->where(['status' => 'active'])
+            ->pipeline([['$vectorSearch' => [
+                'index' => 'default',
+                'path' => 'embedding',
+                'queryVector' => [1.0, 2.0],
+                'numCandidates' => 10,
+                'limit' => 5,
+            ]]]);
+        $result = $this->compiler->compile();
+
+        $this->assertPipeline([['$vectorSearch' => [
+            'index' => 'default',
+            'path' => 'embedding',
+            'queryVector' => [1.0, 2.0],
+            'numCandidates' => 10,
+            'limit' => 5,
+        ]]], $result);
+    }
+
+    /**
+     * Test that the $match prepend is skipped for $changeStream heads.
+     *
+     * @return void
+     */
+    public function testMatchPrependSkippedForChangeStreamHead(): void
+    {
+        $this->compiler
+            ->where(['status' => 'active'])
+            ->pipeline([['$changeStream' => []]]);
+        $result = $this->compiler->compile();
+
+        $this->assertPipeline([
+            ['$changeStream' => []],
+        ], $result);
+    }
+
+    /**
      * Test that the $match prepend is kept for ordinary heads.
      *
      * @return void
