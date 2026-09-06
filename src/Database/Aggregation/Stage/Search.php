@@ -8,7 +8,9 @@ use Crustum\Mongo\Database\Aggregation\AggregationBuilder;
 /**
  * $search aggregation stage
  *
- * Performs full-text search using Atlas Search
+ * Performs full-text search using Atlas Search. The spec accepts either a
+ * raw operator array or {@see \Crustum\Mongo\Database\Aggregation\SearchSpec}
+ * factory output (which is itself a plain spec array).
  *
  * @rewritten-from \Doctrine\ODM\MongoDB\Aggregation\Stage\Search
  */
@@ -46,9 +48,25 @@ class Search extends Stage
      * @param string $index The index name
      * @return $this
      */
-    public function index(string $index)
+    public function index(string $index): static
     {
         $this->index = $index;
+
+        return $this;
+    }
+
+    /**
+     * Merge an Atlas Search operator spec into the stage.
+     *
+     * Accepts {@see \Crustum\Mongo\Database\Aggregation\SearchSpec} factory
+     * output or an equivalent raw operator array.
+     *
+     * @param array<string, mixed> $operator The operator spec (e.g. `SearchSpec::text()` output)
+     * @return $this
+     */
+    public function operator(array $operator): static
+    {
+        $this->search = $operator + $this->search;
 
         return $this;
     }

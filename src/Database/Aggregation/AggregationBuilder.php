@@ -382,6 +382,8 @@ class AggregationBuilder
     /**
      * Add a $search stage.
      *
+     * Accepts a raw operator array or `SearchSpec` factory output.
+     *
      * @param array<string, mixed> $search The search specification
      * @return \Crustum\Mongo\Database\Aggregation\Stage\Search
      */

@@ -5,6 +5,8 @@ namespace Crustum\Mongo\Test\TestCase\Database\Aggregation\Stage;
 
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Aggregation\AggregationBuilder;
+use Crustum\Mongo\Database\Aggregation\SearchMetaHelper;
+use Crustum\Mongo\Database\Aggregation\SearchSpec;
 use Crustum\Mongo\Database\Aggregation\Stage\SearchMeta;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -65,5 +67,47 @@ class SearchMetaTest extends TestCase
         $builder = new AggregationBuilder();
         $stage = new SearchMeta($builder, []);
         $this->assertSame($stage, $stage->index('default'));
+    }
+
+    /**
+     * Test facet collector built with SearchMetaHelper.
+     */
+    public function testFacetHelper(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->searchMeta(SearchMetaHelper::facet(
+            ['typeFacet' => SearchMetaHelper::stringFacet('type', 5)],
+            SearchSpec::text('mongo', 'title'),
+        ));
+
+        $pipeline = $builder->getPipeline();
+        $metaExpr = $pipeline[0]['$searchMeta'];
+        $this->assertSame(
+            ['type' => 'string', 'path' => 'type', 'numBuckets' => 5],
+            $metaExpr['facet']['facets']['typeFacet'],
+        );
+        $this->assertSame(['query' => 'mongo', 'path' => 'title'], $metaExpr['facet']['operator']['text']);
+    }
+
+    /**
+     * Test number facet and count collectors combined.
+     */
+    public function testNumberFacetWithCount(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->searchMeta(SearchMetaHelper::combine(
+            SearchMetaHelper::facet(
+                ['priceFacet' => SearchMetaHelper::numberFacet('price', [0, 100], 'other')],
+            ),
+            SearchMetaHelper::count('lowerBound', 1000),
+        ));
+
+        $pipeline = $builder->getPipeline();
+        $metaExpr = $pipeline[0]['$searchMeta'];
+        $this->assertSame(
+            ['type' => 'number', 'path' => 'price', 'boundaries' => [0, 100], 'default' => 'other'],
+            $metaExpr['facet']['facets']['priceFacet'],
+        );
+        $this->assertSame(['type' => 'lowerBound', 'threshold' => 1000], $metaExpr['count']);
     }
 }
