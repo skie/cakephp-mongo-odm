@@ -7,9 +7,9 @@ namespace Crustum\Mongo\Database\Aggregation;
  * Atlas Search operator spec factories.
  *
  * Builds `$search` operator spec arrays (`text`, `compound`, `phrase`,
- * `range`, `wildcard`) for the `Search` stage. Every factory returns a plain
- * spec array, so its output can be passed straight into the raw-array entry
- * points (`AggregationBuilder::search()`, `Search::__construct()`).
+ * `range`, `wildcard`, `equals`, `in`) for the `Search` stage. Every factory
+ * returns a plain spec array, so its output can be passed straight into the
+ * raw-array entry points (`AggregationBuilder::search()`, `Search::__construct()`).
  *
  * Shapes mirror mongodb-pipeline-builder's `SearchOperator` models
  * (`lib/models/shared/search-operators/*`), read-only reference.
@@ -20,7 +20,7 @@ class SearchSpec
      * Build a `text` operator spec.
      *
      * @param list<string>|string $query Full-text query term(s).
-     * @param list<string>|string $path Indexed field path(s) to search.
+     * @param list<string>|array{wildcard: string}|string $path Indexed field path(s) to search.
      * @param array<string, mixed> $options Extra options (`fuzzy`, `score`, `synonyms`).
      * @return array<string, mixed> The `text` operator spec.
      */
@@ -33,7 +33,7 @@ class SearchSpec
      * Build a `phrase` operator spec.
      *
      * @param list<string>|string $query Ordered phrase query term(s).
-     * @param list<string>|string $path Indexed field path(s) to search.
+     * @param list<string>|array{wildcard: string}|string $path Indexed field path to search.
      * @param array<string, mixed> $options Extra options (`slop`, `score`).
      * @return array<string, mixed> The `phrase` operator spec.
      */
@@ -89,12 +89,38 @@ class SearchSpec
      * Build a `wildcard` operator spec.
      *
      * @param list<string>|string $query Query with `*`/`?` wildcards.
-     * @param list<string>|string $path Indexed field path(s) to search.
+     * @param list<string>|array{wildcard: string}|string $path Indexed field path(s) to search.
      * @param array<string, mixed> $options Extra options (`allowAnalyzedField`, `score`).
      * @return array<string, mixed> The `wildcard` operator spec.
      */
     public static function wildcard(string|array $query, string|array $path, array $options = []): array
     {
         return ['wildcard' => ['query' => $query, 'path' => $path] + $options];
+    }
+
+    /**
+     * Build an `equals` operator spec for exact-value filter clauses.
+     *
+     * @param string $path Indexed field path to match.
+     * @param mixed $value Exact value to match.
+     * @return array<string, mixed> The `equals` operator spec.
+     */
+    public static function equals(string $path, mixed $value): array
+    {
+        return ['equals' => ['path' => $path, 'value' => $value]];
+    }
+
+    /**
+     * Build an `in` operator spec for exact-value list filter clauses.
+     *
+     * Accepts any value array and normalizes it to a list.
+     *
+     * @param string $path Indexed field path to match.
+     * @param array<array-key, mixed> $values Exact values to match.
+     * @return array<string, mixed> The `in` operator spec.
+     */
+    public static function in(string $path, array $values): array
+    {
+        return ['in' => ['path' => $path, 'value' => array_values($values)]];
     }
 }

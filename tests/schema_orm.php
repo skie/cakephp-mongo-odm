@@ -61,4 +61,71 @@ return [
             ],
         ],
     ],
+    'explorator_users' => [
+        'columns' => [
+            'id' => [
+                'type' => 'integer',
+                'autoIncrement' => true,
+            ],
+            'title' => [
+                'type' => 'string',
+                'length' => 255,
+                'null' => true,
+            ],
+            'color' => [
+                'type' => 'string',
+                'length' => 50,
+                'null' => true,
+            ],
+        ],
+        'constraints' => [
+            'primary' => [
+                'type' => 'primary',
+                'columns' => ['id'],
+            ],
+        ],
+    ],
+    'explorator_custom_keys' => [
+        'columns' => [
+            'id' => [
+                'type' => 'integer',
+                'autoIncrement' => true,
+            ],
+            'explorator_key' => [
+                'type' => 'string',
+                'length' => 255,
+                'null' => true,
+            ],
+            'title' => [
+                'type' => 'string',
+                'length' => 255,
+                'null' => true,
+            ],
+        ],
+        'constraints' => [
+            'primary' => [
+                'type' => 'primary',
+                'columns' => ['id'],
+            ],
+        ],
+    ],
+    'explorator_same_namespaces' => [
+        'columns' => [
+            'id' => [
+                'type' => 'integer',
+                'autoIncrement' => true,
+            ],
+            'name' => [
+                'type' => 'string',
+                'length' => 255,
+                'null' => true,
+            ],
+        ],
+        'constraints' => [
+            'primary' => [
+                'type' => 'primary',
+                'columns' => ['id'],
+            ],
+        ],
+    ],
 ];

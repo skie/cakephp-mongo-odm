@@ -601,4 +601,48 @@ class SearchSpecTest extends TestCase
         );
         $this->assertSame(['type' => 'total'], $metaExpr['count']);
     }
+
+    /**
+     * Test equals operator spec.
+     *
+     * @return void
+     */
+    public function testEquals(): void
+    {
+        $spec = SearchSpec::equals('status', 'active');
+
+        $this->assertSame(['path' => 'status', 'value' => 'active'], $spec['equals']);
+    }
+
+    /**
+     * Test in operator spec reindexes values.
+     *
+     * @return void
+     */
+    public function testIn(): void
+    {
+        $spec = SearchSpec::in('status', [2 => 'a', 5 => 'b']);
+
+        $this->assertSame(['path' => 'status', 'value' => ['a', 'b']], $spec['in']);
+    }
+
+    /**
+     * Test equals/in specs flow through compound filter clauses.
+     *
+     * @return void
+     */
+    public function testCompoundWithEqualsAndInFilters(): void
+    {
+        $spec = SearchSpec::compound(
+            mustNot: [SearchSpec::in('status', ['archived'])],
+            should: [SearchSpec::text('mongo', 'title')],
+            filter: [SearchSpec::equals('published', true)],
+            options: ['minimumShouldMatch' => 1],
+        );
+
+        $compound = $spec['compound'];
+        $this->assertSame([['equals' => ['path' => 'published', 'value' => true]]], $compound['filter']);
+        $this->assertSame([['in' => ['path' => 'status', 'value' => ['archived']]]], $compound['mustNot']);
+        $this->assertSame(1, $compound['minimumShouldMatch']);
+    }
 }
