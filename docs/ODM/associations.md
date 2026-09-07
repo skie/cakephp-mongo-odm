@@ -12,7 +12,7 @@
 > pipelines shown are the shapes asserted by the ODM test-suite
 > (`EagerLoaderTest`, `HasOneTest`, `BelongsToTest`). Before the `### PENDING`
 > banner is removed, the remaining samples must be run against a live test
-> database (see `docs/working-memory-docs/47-association-work-analyze.md`).
+> database.
 
 Defining relations between different objects in your application should be
 a natural process. For example, an article may have many comments, and belong to
@@ -975,7 +975,7 @@ $user->addresses[] = new Address(['city' => 'Berlin']);
 $users->save($user);
 ```
 
-Updating an existing child with its own `_id` is routed to a positional update
+Updating an existing child with its own identity is routed to a positional update
 so only the changed child is touched:
 
 ```php
@@ -988,7 +988,7 @@ $users->save($address);
 The ODM tracks the parent behind the child document (via the association) and
 translates the child save into an update on the parent's field: `$set` for an
 `embedOne`, `$push`/`$set` with the positional `$` operator for `embedMany`.
-Removing a child is done with `$pull` on its `_id`. Deleting the parent cascades
+Removing a child is done with `$pull` on its identity field. Deleting the parent cascades
 to the embedded children when `dependent` is `true`.
 
 Embedded children can be validated through the parent. Define a validator with
@@ -1004,6 +1004,12 @@ Possible keys for embedOne/embedMany association arrays include:
   plural (embedMany) name of the association.
 - **localKey**: The field on the parent document that holds the embedded data.
   Defaults to the association property.
+- **idField**: The embedded list-element identity used to match items for
+  update and delete. Defaults to `'_id'`. A child saved without an identity
+  gets an auto-generated `ObjectId` written back onto the entity.
+- **saveStrategy**: `'replace'` (default) updates the identity-matched element
+  in place; `'append'` pushes a new element even when the child already
+  carries an identity. `embedOne` ignores the strategy.
 - **dependent**: When `true`, embedded children are removed when the parent is
   deleted (cascading `$pull`/`$unset`).
 - **embeddedValidator**: A `Validator` instance or a closure receiving and
@@ -1021,6 +1027,12 @@ $this->embedMany('Addresses', [
     'localKey' => 'contact_addresses',
 ]);
 ```
+
+Embedded documents always hydrate whole: there is no per-field projection hook
+for embedded paths. Hydrating the full sub-document is cheap in a document
+store, so the ODM deliberately offers no leaf-projection API here (a relational
+JSON-column port may add one for its own cost model, but that stays out of the
+ODM).
 
 <a id="dbref-associations"></a>
 
