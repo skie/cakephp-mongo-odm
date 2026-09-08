@@ -26,6 +26,16 @@ use InvalidArgumentException;
 class QueryCompiler
 {
     /**
+     * Find-projection operators that stay on the find() path.
+     *
+     * These are projection options (find `options.projection`), not
+     * aggregation `$project` expressions.
+     *
+     * @var list<string>
+     */
+    protected const FIND_PROJECTION_OPERATORS = ['$slice', '$elemMatch'];
+
+    /**
      * MongoDB filter conditions
      *
      * @var array<string, mixed>
@@ -720,7 +730,9 @@ class QueryCompiler
      * A projection value of the form `$field` (e.g. `select(['extra' => '_id'])`)
      * or an aggregation operator document (e.g. `select(['two' => $q->func()->add(1, 1)])`)
      * cannot be expressed in a find() projection, so the query must compile as an
-     * aggregation `$project` stage.
+     * aggregation `$project` stage. Find-projection operators (`$slice`,
+     * `$elemMatch`) are projection options, not aggregation expressions — they
+     * stay on the find() path.
      *
      * @return bool
      */
@@ -734,6 +746,10 @@ class QueryCompiler
             if (is_array($value)) {
                 $operator = array_key_first($value);
                 if ($operator === '$literal') {
+                    continue;
+                }
+
+                if (in_array($operator, self::FIND_PROJECTION_OPERATORS, true)) {
                     continue;
                 }
 

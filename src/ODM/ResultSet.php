@@ -359,7 +359,10 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
 
         $keep = [];
         foreach ($projection as $key => $value) {
-            if ((int)$value === 1) {
+            if (is_array($value)) {
+                // `$slice` / `$elemMatch` projection specs keep their field.
+                $keep[] = (string)$key;
+            } elseif ((int)$value === 1) {
                 $keep[] = (string)$key;
             } elseif (is_string($value) && str_starts_with($value, '$')) {
                 $keep[] = (string)$key;
@@ -588,6 +591,10 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
 
         $document->clean();
         $document->setNew(false);
+
+        if ($this->query?->isReadOnly() && $document instanceof Document) {
+            $document->markReadOnly();
+        }
 
         return $document;
     }

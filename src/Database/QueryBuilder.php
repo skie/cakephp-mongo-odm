@@ -17,6 +17,7 @@ use Crustum\Mongo\Database\Expression\InExpression;
 use Crustum\Mongo\Database\Expression\MongoExpressionInterface;
 use Crustum\Mongo\Database\Expression\QueryExpression;
 use Crustum\Mongo\Database\Expression\RegexExpression;
+use Crustum\Mongo\Database\Expression\SliceProjectionExpression;
 use InvalidArgumentException;
 use MongoDB\BSON\ObjectId;
 
@@ -266,6 +267,24 @@ class QueryBuilder
         }
 
         return new ElementMatchExpression($field, $conditions);
+    }
+
+    /**
+     * Builds a find-projection `$slice` spec for an array field.
+     *
+     * Unlike {@see \Crustum\Mongo\Database\FunctionsBuilder::slice()}, which
+     * builds the aggregation-expression form (`{$slice: [<array>, <pos>, <n>]}`),
+     * this is the find-projection form (`{field: {$slice: [skip, limit]}}`)
+     * for `options.projection` — the two wire shapes are not interchangeable.
+     *
+     * @param string $field The array field to slice.
+     * @param int $skip The number of elements to skip first.
+     * @param int $limit The number of elements to return.
+     * @return \Crustum\Mongo\Database\Expression\SliceProjectionExpression The projection spec.
+     */
+    public function sliceProjection(string $field, int $skip, int $limit): SliceProjectionExpression
+    {
+        return new SliceProjectionExpression($field, $skip, $limit);
     }
 
     /**

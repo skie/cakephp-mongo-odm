@@ -991,6 +991,11 @@ translates the child save into an update on the parent's field: `$set` for an
 Removing a child is done with `$pull` on its identity field. Deleting the parent cascades
 to the embedded children when `dependent` is `true`.
 
+When the parent itself is saved with a dirty embedded list, the root-save
+`saveStrategy` decides the write shape: `replace` (default) rewrites the
+stored array whole, while `append` merges the in-memory list into the stored
+array, keeping stored elements that are not part of the in-memory list.
+
 Embedded children can be validated through the parent. Define a validator with
 `setEmbeddedValidator()` (either a `Validator` instance or a closure that
 receives and returns one), and the child documents are validated before the
@@ -1007,9 +1012,20 @@ Possible keys for embedOne/embedMany association arrays include:
 - **idField**: The embedded list-element identity used to match items for
   update and delete. Defaults to `'_id'`. A child saved without an identity
   gets an auto-generated `ObjectId` written back onto the entity.
-- **saveStrategy**: `'replace'` (default) updates the identity-matched element
-  in place; `'append'` pushes a new element even when the child already
-  carries an identity. `embedOne` ignores the strategy.
+- **saveStrategy**: `'replace'` (default) or `'append'`, on two write paths.
+  Child-scoped `saveChild()`: `replace` updates the identity-matched element
+  in place; `append` pushes a new element even when the child already carries
+  an identity. Root save of a dirty `embedMany` list: `replace` rewrites the
+  stored array whole (unmentioned elements are dropped); `append` merges the
+  in-memory list into the stored array — identity matches replace in place,
+  identity-less elements are appended with an auto-generated `ObjectId`, and
+  stored elements missing from the in-memory list are kept.
+  `embedOne` ignores the strategy.
+- **notSaved**: When `true`, the property hydrates normally but is never
+  persisted — insert data and the update dirty loop skip it, the root-save
+  gate returns early, and child-scoped writes (`saveChild`/`deleteChild`/
+  `clearEmbedded`) are no-ops; in-memory mutations stay in memory. Doctrine
+  `notSaved` parity. Default `false`.
 - **dependent**: When `true`, embedded children are removed when the parent is
   deleted (cascading `$pull`/`$unset`).
 - **embeddedValidator**: A `Validator` instance or a closure receiving and
@@ -1033,6 +1049,74 @@ for embedded paths. Hydrating the full sub-document is cheap in a document
 store, so the ODM deliberately offers no leaf-projection API here (a relational
 JSON-column port may add one for its own cost model, but that stays out of the
 ODM).
+
+### Projected reads over heavy embed lists
+
+Skip `contain()`, narrow `select()`, and a plain `save()` of the projected
+document is safe — the recommended pagination pattern for documents with heavy
+embed lists:
+
+```php
+// `addresses` / `profile` are absent from the projection, so the document
+// never hydrates them and a save can never touch the stored lists
+$user = $users->find()
+    ->select(['_id', 'username'])
+    ->where(['username' => 'mariano'])
+    ->first();
+
+$user->username = 'mariano2';
+$users->save($user);   // writes the touched scalar only
+```
+
+An embed property absent from the projection is *absent* on the document —
+not `[]`, not `null` — so it is never dirty and the save's dirty gate skips
+it. Never hand-edit the embed list of a projected document: once an embed
+property is dirty it is written as a whole tree and replaces the stored list.
+
+The same read can be marked explicitly un-savable with `readOnly()` (Doctrine
+`Query::setReadOnly()` parity): documents hydrated from such a query carry the
+read-only flag and `save()` throws instead of writing, so projected-read
+safety never depends on incidental dirtiness. A `notSaved` association is the
+per-field counterpart — the property loads but every write path skips it.
+
+```php
+$user = $users->find()
+    ->select(['_id', 'username'])
+    ->readOnly()
+    ->first();
+
+$user->username = 'mariano2';
+$users->save($user);   // throws: the document is read-only
+```
+
+Include `_id` explicitly: any projection that does not mention the primary key
+is compiled with an implicit `_id => 0` server exclusion, so the projected
+document loses its primary key and cannot be saved. Exclude-style projections
+(`select(['addresses' => 0])`) drop exactly the listed fields and keep sibling
+fields — but hit the same implicit `_id` exclusion, so they suit read-only use.
+
+For a bounded preview of a heavy list — the first N elements without
+hydrating all — use `selectSlice()` / `selectElemMatch()`. The composite
+projection `{_id: 1, field: {$slice|$elemMatch}}` puts exactly the identity
+plus the partial list on the document. Pair with `contain()` for embedded
+hydration — without it the property stays a raw array:
+
+```php
+$user = $users->find()
+    ->selectSlice('addresses', 10)     // first 10 addresses (skip: second arg)
+    ->contain(['Addresses'])
+    ->where(['username' => 'mariano'])
+    ->first();
+
+$preview = $user->addresses;           // hydrated subset, not the whole list
+```
+
+The query is marked read-only: `save()` throws for a sliced document (a
+partial in-memory list must never be written back silently). Chain
+`readOnly(false)` after `selectSlice()` to opt in — the dirty list is then
+written whole (replace semantics), so the in-memory subset becomes the stored
+list. `selectElemMatch($field, $conditions)` returns only the first matched
+element and leaves the property absent when nothing matches.
 
 <a id="dbref-associations"></a>
 

@@ -9,6 +9,7 @@ use Cake\Datasource\EntityInterface;
 use Cake\Datasource\Locator\LocatorInterface;
 use Countable;
 use Crustum\Mongo\ODM\Association\BelongsTo;
+use Crustum\Mongo\ODM\Association\Embedded;
 use Crustum\Mongo\ODM\Locator\LocatorAwareTrait;
 use InvalidArgumentException;
 use IteratorAggregate;
@@ -340,6 +341,10 @@ class AssociationCollection implements Countable, IteratorAggregate
         array $nested,
         array $options,
     ): bool {
+        if ($association instanceof Embedded && $association->isNotSaved()) {
+            return true;
+        }
+
         if (!$document->isDirty($association->getProperty())) {
             return true;
         }

@@ -147,4 +147,58 @@ class QueryBuilderTest extends TestCase
             $builder->parse(['title REGEX' => '^Title #2$']),
         );
     }
+
+    /**
+     * Test sliceProjection builds the find-projection `$slice` spec.
+     *
+     * Unlike `FunctionsBuilder::slice()` (the aggregation-expression form),
+     * this is the find-projection form for `options.projection`.
+     *
+     * @return void
+     */
+    public function testSliceProjection(): void
+    {
+        $builder = new QueryBuilder();
+
+        $this->assertSame(
+            ['addresses' => ['$slice' => [0, 10]]],
+            $builder->sliceProjection('addresses', 0, 10)->getConditions(),
+        );
+        $this->assertSame(
+            ['addresses' => ['$slice' => [20, 10]]],
+            $builder->sliceProjection('addresses', 20, 10)->getConditions(),
+        );
+    }
+
+    /**
+     * Test elemMatch compiles the shared `{field: {$elemMatch}}` fragment.
+     *
+     * The same fragment serves `$match` filters and find projections.
+     *
+     * @return void
+     */
+    public function testElemMatch(): void
+    {
+        $builder = new QueryBuilder();
+
+        $this->assertSame(
+            ['addresses' => ['$elemMatch' => ['city' => 'LA']]],
+            $builder->elemMatch('addresses', ['city' => 'LA'])->getConditions(),
+        );
+    }
+
+    /**
+     * Test the slice projection spec participates in tree walking.
+     *
+     * @return void
+     */
+    public function testSliceProjectionTraverse(): void
+    {
+        $expression = (new QueryBuilder())->sliceProjection('addresses', 0, 10);
+        $visited = [];
+        $expression->traverse(static function (mixed $node) use (&$visited): void {
+            $visited[] = $node;
+        });
+        $this->assertSame([$expression], $visited);
+    }
 }

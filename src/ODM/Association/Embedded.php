@@ -74,6 +74,18 @@ abstract class Embedded extends Association
     protected string $saveStrategy = self::SAVE_REPLACE;
 
     /**
+     * Whether this association loads but never persists its property.
+     *
+     * Mirrors Doctrine `notSaved`: the property hydrates normally, but every
+     * write path skips it — insert/update data, the root-save gate, and the
+     * child-scoped write methods are no-ops. In-memory mutations stay in
+     * memory.
+     *
+     * @var bool
+     */
+    protected bool $notSaved = false;
+
+    /**
      * Validator (or validator builder) for the embedded children.
      *
      * @var \Cake\Validation\Validator|\Closure|null
@@ -95,6 +107,10 @@ abstract class Embedded extends Association
 
         if (isset($options['saveStrategy'])) {
             $this->setSaveStrategy((string)$options['saveStrategy']);
+        }
+
+        if (isset($options['notSaved'])) {
+            $this->setNotSaved((bool)$options['notSaved']);
         }
 
         parent::options($options);
@@ -167,6 +183,43 @@ abstract class Embedded extends Association
     public function getSaveStrategy(): string
     {
         return $this->saveStrategy;
+    }
+
+    /**
+     * Gets whether the root save of this association merges instead of rewriting.
+     *
+     * Polymorphism over type-switching: `BaseCollection::update()` asks each
+     * association instead of hardcoding strategy knowledge, so the meaning of
+     * the save strategy stays in the association layer. Base answer is `false`.
+     *
+     * @return bool
+     */
+    public function requiresMergeRootSave(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Gets whether this association never persists its property.
+     *
+     * @return bool
+     */
+    public function isNotSaved(): bool
+    {
+        return $this->notSaved;
+    }
+
+    /**
+     * Configures whether this association never persists its property.
+     *
+     * @param bool $notSaved True to load the property without ever persisting it.
+     * @return $this
+     */
+    public function setNotSaved(bool $notSaved = true): static
+    {
+        $this->notSaved = $notSaved;
+
+        return $this;
     }
 
     /**
@@ -677,6 +730,17 @@ abstract class Embedded extends Association
      */
     public function saveChild(EntityInterface $parent, EntityInterface $child): bool
     {
+        if ($this->notSaved) {
+            return true;
+        }
+
+        if ($parent instanceof Document && $parent->isReadOnly()) {
+            throw new InvalidArgumentException(
+                'Cannot save into a read-only parent: it was hydrated from a `readOnly()` query'
+                . ' and is excluded from persistence.',
+            );
+        }
+
         $source = $this->getSource();
         $parentKey = $this->parentKey();
         $parentId = $parent->get($parentKey);
@@ -753,6 +817,17 @@ abstract class Embedded extends Association
      */
     public function deleteChild(EntityInterface $parent, EntityInterface $child): bool
     {
+        if ($this->notSaved) {
+            return true;
+        }
+
+        if ($parent instanceof Document && $parent->isReadOnly()) {
+            throw new InvalidArgumentException(
+                'Cannot delete from a read-only parent: it was hydrated from a `readOnly()` query'
+                . ' and is excluded from persistence.',
+            );
+        }
+
         $source = $this->getSource();
         $parentKey = $this->parentKey();
         $parentId = $parent->get($parentKey);
@@ -795,6 +870,17 @@ abstract class Embedded extends Association
      */
     public function clearEmbedded(EntityInterface $parent): bool
     {
+        if ($this->notSaved) {
+            return true;
+        }
+
+        if ($parent instanceof Document && $parent->isReadOnly()) {
+            throw new InvalidArgumentException(
+                'Cannot clear a read-only parent: it was hydrated from a `readOnly()` query'
+                . ' and is excluded from persistence.',
+            );
+        }
+
         if ($this->isNested($parent)) {
             return $this->clearNested($parent);
         }
@@ -814,6 +900,102 @@ abstract class Embedded extends Association
         }
 
         return $query->execute() !== false;
+    }
+
+    /**
+     * Root-save write for `append` strategy `EmbedMany` lists.
+     *
+     * The root-save counterpart of `saveChild()`: when the list's root-save
+     * strategy is `append`, the update dirty loop skips the field and this
+     * method merges the in-memory list into the stored array — identity
+     * matches replace in place, identity-less elements get an auto-generated
+     * `ObjectId` and are appended, unmentioned stored elements are kept
+     * (`HasMany::saveAssociated()` `append` contract). The merge issues one
+     * whole-array `$set`; a merged list strictly equal to the stored list
+     * writes nothing.
+     *
+     * Every other case stays the base no-op: `replace` root saves are written
+     * whole by the update dirty loop, `EmbedOne` ignores the strategy, new
+     * documents already persist their lists on insert, and `notSaved`
+     * properties never persist (the save gate returns earlier too).
+     *
+     * @param \Cake\Datasource\EntityInterface $document The parent document.
+     * @param array<string, mixed> $options Save options.
+     * @return \Cake\Datasource\EntityInterface|false
+     * @throws \InvalidArgumentException When the parent is read-only.
+     */
+    #[Override]
+    public function saveAssociated(EntityInterface $document, array $options = []): EntityInterface|false
+    {
+        if (
+            !$this instanceof EmbedMany
+            || $this->getSaveStrategy() !== self::SAVE_APPEND
+            || $this->notSaved
+            || $document->isNew()
+        ) {
+            return $document;
+        }
+
+        if ($document instanceof Document && $document->isReadOnly()) {
+            throw new InvalidArgumentException(
+                'Cannot save a read-only parent: it was hydrated from a `readOnly()` query'
+                . ' and is excluded from persistence.',
+            );
+        }
+
+        $source = $this->getSource();
+        $parentKey = $this->parentKey();
+        $parentId = $document->get($parentKey);
+        $localKey = $this->getLocalKey();
+        $idField = $this->getIdField();
+
+        $storedRow = $source->find()
+            ->select([$localKey, '_id' => 0])
+            ->where([$parentKey => $parentId])
+            ->enableHydration(false)
+            ->first();
+        if ($storedRow === null) {
+            return false;
+        }
+
+        $storedList = array_values((array)($storedRow[$localKey] ?? []));
+        $mergedList = $storedList;
+        $inMemoryList = (array)$document->get($this->getProperty());
+        foreach ($inMemoryList as $child) {
+            $data = $this->normalize($child instanceof Document ? $child->toArray() : (array)$child);
+            $childId = $this->getEmbeddedId($data);
+            if ($childId === null) {
+                $childId = (string)new ObjectId();
+                $data[$idField] = $childId;
+                $child->set($idField, $childId);
+                $mergedList[] = $data;
+
+                continue;
+            }
+
+            $index = array_find_key(
+                $mergedList,
+                fn(mixed $row): bool => (string)($row[$idField] ?? '') === $childId,
+            );
+            if ($index === null) {
+                $mergedList[] = $data;
+
+                continue;
+            }
+
+            $mergedList[$index] = $data;
+        }
+
+        if ($mergedList === $storedList) {
+            return $document;
+        }
+
+        $query = $source->updateQuery()
+            ->update($source->getCollection())
+            ->where([$parentKey => $parentId])
+            ->set([$localKey => $mergedList]);
+
+        return $query->execute() !== false ? $document : false;
     }
 
     /**

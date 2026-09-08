@@ -214,6 +214,41 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
     }
 
     /**
+     * Whether this document is excluded from persistence.
+     *
+     * Set on documents hydrated from a `readOnly()` query (`ResultSet` marks
+     * the root document); `BaseCollection::save()` throws for read-only
+     * documents, making projected-read safety explicit instead of incidental.
+     * Doctrine `Query::setReadOnly()` parity.
+     *
+     * @var bool
+     */
+    protected bool $readOnly = false;
+
+    /**
+     * Marks this document as excluded from persistence.
+     *
+     * @param bool $readOnly True to exclude the document from persistence.
+     * @return $this
+     */
+    public function markReadOnly(bool $readOnly = true): static
+    {
+        $this->readOnly = $readOnly;
+
+        return $this;
+    }
+
+    /**
+     * Whether this document is excluded from persistence.
+     *
+     * @return bool
+     */
+    public function isReadOnly(): bool
+    {
+        return $this->readOnly;
+    }
+
+    /**
      * Magic getter with `id` → `_id` fallback.
      *
      * Mongo stores identity in `_id`; reading `$doc->id` / `$doc['id']` maps

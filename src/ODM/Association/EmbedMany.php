@@ -62,4 +62,19 @@ class EmbedMany extends Embedded
             return $entities;
         };
     }
+
+    /**
+     * Gets whether the root save of this list merges instead of rewriting.
+     *
+     * An `append` root save merges the in-memory list into the stored array
+     * through `saveAssociated()`; `replace` (default) rewrites it whole via
+     * the update dirty loop.
+     *
+     * @return bool
+     */
+    #[Override]
+    public function requiresMergeRootSave(): bool
+    {
+        return $this->getSaveStrategy() === self::SAVE_APPEND;
+    }
 }

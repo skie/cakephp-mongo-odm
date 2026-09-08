@@ -15,6 +15,7 @@ use Cake\Datasource\ResultSetInterface;
 use Closure;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Query\SelectQuery as DatabaseSelectQuery;
+use Crustum\Mongo\Database\QueryBuilder;
 use Crustum\Mongo\ODM\Association;
 use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\ODM\EagerLoader;
@@ -277,6 +278,86 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
     public function isAutoFieldsEnabled(): ?bool
     {
         return $this->autoFields;
+    }
+
+    /**
+     * Whether documents hydrated from this query are excluded from persistence.
+     *
+     * `ResultSet` marks the hydrated root documents with `markReadOnly()`, and
+     * `BaseCollection::save()` throws for read-only documents — the explicit
+     * guard for projected reads (Doctrine `Query::setReadOnly()` parity).
+     *
+     * @var bool
+     */
+    protected bool $readOnly = false;
+
+    /**
+     * Marks documents hydrated from this query as excluded from persistence.
+     *
+     * @param bool $readOnly True to exclude hydrated documents from persistence.
+     * @return $this
+     */
+    public function readOnly(bool $readOnly = true): static
+    {
+        $this->readOnly = $readOnly;
+
+        return $this;
+    }
+
+    /**
+     * Gets whether documents hydrated from this query are excluded from persistence.
+     *
+     * @return bool
+     */
+    public function isReadOnly(): bool
+    {
+        return $this->readOnly;
+    }
+
+    /**
+     * Adds a bounded `$slice` preview of an array field to the projection.
+     *
+     * The projection becomes the composite `{_id: 1, field: {$slice}}` — exactly
+     * the identity plus the sliced field reach the document. Pair with
+     * `contain()` for embedded hydration: without it the property stays a raw
+     * array. ODM extension — no direct cake analog.
+     *
+     * The query is marked read-only (the Doctrine partial-list warning as
+     * enforced behavior): `save()` throws for the hydrated documents. Chain
+     * `readOnly(false)` after this method to opt into saving the sliced
+     * document — the dirty list is then written whole (replace semantics).
+     *
+     * @param string $field The array field to slice.
+     * @param int $limit The number of elements to return.
+     * @param int $skip The number of elements to skip first.
+     * @return $this
+     */
+    public function selectSlice(string $field, int $limit, int $skip = 0): static
+    {
+        $spec = (new QueryBuilder())->sliceProjection($field, $skip, $limit)->getConditions();
+        $this->select($spec + ['_id' => 1]);
+
+        return $this->readOnly();
+    }
+
+    /**
+     * Adds an `$elemMatch` projection of an array field to the query.
+     *
+     * Only the first matched element reaches the document (the server omits the
+     * field entirely when nothing matches). Pair with `contain()` for embedded
+     * hydration; the query is marked read-only with the same `readOnly(false)`
+     * opt-in as {@see selectSlice()}. ODM extension — no direct cake analog.
+     *
+     * @param string $field The array field to match against.
+     * @param array<string, mixed> $conditions The `$elemMatch` conditions.
+     * @return $this
+     */
+    public function selectElemMatch(string $field, array $conditions): static
+    {
+        $spec = (new QueryBuilder())->elemMatch($field, $conditions)->getConditions();
+        $this->select($spec + ['_id' => 1]);
+
+        return $this->readOnly();
     }
 
     /**

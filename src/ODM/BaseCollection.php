@@ -1946,6 +1946,13 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
             }
         }
 
+        if ($document instanceof Document && $document->isReadOnly()) {
+            throw new InvalidArgumentException(
+                'Cannot save a read-only document: it was hydrated from a `readOnly()` query'
+                . ' and is excluded from persistence.',
+            );
+        }
+
         $options = new ArrayObject($options + [
             'atomic' => true,
             'associated' => true,
@@ -2080,6 +2087,12 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
         // Mongo is schemaless: when the schema declares no columns beyond `_id`,
         // persist every document field instead of filtering everything away.
         $data = count($schemaColumns) <= 1 ? $document->toArray() : $document->extract($columns, true);
+
+        foreach ($this->associations as $association) {
+            if ($association instanceof Embedded && $association->isNotSaved()) {
+                unset($data[$association->getProperty()]);
+            }
+        }
 
         $isNew = $document->isNew();
         $success = $isNew ? $this->insert($document, $data) : $this->update($document, $data);
@@ -2263,12 +2276,17 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
         $set = [];
         $unset = [];
         $associationProperties = $this->associationProperties();
+        $appendProperties = $this->embeddedAppendProperties();
         foreach ($document->getDirty() as $field) {
             if (in_array($field, $primaryKey, true)) {
                 continue;
             }
 
             if (in_array($field, $associationProperties, true)) {
+                continue;
+            }
+
+            if (in_array($field, $appendProperties, true)) {
                 continue;
             }
 
@@ -2337,6 +2355,30 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
             }
 
             $properties[] = $association->getProperty();
+        }
+
+        return array_values(array_unique($properties));
+    }
+
+    /**
+     * Returns the embedded list properties whose root save merges.
+     *
+     * Aggregation only: each association answers for itself via
+     * `Embedded::requiresMergeRootSave()`, so strategy knowledge stays in the
+     * association layer. A merging root save writes through
+     * `Embedded::saveAssociated()` instead of the whole-tree `$set` of the
+     * update dirty loop, so the update loop skips those fields. ODM extension
+     * — no direct cake analog.
+     *
+     * @return list<string>
+     */
+    protected function embeddedAppendProperties(): array
+    {
+        $properties = [];
+        foreach ($this->associations as $association) {
+            if ($association instanceof Embedded && $association->requiresMergeRootSave()) {
+                $properties[] = $association->getProperty();
+            }
         }
 
         return array_values(array_unique($properties));
