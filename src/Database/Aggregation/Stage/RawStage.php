@@ -10,6 +10,7 @@ use Crustum\Mongo\Database\Aggregation\AggregationBuilder;
  *
  * Keeps the pipeline storage uniform: every stage is a `Stage`, never a raw
  * array. Used by `AggregationBuilder::addStage()` for custom/unknown stages.
+ * The expression renders verbatim — never build it from user-controlled data.
  */
 class RawStage extends Stage
 {

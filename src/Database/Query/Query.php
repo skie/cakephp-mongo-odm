@@ -510,7 +510,9 @@ abstract class Query implements Stringable
      * Sets the filter conditions.
      *
      * A `Closure` receives `(QueryExpression $exp, static $query)` and must
-     * return the conditions to merge into the filter.
+     * return the conditions to merge into the filter. String conditions pass
+     * through verbatim and are not sanitized — never build them from
+     * user-controlled data (prefer the array form with bound values).
      *
      * @param \Cake\Database\ExpressionInterface|\Closure|array<int|string, mixed>|string|null $conditions The conditions.
      * @param array<int|string, string>                                                        $types      Field => type map used to cast values.

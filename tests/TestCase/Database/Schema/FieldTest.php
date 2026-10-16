@@ -179,6 +179,34 @@ class FieldTest extends TestCase
     }
 
     /**
+     * Test setAttributes rejects SQL-only options with a dedicated message.
+     *
+     * @return void
+     */
+    public function testSetAttributesRejectsSqlOnlyOptions(): void
+    {
+        $field = new Field('body', 'string');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('"charset" is a SQL-only field option with no Mongo analog');
+
+        $field->setAttributes(['charset' => 'utf8mb4']);
+    }
+
+    /**
+     * Test fromAttributes rejects SQL-only options instead of dropping them.
+     *
+     * @return void
+     */
+    public function testFromAttributesRejectsSqlOnlyOptions(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('"unsigned" is a SQL-only field option with no Mongo analog');
+
+        Field::fromAttributes('count', ['type' => 'integer', 'unsigned' => true]);
+    }
+
+    /**
      * Test the comment.
      *
      * @return void

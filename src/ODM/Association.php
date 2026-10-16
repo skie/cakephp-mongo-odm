@@ -1216,6 +1216,7 @@ abstract class Association
             $builder->match($this->normalizePipelineConditions($options['conditions'], (bool)($options['matching'] ?? false)));
         }
 
+        $earlySort = [];
         if (!empty($options['fields'])) {
             if (!empty($options['matching'])) {
                 $this->applyMatchingFieldsProjection($builder, $options);
@@ -1230,11 +1231,16 @@ abstract class Association
                     $normalizedFields[$this->resolvePipelineField((string)$field)] = $value;
                 }
 
+                $earlySort = $this->missingSortKeys($options, $normalizedFields);
+                if ($earlySort !== []) {
+                    $builder->sort($earlySort);
+                }
+
                 $builder->project($normalizedFields);
             }
         }
 
-        if (!empty($options['sort'])) {
+        if (!empty($options['sort']) && $earlySort === []) {
             $sort = $this->normalizeSort($options['sort']);
             $normalizedSort = [];
             foreach ($sort as $field => $direction) {
@@ -1251,6 +1257,45 @@ abstract class Association
         if (!empty($options['limit'])) {
             $builder->limit((int)$options['limit']);
         }
+    }
+
+    /**
+     * Sort spec for keys a narrowing projection would drop.
+     *
+     * Cake60 groups its filtering subquery by the ordered columns; here the
+     * analog is stage order — `$sort` must see the keys, so it runs before
+     * `$project` when a plain sort key is absent from (or excluded by) the
+     * projection. Computed-alias sorts keep project-then-sort. Matching is
+     * untouched (no root `$project` there).
+     *
+     * @param array<string, mixed> $options Containment options.
+     * @param array<string, mixed> $projection Normalized projection.
+     * @return array<string, int> Early sort spec, or [] when project-then-sort stays.
+     */
+    protected function missingSortKeys(array $options, array $projection): array
+    {
+        if (empty($options['sort']) || !empty($options['matching'])) {
+            return [];
+        }
+
+        $sort = $this->normalizeSort($options['sort']);
+        $normalizedSort = [];
+        foreach ($sort as $field => $direction) {
+            $normalizedSort[$this->resolvePipelineField((string)$field)] = $direction;
+        }
+
+        foreach ($normalizedSort as $key => $direction) {
+            if (!array_key_exists($key, $projection)) {
+                return $normalizedSort;
+            }
+
+            $projected = $projection[$key];
+            if ($projected === 0 || $projected === false || $projected === '0') {
+                return $normalizedSort;
+            }
+        }
+
+        return [];
     }
 
     /**

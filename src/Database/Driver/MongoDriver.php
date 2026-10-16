@@ -297,9 +297,14 @@ class MongoDriver implements DriverInterface, LoggerAwareInterface
         return match ($feature) {
             DriverFeature::Aggregation => true,
             DriverFeature::Sessions => true,
-            DriverFeature::Transactions,
+            // Multi-document transactions and change streams both require a
+            // replica set or sharded cluster; standalone servers reject them
+            // at execution time. Reported unconditionally — callers needing a
+            // guarantee must check the deployment topology themselves.
+            DriverFeature::Transactions => true,
             DriverFeature::ChangeStreams => true,
-            DriverFeature::SearchIndex,
+            // Atlas-only features; local `mongod` has neither.
+            DriverFeature::SearchIndex => false,
             DriverFeature::VectorSearch => false,
             DriverFeature::Window => $this->supportsWindowFunctions(),
         };

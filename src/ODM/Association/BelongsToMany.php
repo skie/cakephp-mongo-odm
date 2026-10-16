@@ -11,10 +11,7 @@ use Cake\Utility\Inflector;
 use Closure;
 use Crustum\Mongo\Database\Aggregation\AggregationBuilder;
 use Crustum\Mongo\Database\Connection;
-use Crustum\Mongo\Database\Expression\FunctionExpression;
-use Crustum\Mongo\Database\FunctionsBuilder;
 use Crustum\Mongo\Database\QueryBuilder;
-use Crustum\Mongo\Database\Type\ObjectIdType;
 use Crustum\Mongo\ODM\Association;
 use Crustum\Mongo\ODM\Association\Loader\LookupLoader;
 use Crustum\Mongo\ODM\Association\Loader\SelectLoader;
@@ -37,6 +34,8 @@ use Throwable;
  */
 class BelongsToMany extends Association
 {
+    use ArrayFilterExpressionTrait;
+
     /**
      * Save strategy that appends targets without removing existing links.
      */
@@ -1566,180 +1565,6 @@ class BelongsToMany extends Association
     }
 
     /**
-     * Builds a `$filter` `cond` expression from junction-prefixed conditions.
-     *
-     * `SpecialTags.highlighted => true` becomes
-     * `{$and: [{$eq: ['$$item.highlighted', true]}]}` so the through rows inside
-     * the `_join_<property>` lookup array can be filtered before the target
-     * lookup runs. Operators compose through `FunctionsBuilder` (`eq`, `and`,
-     * `or`, `not`), never raw arrays.
-     *
-     * @param array<int|string, mixed> $conditions The junction conditions (alias-prefixed).
-     * @param string $junctionAlias The junction alias including the trailing dot.
-     * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The pipeline builder.
-     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
-     */
-    protected function junctionCondExpression(
-        array $conditions,
-        string $junctionAlias,
-        AggregationBuilder $builder,
-    ): FunctionExpression {
-        $func = $builder->func();
-        $compiler = new QueryBuilder();
-        $parts = [];
-        foreach ($conditions as $field => $value) {
-            $field = (string)$field;
-            $upper = strtoupper(ltrim($field, '$'));
-            if (QueryBuilder::isLogicalKey($field) && is_array($value)) {
-                $parts[] = $this->junctionGroupExpression($upper, $value, $junctionAlias, $builder);
-                continue;
-            }
-
-            $parts[] = $this->itemCondComparison($compiler, $func, $field, $value, $junctionAlias, false);
-        }
-
-        return $parts === [] ? $func->literal(true) : $func->and($parts);
-    }
-
-    /**
-     * Builds a `$and`/`$or`/`$nor` group expression for junction conditions.
-     *
-     * @param string $operator The uppercase conjunction name (AND/OR/NOT).
-     * @param array<int|string, mixed> $conditions The nested condition group.
-     * @param string $junctionAlias The junction alias including the trailing dot.
-     * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The pipeline builder.
-     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
-     */
-    protected function junctionGroupExpression(
-        string $operator,
-        array $conditions,
-        string $junctionAlias,
-        AggregationBuilder $builder,
-    ): FunctionExpression {
-        $func = $builder->func();
-        $compiler = new QueryBuilder();
-        $parts = [];
-        foreach ($conditions as $field => $value) {
-            $field = (string)$field;
-            $upper = strtoupper(ltrim($field, '$'));
-            if (QueryBuilder::isLogicalKey($field) && is_array($value)) {
-                $parts[] = $this->junctionGroupExpression($upper, $value, $junctionAlias, $builder);
-                continue;
-            }
-
-            $parts[] = $this->itemCondComparison($compiler, $func, $field, $value, $junctionAlias, false);
-        }
-
-        return match ($operator) {
-            'OR' => $func->or($parts),
-            'NOT' => $func->nor($parts),
-            default => $func->and($parts),
-        };
-    }
-
-    /**
-     * Builds a `$filter` expression for conditions on the target collection.
-     *
-     * Containment `conditions` referencing the target (`Tags._id`, ...) filter
-     * the joined target array element-wise, mirroring `junctionCondExpression()`
-     * but addressing `$$item.<field>` on the target documents.
-     *
-     * @param array<int|string, mixed> $conditions The target conditions.
-     * @param string $targetAlias The target alias including the trailing dot.
-     * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The pipeline builder.
-     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
-     */
-    protected function targetCondExpression(
-        array $conditions,
-        string $targetAlias,
-        AggregationBuilder $builder,
-    ): FunctionExpression {
-        $func = $builder->func();
-        $compiler = new QueryBuilder();
-        $parts = [];
-        foreach ($conditions as $field => $value) {
-            $field = (string)$field;
-            $upper = strtoupper(ltrim($field, '$'));
-            if (QueryBuilder::isLogicalKey($field) && is_array($value)) {
-                $parts[] = $this->targetGroupExpression($upper, $value, $targetAlias, $builder);
-                continue;
-            }
-
-            $parts[] = $this->itemCondComparison($compiler, $func, $field, $value, $targetAlias, true);
-        }
-
-        return $parts === [] ? $func->literal(true) : $func->and($parts);
-    }
-
-    /**
-     * Builds a `$and`/`$or`/`$nor` group expression for target conditions.
-     *
-     * @param string $operator The uppercase conjunction name (AND/OR/NOT).
-     * @param array<int|string, mixed> $conditions The nested condition group.
-     * @param string $targetAlias The target alias including the trailing dot.
-     * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The pipeline builder.
-     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
-     */
-    protected function targetGroupExpression(
-        string $operator,
-        array $conditions,
-        string $targetAlias,
-        AggregationBuilder $builder,
-    ): FunctionExpression {
-        $func = $builder->func();
-        $compiler = new QueryBuilder();
-        $parts = [];
-        foreach ($conditions as $field => $value) {
-            $field = (string)$field;
-            $upper = strtoupper(ltrim($field, '$'));
-            if (QueryBuilder::isLogicalKey($field) && is_array($value)) {
-                $parts[] = $this->targetGroupExpression($upper, $value, $targetAlias, $builder);
-                continue;
-            }
-
-            $parts[] = $this->itemCondComparison($compiler, $func, $field, $value, $targetAlias, true);
-        }
-
-        return match ($operator) {
-            'OR' => $func->or($parts),
-            'NOT' => $func->nor($parts),
-            default => $func->and($parts),
-        };
-    }
-
-    /**
-     * Compiles one `$filter` comparison through the Database condition parser.
-     *
-     * @param \Crustum\Mongo\Database\QueryBuilder $compiler The condition compiler.
-     * @param \Crustum\Mongo\Database\FunctionsBuilder $func The aggregation functions factory.
-     * @param string $field The condition key, possibly alias-prefixed.
-     * @param mixed $value The condition value.
-     * @param string $aliasPrefix The alias prefix to strip (`Tags.`).
-     * @param bool $mapIdToPrimaryKey Whether `id` maps to `_id` and ObjectId-casts.
-     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
-     */
-    protected function itemCondComparison(
-        QueryBuilder $compiler,
-        FunctionsBuilder $func,
-        string $field,
-        mixed $value,
-        string $aliasPrefix,
-        bool $mapIdToPrimaryKey,
-    ): FunctionExpression {
-        $bareKey = str_starts_with($field, $aliasPrefix) ? substr($field, strlen($aliasPrefix)) : $field;
-        [$name] = QueryBuilder::splitConditionKey($bareKey);
-        if ($mapIdToPrimaryKey && $name === 'id') {
-            $name = '_id';
-        }
-
-        if ($mapIdToPrimaryKey && $name === '_id') {
-            $value = ObjectIdType::tryFrom($value);
-        }
-
-        return $compiler->aggregationCompare($func, '$$item.' . $name, $bareKey, $value);
-    }
-
-    /**
      * Gets the join collection source key.
      *
      * @return string|null
@@ -1920,7 +1745,11 @@ class BelongsToMany extends Association
 
         $builder = $this->buildAggregation();
         $join = $options['lookupJoinAlias'] ?? '_join_' . $this->getProperty();
-        $lookupAlias = $options['lookupAlias'] ?? $this->getProperty();
+        // Nested contain under an in-pipeline parent writes to a temporary
+        // root alias; `nestContainedLookup()` moves it under the parent at
+        // the end (same pattern as HasOne/BelongsTo тАФ a dotted `$lookup.as`
+        // would overwrite the already-shaped parent document).
+        $lookupAlias = $options['lookupAlias'] ?? $this->containedLookupAlias($this->getProperty(), $options);
         $localKey = $this->fieldName($this->getBindingKey());
         if (!empty($options['lookupPrefix'])) {
             $localKey = $options['lookupPrefix'] . '.' . $localKey;
@@ -1954,7 +1783,7 @@ class BelongsToMany extends Association
                 $builder->func()->filter(
                     '$' . $join,
                     'item',
-                    $this->junctionCondExpression($junctionConditions, $junctionAlias, $builder),
+                    $this->buildItemFilter($junctionConditions, $builder, stripPrefixes: [$junctionAlias]),
                 ),
             );
         }
@@ -1990,14 +1819,19 @@ class BelongsToMany extends Association
         } else {
             $targetConditions = $pipelineOptions['conditions'] ?? [];
             if (empty($options['matching']) && is_array($targetConditions) && $targetConditions !== []) {
-                $property = $this->getProperty();
+                $property = $lookupAlias;
                 $targetAlias = $target->getAlias() . '.';
                 $builder->addFields()->field(
                     $property,
                     $builder->func()->filter(
                         '$' . $property,
                         'item',
-                        $this->targetCondExpression($targetConditions, $targetAlias, $builder),
+                        $this->buildItemFilter(
+                            $targetConditions,
+                            $builder,
+                            stripPrefixes: [$targetAlias],
+                            mapIdToPrimaryKey: true,
+                        ),
                     ),
                 );
                 unset($pipelineOptions['conditions']);
@@ -2015,14 +1849,25 @@ class BelongsToMany extends Association
                 unset($pipelineOptions['conditions']);
             }
 
+            $arraySort = null;
+            if (empty($options['matching']) && array_key_exists('sort', $pipelineOptions)) {
+                // Contain-level sort orders the loaded array (`$sortArray`
+                // below), not the root documents тАФ keep it out of the root
+                // `$sort`. Matching keeps its root sort.
+                $arraySort = $pipelineOptions['sort'];
+                unset($pipelineOptions['sort']);
+            }
+
             $this->applyPipelineOptions($builder, $pipelineOptions);
         }
 
-        $this->applyAssociationSort($builder);
-        $this->applyFinderConditions($builder);
+        $this->applyAssociationSort($builder, $lookupAlias, $arraySort ?? null);
+        $this->applyFinderConditions($builder, $lookupAlias);
         if (empty($options['matching'])) {
-            $this->applyFieldsProjection($builder, $pipelineFields);
+            $this->applyFieldsProjection($builder, $pipelineFields, $lookupAlias);
         }
+
+        $this->nestContainedLookup($builder, $this->getProperty(), $options, $lookupAlias);
 
         return $builder->getPipeline();
     }
@@ -2035,9 +1880,10 @@ class BelongsToMany extends Association
      *
      * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The pipeline builder.
      * @param list<string>|array<string, mixed>|null $fields Containment fields/select options.
+     * @param string $property The loaded array field (temporary alias when nested).
      * @return void
      */
-    protected function applyFieldsProjection(AggregationBuilder $builder, mixed $fields): void
+    protected function applyFieldsProjection(AggregationBuilder $builder, mixed $fields, string $property = ''): void
     {
         if (in_array($fields, [null, [], false], true)) {
             return;
@@ -2073,7 +1919,7 @@ class BelongsToMany extends Association
             $projection[$field] = '$$item.' . $field;
         }
 
-        $property = $this->getProperty();
+        $property = $property === '' ? $this->getProperty() : $property;
         $builder->addFields()->field(
             $property,
             $builder->func()->map('$' . $property, 'item', $projection),
@@ -2087,9 +1933,10 @@ class BelongsToMany extends Association
      * is applied as a `$match` on the loaded property array.
      *
      * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The pipeline builder.
+     * @param string $property The loaded array field (temporary alias when nested).
      * @return void
      */
-    protected function applyFinderConditions(AggregationBuilder $builder): void
+    protected function applyFinderConditions(AggregationBuilder $builder, string $property = ''): void
     {
         $finder = $this->getFinder();
         if (is_array($finder)) {
@@ -2107,7 +1954,7 @@ class BelongsToMany extends Association
             return;
         }
 
-        $property = $this->getProperty();
+        $property = $property === '' ? $this->getProperty() : $property;
         $builder->addFields()->field(
             $property,
             $builder->func()->filter(
@@ -2119,42 +1966,6 @@ class BelongsToMany extends Association
     }
 
     /**
-     * Converts a compiled finder filter into an `$expr`-style condition expression.
-     *
-     * @param array<string, mixed> $filter The Mongo filter.
-     * @param string $var The item variable prefix (`$$item`).
-     * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The pipeline builder.
-     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
-     */
-    protected function finderFilterExpression(
-        array $filter,
-        string $var,
-        AggregationBuilder $builder,
-    ): FunctionExpression {
-        $func = $builder->func();
-        $expr = [];
-        foreach ($filter as $field => $value) {
-            if (QueryBuilder::isLogicalKey((string)$field) && strtoupper(ltrim((string)$field, '$')) === 'AND' && is_array($value)) {
-                foreach ($value as $nested) {
-                    if (is_array($nested)) {
-                        $expr[] = $this->finderFilterExpression($nested, $var, $builder);
-                    }
-                }
-
-                continue;
-            }
-
-            if (str_starts_with((string)$field, '$')) {
-                continue;
-            }
-
-            $expr[] = $func->eq($var . '.' . $field, $value);
-        }
-
-        return $expr === [] ? $func->literal(true) : $func->and($expr);
-    }
-
-    /**
      * Sorts the loaded target array using `$sortArray`.
      *
      * A regular `$sort` sorts the top-level documents, not the in-array lookup
@@ -2162,11 +1973,13 @@ class BelongsToMany extends Association
      * property array directly.
      *
      * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The pipeline builder.
+     * @param string $property The loaded array field (temporary alias when nested).
+     * @param mixed $sort Effective sort (contain-level wins); null falls back to the association sort.
      * @return void
      */
-    protected function applyAssociationSort(AggregationBuilder $builder): void
+    protected function applyAssociationSort(AggregationBuilder $builder, string $property = '', mixed $sort = null): void
     {
-        $sort = $this->getSort();
+        $sort ??= $this->getSort();
         if ($sort === null) {
             return;
         }
@@ -2186,7 +1999,7 @@ class BelongsToMany extends Association
             $stripped[(string)$field] = $direction;
         }
 
-        $property = $this->getProperty();
+        $property = $property === '' ? $this->getProperty() : $property;
         $builder->addFields()->field(
             $property,
             $builder->func()->sortArray('$' . $property, $stripped),

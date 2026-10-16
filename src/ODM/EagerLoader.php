@@ -168,6 +168,10 @@ class EagerLoader
         // `$options` first so an explicit `negateMatch`/`joinType`/`fields`
         // from `notMatching()`/`joinWith()` wins over the defaults.
         $sharedOptions = $options + ['negateMatch' => false, 'matching' => true];
+        // The builder belongs to the last association in the path. Inheriting
+        // it would apply the target's conditions to every association
+        // leading up to it as well.
+        unset($sharedOptions['queryBuilder']);
 
         $contains = [];
         $nested = &$contains;
@@ -473,6 +477,10 @@ class EagerLoader
 
         if (!is_array($results)) {
             $results = iterator_to_array($results);
+        }
+
+        if ($results === []) {
+            return $results;
         }
 
         foreach ($external as $loadable) {

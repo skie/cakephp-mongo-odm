@@ -1739,6 +1739,32 @@ class SelectQueryTest extends TestCase
     }
 
     /**
+     * count() followed by all() with a contain cycle keeps working.
+     *
+     * The contain queryBuilder closure references the parent query, keeping
+     * the counting query alive — the subsequent fetch must still run.
+     */
+    public function testCountThenAllWithContainCycle(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->belongsToMany('Tags');
+        $collection->getEventManager()
+            ->on('Collection.beforeFind', function (EventInterface $event, $query): void {
+                $query->contain([
+                    'Tags' => [
+                        'queryBuilder' => function (SelectQuery $q) use ($query): SelectQuery {
+                            return $q->where([$query->getRepository()->getAlias() . '._id !=' => '___none___']);
+                        },
+                    ],
+                ]);
+            });
+
+        $query = $collection->find();
+        $this->assertSame(3, $query->count());
+        $this->assertCount(3, $query->all()->toArray());
+    }
+
+    /**
      * Tests that beforeFind is only ever called once, even if you trigger it again in the beforeFind
      */
     public function testBeforeFindCalledOnce(): void

@@ -28,6 +28,8 @@ use Override;
  */
 abstract class Embedded extends Association
 {
+    use ArrayFilterExpressionTrait;
+
     /**
      * Appends the child to the embedded list without touching existing elements.
      */
@@ -655,6 +657,11 @@ abstract class Embedded extends Association
     public function buildPipeline(array $options = []): array
     {
         $matching = (bool)($options['matching'] ?? false);
+        $conditions = $options['conditions'] ?? [];
+        if (!$matching && is_array($conditions) && $conditions !== [] && $this instanceof EmbedMany) {
+            return $this->buildContainFilterPipeline($conditions);
+        }
+
         if (!$matching) {
             return [];
         }
@@ -675,6 +682,44 @@ abstract class Embedded extends Association
                 $query->notIn($field, [null, []])->getConditions(),
             ));
         }
+
+        return $builder->getPipeline();
+    }
+
+    /**
+     * Builds the `$filter` stage trimming an `EmbedMany` list for `contain()`
+     * conditions.
+     *
+     * Contain never filters parents (Cake parity) — it trims the embedded
+     * array server-side, leaving the parent rows untouched. A cond with no
+     * match yields `[]` (present-empty, unlike `$elemMatch`, which omits the
+     * field). Only `EmbedMany` lists are filtered; `EmbedOne` and `DBRef`
+     * keep the plain-contain behavior.
+     *
+     * @param array<int|string, mixed> $conditions Contain conditions.
+     * @return list<array<string, mixed>>
+     */
+    protected function buildContainFilterPipeline(array $conditions): array
+    {
+        $localKey = $this->getLocalKey();
+        $builder = new AggregationBuilder();
+        $builder->addFields()->field(
+            $localKey,
+            $builder->func()->filter(
+                '$' . $localKey,
+                'item',
+                $this->buildItemFilter(
+                    $conditions,
+                    $builder,
+                    stripPrefixes: [
+                        $this->getAlias() . '.',
+                        $this->getProperty() . '.',
+                        $localKey . '.',
+                    ],
+                    mapIdToPrimaryKey: true,
+                ),
+            ),
+        );
 
         return $builder->getPipeline();
     }

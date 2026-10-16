@@ -111,4 +111,17 @@ class ContainOptionsTest extends TestCase
         $this->assertNotEmpty($result->comments);
         $this->assertCount(1, $result->comments);
     }
+
+    public function testContainOnEmptyResultReturnsEmptyWithoutError(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $articles->hasMany('Comments');
+
+        $results = $articles->find()
+            ->where(['title' => 'no-such-title'])
+            ->contain(['Comments'])
+            ->all();
+
+        $this->assertCount(0, $results);
+    }
 }

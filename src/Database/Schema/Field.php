@@ -19,6 +19,16 @@ use RuntimeException;
 class Field
 {
     /**
+     * SQL-only field options with no Mongo analog.
+     *
+     * Rejected explicitly (instead of silently dropped) so bake/migration
+     * definitions ported from MySQL fail loudly at the source.
+     *
+     * @var list<string>
+     */
+    protected const array SQL_ONLY_OPTIONS = ['charset', 'unsigned', 'collate', 'engine'];
+
+    /**
      * Constructor.
      *
      * @param string $name Name of the field
@@ -372,6 +382,13 @@ class Field
         $validOptions = $this->getValidOptions();
 
         foreach ($attributes as $attribute => $value) {
+            if (in_array($attribute, static::SQL_ONLY_OPTIONS, true)) {
+                throw new RuntimeException(sprintf(
+                    '"%s" is a SQL-only field option with no Mongo analog; remove it from the definition.',
+                    $attribute,
+                ));
+            }
+
             if (!in_array($attribute, $validOptions, true)) {
                 throw new RuntimeException(sprintf('"%s" is not a valid field option.', $attribute));
             }
@@ -416,6 +433,15 @@ class Field
     {
         if (is_string($attrs)) {
             $attrs = ['type' => $attrs];
+        }
+
+        foreach (array_keys($attrs) as $attribute) {
+            if (in_array($attribute, static::SQL_ONLY_OPTIONS, true)) {
+                throw new RuntimeException(sprintf(
+                    '"%s" is a SQL-only field option with no Mongo analog; remove it from the definition.',
+                    $attribute,
+                ));
+            }
         }
 
         $attrs['name'] = $name;

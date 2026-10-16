@@ -65,7 +65,7 @@ final class MongoDsn
             throw new InvalidArgumentException(sprintf('MongoDB connection string `%s` has no hosts.', $url));
         }
 
-        $database = ($m['database'] ?? '') !== '' ? $m['database'] : null;
+        $database = ($m['database'] ?? '') !== '' ? rawurldecode($m['database']) : null;
 
         $options = [];
         if (($m['query'] ?? '') !== '') {
@@ -129,7 +129,7 @@ final class MongoDsn
         $url = $scheme . '://' . $credentials . implode(',', $hosts);
 
         if (isset($config['database']) && $config['database'] !== '') {
-            $url .= '/' . $config['database'];
+            $url .= '/' . rawurlencode((string)$config['database']);
         }
 
         $options = $config['options'] ?? [];

@@ -12,9 +12,17 @@
 > Every code sample was checked against `crustum/src/ODM`. The aggregation
 > pipelines shown are the shapes asserted by the ODM test-suite
 > (`SelectQueryTest`, `EagerLoaderTest`, `ResultSetTest`, `BaseCollectionTest`).
-> Before the `### PENDING` banner is removed, the remaining samples must be run
-> against a live test database (see
-> `docs/working-memory-docs/49-retrieving-data-analysis.md`).
+> Live verification (doc 52 B1, round 8, 2026-09-24): 56 generated tests —
+> 40 pass (incl. 8 D limitation-confirmed), 13 incomplete (reader-app context:
+> custom finders, Translate, host `App` classes), 5 unexpected-pass proving
+> supported features (BTM/HasMany `matching()`, `innerJoinWith()` incl. aliased
+> select, aggregate `leftJoinWith()`), 3 residual fails all triaged as
+> assumed-narrative-context gaps (`slug`/`label` app schema, `Profiles`
+> fixture-less deep contain, external `$query`). Doc fixes landed: map-reduce
+> `;`, `get(cache: null)`, `loadInto(find()->toArray())`. Src fix:
+> `EagerLoader::loadExternal()` empty guard. See
+> `docs/working-memory-docs/50-retrieving-data-diffs.md` §4. Banner stays
+> until the 3 gaps are dispositioned per §P4.
 
 `class` Crustum\Mongo\ODM\**BaseCollection**
 
@@ -73,8 +81,8 @@ $article = $articles->get($id, cache: 'custom');
 // Use any cache config or CacheEngine instance & specific key
 $article = $articles->get($id, cache: 'custom', key: 'mykey');
 
-// Explicitly disable caching
-$article = $articles->get($id, cache: false);
+// Explicitly disable caching (the default — `null` means no cache read/write)
+$article = $articles->get($id, cache: null);
 ```
 
 Optionally you can `get()` an entity using [Custom Find Methods](#custom-find-methods). For
@@ -1184,7 +1192,7 @@ additional associations. This is the perfect time to lazily eager load data. You
 can load additional associations using `loadInto()`:
 
 ```php
-$articles = $this->Articles->find()->all();
+$articles = $this->Articles->find()->toArray();
 $withMore = $this->Articles->loadInto($articles, ['Comments', 'Users']);
 ```
 
@@ -1298,7 +1306,7 @@ only extract the count:
 ```php
 $reducer = function ($occurrences, $word, $mapReduce) {
     $mapReduce->emit(count($occurrences), $word);
-}
+};
 ```
 
 Finally, we put everything together:

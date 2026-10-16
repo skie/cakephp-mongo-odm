@@ -806,6 +806,13 @@ resolves the target records through the second `$lookup`. When you use
 `matching('Tags')`, an `$unwind` over the `tags` path is added so that only
 articles that actually have a matching tag are returned.
 
+A BelongsToMany contained under another association (e.g.
+`contain(['Articles' => ['Tags']])`) nests under the parent document
+(`article.tags`); a `sort` option on that contain orders the loaded array,
+not the root documents. When `fields` narrows the loaded documents, a sort
+key missing from the projection still orders correctly (the sort runs before
+the projection) without leaking into the document shape.
+
 ### Using the 'through' Option
 
 If you plan on adding extra information to the join/pivot collection, or if you
@@ -1117,6 +1124,28 @@ partial in-memory list must never be written back silently). Chain
 written whole (replace semantics), so the in-memory subset becomes the stored
 list. `selectElemMatch($field, $conditions)` returns only the first matched
 element and leaves the property absent when nothing matches.
+
+To trim an `EmbedMany` list by element conditions instead of position, pass a
+closure to `contain()` — the conditions compile into a server-side `$filter`
+on the embedded field, and the children hydrate from the trimmed array:
+
+```php
+$user = $users->find()
+    ->contain(['Addresses' => fn($q) => $q->where(['city' => 'LA'])])
+    ->where(['username' => 'mariano'])
+    ->first();
+
+$trimmed = $user->addresses;           // only the LA addresses, hydrated
+```
+
+Contain never filters parents: every parent row still returns, only its array
+is trimmed — use `matching()` to filter parents. A cond with no match yields
+`[]` (present-empty, unlike `$elemMatch`, which omits the field). Saving a
+trimmed list follows the association `saveStrategy`: `replace` (default)
+rewrites the whole stored list from the in-memory subset, `append` merges it
+into the stored list. Known limit: `matching()` on the same alias as a
+conditional `contain()` is shadowed — the contain wins and parents stay
+unfiltered; combine them on different aliases or filter parents separately.
 
 <a id="dbref-associations"></a>
 

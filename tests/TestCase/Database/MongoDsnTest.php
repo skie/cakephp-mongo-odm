@@ -124,4 +124,22 @@ class MongoDsnTest extends TestCase
 
         $this->assertSame('mongodb://127.0.0.1:27018', $built);
     }
+
+    /**
+     * Encoded credentials and database name round-trip decoded.
+     *
+     * @return void
+     */
+    public function testEncodedCredentialsAndDatabase(): void
+    {
+        $parsed = MongoDsn::parse('mongodb://us%3Aer:p%40ss%2Fword@localhost:27017/my%20db');
+
+        $this->assertSame('us:er', $parsed['username']);
+        $this->assertSame('p@ss/word', $parsed['password']);
+        $this->assertSame('my db', $parsed['database']);
+        $this->assertSame(
+            'mongodb://us%3Aer:p%40ss%2Fword@localhost:27017/my%20db',
+            MongoDsn::build($parsed),
+        );
+    }
 }

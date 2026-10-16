@@ -415,7 +415,12 @@ Calculate a count (`$count` — renders `$sum: 1` inside a `$group`). Use
 Convert a field or expression from one data type to another (`$convert`).
 
 `concat()`
-Concatenate two or more values together (`$concat`).
+Concatenate two or more values together (`$concat`). Strict about operand
+types: use `concatStrings()` below when operands may be non-string scalars.
+
+`concatStrings()`
+Concatenate values, coercing int/float/bool operands via `$toString`.
+Field paths, literals and expressions pass through untouched.
 
 `coalesce()`
 Coalesce values (`$ifNull`-style). *Assumes arguments are values/fields.*

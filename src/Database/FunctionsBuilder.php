@@ -192,11 +192,37 @@ class FunctionsBuilder
     /**
      * Concatenates strings.
      *
+     * Raw `$concat` fails on non-string operands; use `concatStrings()` when
+     * operands may be non-string scalars.
+     *
      * @param list<mixed> $args The expressions to concatenate
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
      */
     public function concat(array $args): FunctionExpression
     {
+        return new FunctionExpression('$concat', $args);
+    }
+
+    /**
+     * Concatenates values into a string, coercing non-string scalars.
+     *
+     * Raw `$concat` fails on non-string operands (same strictness as
+     * Postgres `concat()` before bound-param casts). This wrapper applies
+     * `$toString` to int/float/bool operands. Field paths, literals and
+     * expressions pass through untouched — wrap them with `toString()`
+     * yourself when the stored type is not a string.
+     *
+     * @param list<mixed> $args The expressions to concatenate
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     */
+    public function concatStrings(array $args): FunctionExpression
+    {
+        foreach ($args as $i => $arg) {
+            if (is_int($arg) || is_float($arg) || is_bool($arg)) {
+                $args[$i] = new FunctionExpression('$toString', [$arg]);
+            }
+        }
+
         return new FunctionExpression('$concat', $args);
     }
 
@@ -733,6 +759,9 @@ class FunctionsBuilder
 
     /**
      * Wraps an aggregation expression as an `$expr` match operand.
+     *
+     * The operand renders verbatim — never build it from user-controlled
+     * data (NoSQL-injection surface).
      *
      * @param mixed $expression The inner expression.
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression

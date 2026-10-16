@@ -120,6 +120,10 @@ class QueryBuilder
     /**
      * Add conditions to the query
      *
+     * String conditions pass through verbatim and are not sanitized — never
+     * build them from user-controlled data (NoSQL-injection surface; prefer
+     * the array form with bound values).
+     *
      * @param \Crustum\Mongo\Database\Expression\Expression|array<string, mixed>|string $conditions The conditions to add
      * @param array<string, mixed>                                                     $values     Array of values to be bound to placeholders
      * @return $this

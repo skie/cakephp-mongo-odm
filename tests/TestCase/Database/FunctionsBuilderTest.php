@@ -106,6 +106,23 @@ class FunctionsBuilderTest extends TestCase
     }
 
     /**
+     * Test concatStrings coerces non-string scalars via $toString.
+     *
+     * @return void
+     */
+    public function testConcatStrings(): void
+    {
+        $this->assertSame(
+            ['$concat' => ['$first', ' string', ['$toString' => 1]]],
+            $this->functions->concatStrings(['$first', ' string', 1])->getConditions(),
+        );
+        $this->assertSame(
+            ['$concat' => [['$toString' => 1.5], ['$toString' => true], '$last']],
+            $this->functions->concatStrings([1.5, true, '$last'])->getConditions(),
+        );
+    }
+
+    /**
      * Test cast builds a $convert operator.
      *
      * @return void
