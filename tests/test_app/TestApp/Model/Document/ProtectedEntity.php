@@ -7,7 +7,7 @@ use Crustum\Mongo\ODM\Document;
 
 class ProtectedEntity extends Document
 {
-    protected array $_accessible = [
+    protected array $patchable = [
         'id' => true,
         'title' => false,
     ];

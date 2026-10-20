@@ -7,7 +7,7 @@ use Cake\Collection\Collection;
 use Cake\Console\CommandCollection;
 use Cake\Core\BasePlugin;
 use Cake\Core\Configure;
-use Cake\Core\ContainerInterface;
+use Cake\Container\ContainerInterface;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Datasource\FactoryLocator;
 use Cake\Event\EventManager;
@@ -45,9 +45,9 @@ use Override;
  *
  * @uses \Crustum\PluginManifest\Manifest\ManifestTrait
  */
-class MongoPlugin extends BasePlugin implements ManifestInterface
+class MongoPlugin extends BasePlugin
 {
-    use ManifestTrait;
+    // use ManifestTrait;
 
     /**
      * @inheritDoc

@@ -13,7 +13,6 @@ namespace Crustum\Mongo\Migration\Command;
 use Bake\Command\SimpleBakeCommand;
 use Bake\Utility\TemplateRenderer;
 use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Core\Plugin;
 use Cake\Event\Event;
@@ -55,16 +54,6 @@ class BakeSimpleMigrationCommand extends SimpleBakeCommand
     ];
 
     /**
-     * Console IO instance for the current bake run.
-     */
-    protected ConsoleIo $io;
-
-    /**
-     * Arguments for the current bake run.
-     */
-    protected Arguments $args;
-
-    /**
      * @inheritDoc
      */
     #[Override]
@@ -100,7 +89,7 @@ class BakeSimpleMigrationCommand extends SimpleBakeCommand
         $timestamp = Util::getCurrentTimestamp();
         $suffix = '_' . Inflector::camelize($name) . '.php';
 
-        $path = $this->getPath($this->args);
+        $path = $this->getPath();
         $offset = 0;
         while (glob($path . $timestamp . '_*.php')) {
             $timestamp = Util::getCurrentTimestamp(++$offset);
@@ -122,32 +111,32 @@ class BakeSimpleMigrationCommand extends SimpleBakeCommand
      * @inheritDoc
      */
     #[Override]
-    public function getPath(Arguments $args): string
+    public function getPath(): string
     {
-        return $this->migrationPath($args) . DIRECTORY_SEPARATOR;
+        return $this->migrationPath($this->args) . DIRECTORY_SEPARATOR;
     }
 
     /**
      * @inheritDoc
      */
     #[Override]
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
         if (!Plugin::isLoaded('Bake')) {
-            $io->err('Bake plugin is not loaded. Please load it first to generate a migration.');
+            $this->io->err('Bake plugin is not loaded. Please load it first to generate a migration.');
             $this->abort();
         }
 
-        $this->extractCommonProperties($args);
-        $name = $args->getArgumentAt(0);
+        $this->extractCommonProperties($this->args);
+        $name = $this->args->getArgumentAt(0);
         if (!is_string($name) || $name === '') {
-            $io->err('You must provide a name to bake a ' . $this->name());
+            $this->io->err('You must provide a name to bake a ' . $this->name());
             $this->abort();
         }
 
-        $name = $this->_getName($name);
+        $name = $this->getNameWithoutPrefix($name);
         $name = Inflector::camelize($name);
-        $this->bake($name, $args, $io);
+        $this->bake($name);
 
         return static::CODE_SUCCESS;
     }
@@ -156,10 +145,10 @@ class BakeSimpleMigrationCommand extends SimpleBakeCommand
      * @inheritDoc
      */
     #[Override]
-    protected function bake(string $name, Arguments $args, ConsoleIo $io): void
+    protected function bake(string $name): void
     {
-        $this->io = $io;
-        $this->args = $args;
+        $io = $this->io;
+        $args = $this->args;
 
         if ($this->isReservedKeyword($name)) {
             $prefix = $io->ask(
@@ -169,7 +158,7 @@ class BakeSimpleMigrationCommand extends SimpleBakeCommand
             $name = $prefix . ucfirst($name);
         }
 
-        $migrationWithSameName = glob($this->getPath($args) . '*_' . $name . '.php') ?: [];
+        $migrationWithSameName = glob($this->getPath() . '*_' . $name . '.php') ?: [];
         if ($migrationWithSameName && !$args->getOption('force')) {
             $io->abort(sprintf(
                 'A migration with the name `%s` already exists. Use --force to overwrite.',
@@ -193,15 +182,15 @@ class BakeSimpleMigrationCommand extends SimpleBakeCommand
 
         $contents = $this->createMigrationTemplateRenderer()
             ->set('name', $name)
-            ->set($this->templateData($args))
+            ->set($this->templateData())
             ->generate($this->template());
         $contents = str_replace("\r\n", "\n", $contents);
 
-        $filename = $this->getPath($args) . $this->fileName($name);
+        $filename = $this->getPath() . $this->fileName($name);
         $io->createFile($filename, $contents, (bool)$args->getOption('force'));
 
-        $emptyFile = $this->getPath($args) . '.gitkeep';
-        $this->deleteEmptyFile($emptyFile, $io);
+        $emptyFile = $this->getPath() . '.gitkeep';
+        $this->deleteEmptyFile($emptyFile);
 
         $io->success(sprintf('Baked `%s` to `%s`.', $name, $filename));
     }
@@ -225,9 +214,9 @@ class BakeSimpleMigrationCommand extends SimpleBakeCommand
      * @inheritDoc
      */
     #[Override]
-    public function templateData(Arguments $arguments): array
+    public function templateData(): array
     {
-        $data = parent::templateData($arguments);
+        $data = parent::templateData();
 
         return $data + [
             'action' => null,
@@ -245,7 +234,7 @@ class BakeSimpleMigrationCommand extends SimpleBakeCommand
     #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        $parser = $this->_setCommonOptions($parser);
+        $parser = $this->setCommonOptions($parser);
 
         $parser->setDescription(
             'Bake a Mongo migration class.',

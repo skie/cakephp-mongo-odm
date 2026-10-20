@@ -90,18 +90,16 @@ class BakeMigrationDiffCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
         $argv = [];
-
-        $name = $args->getArgument('name');
+        $name = $this->args->getArgument('name');
         if (is_string($name) && $name !== '') {
             $argv[] = $name;
         }
-
         $optionNames = ['plugin', 'connection', 'source', 'schema-file', 'generate-only', 'no-lock'];
         foreach ($optionNames as $option) {
-            $value = $args->getOption($option);
+            $value = $this->args->getOption($option);
             if (!in_array($value, [null, '', false], true)) {
                 $argv[] = '--' . $option;
                 if (is_string($value)) {
@@ -109,7 +107,6 @@ class BakeMigrationDiffCommand extends Command
                 }
             }
         }
-
-        return $this->executeCommand(DiffCommand::class, $argv, $io);
+        return $this->executeCommand(DiffCommand::class, $argv);
     }
 }

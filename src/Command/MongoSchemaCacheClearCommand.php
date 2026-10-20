@@ -48,14 +48,14 @@ class MongoSchemaCacheClearCommand extends Command
      * @return int|null The exit code or null for success.
      */
     #[Override]
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
         try {
-            $connection = ConnectionManager::get((string)$args->getOption('connection'));
+            $connection = ConnectionManager::get((string)$this->args->getOption('connection'));
             if (!$connection instanceof Connection) {
-                $io->error(sprintf(
+                $this->io->error(sprintf(
                     'Connection `%s` is not a Mongo connection.',
-                    $args->getOption('connection'),
+                    $this->args->getOption('connection'),
                 ));
 
                 return static::CODE_ERROR;
@@ -63,19 +63,15 @@ class MongoSchemaCacheClearCommand extends Command
 
             $cache = new SchemaCache($connection);
         } catch (RuntimeException $runtimeException) {
-            $io->error($runtimeException->getMessage());
+            $this->io->error($runtimeException->getMessage());
 
             return static::CODE_ERROR;
         }
-
-        $tables = $cache->clear($args->getArgument('name'));
-
+        $tables = $cache->clear($this->args->getArgument('name'));
         foreach ($tables as $table) {
-            $io->verbose(sprintf('Cleared `%s`', $table));
+            $this->io->verbose(sprintf('Cleared `%s`', $table));
         }
-
-        $io->out('<success>Cache clear complete</success>');
-
+        $this->io->out('<success>Cache clear complete</success>');
         return static::CODE_SUCCESS;
     }
 

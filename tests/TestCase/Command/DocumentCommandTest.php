@@ -20,7 +20,7 @@ class DocumentCommandTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->_compareBasePath = ROOT . DS . 'tests' . DS . 'comparisons' . DS . 'Command' . DS;
+        $this->compareBasePath = ROOT . DS . 'tests' . DS . 'comparisons' . DS . 'Command' . DS;
     }
 
     /**
@@ -42,7 +42,7 @@ class DocumentCommandTest extends TestCase
         $this->assertStringContainsString("#[DocumentAttribute(collection: 'articles')]", $result);
         $this->assertStringContainsString("#[Field(name: 'author_id', type: CollectionSchemaInterface::TYPE_OBJECTID, nullable: true)]", $result);
         $this->assertStringContainsString("#[Field(name: 'title', type: CollectionSchemaInterface::TYPE_STRING, nullable: true)]", $result);
-        $this->assertStringContainsString('protected array $_accessible = [', $result);
+        $this->assertStringContainsString('protected array $patchable = [', $result);
     }
 
     /**

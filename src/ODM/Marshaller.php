@@ -55,7 +55,7 @@ class Marshaller
     {
         [$data, $options] = $this->prepare($data, $options);
         $document = $this->newDocument($options);
-        $this->applyAccessibleFields($document, $options);
+        $this->applyPatchableFields($document, $options);
 
         $errors = $this->validate($data, $options, true, $document);
         $properties = $this->marshalProperties($data, $options, $errors, $document);
@@ -96,7 +96,7 @@ class Marshaller
     public function merge(Document $document, array $data, array $options = []): Document
     {
         [$data, $options] = $this->prepare($data, $options + ['isMerge' => true]);
-        $this->applyAccessibleFields($document, $options);
+        $this->applyPatchableFields($document, $options);
         $validationData = $data;
         if (!$document->isNew()) {
             $validationData += $document->extract((array)$this->collection->getPrimaryKey());
@@ -596,7 +596,7 @@ class Marshaller
 
         $extra = [];
         foreach ($original as $entity) {
-            $entity->setAccess($junctionProperty, true);
+            $entity->setPatchable($junctionProperty, true);
             $joinData = $entity->has($junctionProperty) ? $entity->get($junctionProperty) : null;
             if ($joinData instanceof Document) {
                 $extra[spl_object_hash($entity)] = $joinData;
@@ -629,7 +629,7 @@ class Marshaller
             ? $associated[$junctionProperty]
             : [];
 
-        $options['accessibleFields'] = [$junctionProperty => true];
+        $options['patchableFields'] = [$junctionProperty => true];
         $options += ['junctionProperty' => $junctionProperty];
         $target = $association->getTarget();
         $records = $target->marshaller()->mergeMany($original, array_values($value), $options);
@@ -793,7 +793,7 @@ class Marshaller
      */
     private function patch(Document $document, array $properties, array $options): void
     {
-        $this->applyAccessibleFields($document, $options);
+        $this->applyPatchableFields($document, $options);
 
         $asOriginal = !($options['isMerge'] ?? false);
         $fields = $options['fieldList'] ?? $options['fields'] ?? null;
@@ -824,20 +824,19 @@ class Marshaller
     }
 
     /**
-     * Applies accessibleFields overrides on the document before validation/patching.
+     * Applies patchableFields overrides on the document before validation/patching.
      *
-     * Cake 5 uses `accessibleFields` + `Entity::$_accessible` (via `setAccess()`).
-     * `patchableFields` is accepted as a cake60 port alias.
+     * Cake 6 uses `patchableFields` + `Entity::$patchable` (via `setPatchable()`).
      *
      * @param \Crustum\Mongo\ODM\Document $document The document.
      * @param array<string, mixed> $options The marshalling options.
      * @return void
      */
-    private function applyAccessibleFields(Document $document, array $options): void
+    private function applyPatchableFields(Document $document, array $options): void
     {
-        $fields = $options['accessibleFields'] ?? $options['patchableFields'] ?? [];
+        $fields = $options['patchableFields'] ?? [];
         foreach ((array)$fields as $field => $accessible) {
-            $document->setAccess((string)$field, (bool)$accessible);
+            $document->setPatchable((string)$field, (bool)$accessible);
         }
     }
 

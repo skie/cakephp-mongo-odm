@@ -40,19 +40,19 @@ class MongoFixtureCommand extends BakeCommand
     /**
      * @inheritDoc
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $this->extractCommonProperties($args);
-        $name = $args->getArgument('name') ?? '';
-        $name = $this->_getName($name);
+        $this->extractCommonProperties($this->args);
+        $name = $this->args->getArgument('name') ?? '';
+        $name = $this->getNameWithoutPrefix($name);
 
         if (empty($name)) {
-            $io->error('You must provide a name to bake a Fixture.');
+            $this->io->error('You must provide a name to bake a Fixture.');
             $this->abort();
         }
 
-        $name = $this->_camelize($name);
-        $this->bake($name, $args, $io);
+        $name = $this->camelize($name);
+        $this->bake($name, $this->args, $this->io);
 
         return static::CODE_SUCCESS;
     }
@@ -67,13 +67,13 @@ class MongoFixtureCommand extends BakeCommand
      */
     public function bake(string $name, Arguments $args, ConsoleIo $io): void
     {
-        $path = $this->getPath($args);
+        $path = $this->getPath();
         $filename = $path . $name . 'Fixture.php';
         $io->out("\n" . sprintf('Baking fixture class for %s...', $name));
 
         $namespace = Configure::read('App.namespace') . '\Test\Fixture';
         if ($this->plugin) {
-            $namespace = $this->_pluginNamespace($this->plugin) . '\Test\Fixture';
+            $namespace = $this->pluginNamespace($this->plugin) . '\Test\Fixture';
         }
 
         $collectionName = (string)$args->getOption('collection');
@@ -111,7 +111,7 @@ class MongoFixtureCommand extends BakeCommand
         $io->createFile($filename, $contents, $this->force);
 
         $emptyFile = $path . '.gitkeep';
-        $this->deleteEmptyFile($emptyFile, $io);
+        $this->deleteEmptyFile($emptyFile);
     }
 
     /**
@@ -184,11 +184,11 @@ class MongoFixtureCommand extends BakeCommand
      * @inheritDoc
      */
     #[Override]
-    public function getPath(Arguments $args): string
+    public function getPath(): string
     {
         $path = ROOT . DS . 'tests' . DS . 'Fixture' . DS;
         if ($this->plugin) {
-            $path = $this->_pluginPath($this->plugin) . 'tests' . DS . 'Fixture' . DS;
+            $path = $this->pluginPath($this->plugin) . 'tests' . DS . 'Fixture' . DS;
         }
 
         return str_replace('/', DIRECTORY_SEPARATOR, $path);
@@ -200,7 +200,7 @@ class MongoFixtureCommand extends BakeCommand
     #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        $parser = $this->_setCommonOptions($parser);
+        $parser = $this->setCommonOptions($parser);
         $parser->addOption('connection', [
             'default' => 'mongo',
             'help' => 'The datasource connection to get data from.',

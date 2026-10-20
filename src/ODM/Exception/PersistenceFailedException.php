@@ -18,7 +18,7 @@ class PersistenceFailedException extends CakeException
     /**
      * @inheritDoc
      */
-    protected string $_messageTemplate = 'Document %s failure.';
+    protected string $messageTemplate = 'Document %s failure.';
 
     /**
      * Constructor.
@@ -43,7 +43,7 @@ class PersistenceFailedException extends CakeException
 
             if ($errors !== []) {
                 $message[] = implode(', ', $errors);
-                $this->_messageTemplate = 'Document %s failure. Found the following errors (%s).';
+                $this->messageTemplate = 'Document %s failure. Found the following errors (%s).';
             }
         }
 

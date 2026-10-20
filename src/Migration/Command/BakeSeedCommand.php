@@ -95,42 +95,34 @@ class BakeSeedCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $name = $args->getArgument('name');
+        $name = $this->args->getArgument('name');
         if (!is_string($name) || $name === '') {
-            $io->err('You must provide a seed name in CamelCase.');
+            $this->io->err('You must provide a seed name in CamelCase.');
             $this->abort();
         }
-
         $className = Inflector::camelize($name) . 'Seed';
         if (!preg_match('/^[A-Z]{1}[a-zA-Z0-9]+Seed$/', $className)) {
-            $io->err('The class name can only contain "A-Z" and "0-9" and has to start with a letter.');
+            $this->io->err('The class name can only contain "A-Z" and "0-9" and has to start with a letter.');
             $this->abort();
         }
-
-        $path = $this->seedPath($args);
+        $path = $this->seedPath();
         if (!is_dir($path) && !mkdir($path, 0775, true) && !is_dir($path)) {
             throw new RuntimeException(sprintf('Could not create seeds folder `%s`.', $path));
         }
-
         $file = $path . DIRECTORY_SEPARATOR . $className . '.php';
-
-        if (file_exists($file) && !$args->getOption('force')) {
-            $io->abort(sprintf(
+        if (file_exists($file) && !$this->args->getOption('force')) {
+            $this->io->abort(sprintf(
                 'A seed with the name `%s` already exists. Use --force to overwrite.',
                 $className,
             ));
         }
-
         $content = $this->buildFile($className);
-
         if (file_put_contents($file, $content) === false) {
             throw new RuntimeException(sprintf('Could not write seed file `%s`.', $file));
         }
-
-        $io->success(sprintf('Baked `%s` to `%s`.', $className, $file));
-
+        $this->io->success(sprintf('Baked `%s` to `%s`.', $className, $file));
         return self::CODE_SUCCESS;
     }
 
@@ -169,15 +161,14 @@ PHP;
      * @param \Cake\Console\Arguments $args The command arguments
      * @return string The seeds folder
      */
-    protected function seedPath(Arguments $args): string
+    protected function seedPath(): string
     {
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source'),
-            'connection' => (string)$args->getOption('connection'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source'),
+            'connection' => (string)$this->args->getOption('connection'),
         ]);
         $config = $factory->createConfig();
-
         return $config->getSeedPath();
     }
 }

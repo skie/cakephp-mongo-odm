@@ -24,6 +24,13 @@ use Throwable;
 #[CoversClass(MongoDatabaseQuery::class)]
 class MongoToolsLiveTest extends TestCase
 {
+    public static function setUpBeforeClass(): void
+    {
+        if (!class_exists('Crustum\Mcp\Server\Tool')) {
+            self::markTestSkipped('crustum/mcp not installed');
+        }
+    }
+
     /**
      * Dedicated probe collection.
      *

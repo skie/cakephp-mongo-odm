@@ -3,6 +3,19 @@
     <description>PSR-12 / CakePHP coding standard for Mongo.</description>
     <exclude-pattern>./tests/test_app/*</exclude-pattern>
     <exclude-pattern>./tests/TestCase/Migration/Util/_files/*</exclude-pattern>
+
+    <file>config/</file>
+    <file>src/</file>
+    <file>tests/</file>
+
+    <rule ref="CakePHP"/>
+    <arg value="ps"/>
+    <arg name="colors"/>
+    <arg name="parallel" value="8"/>
+    <arg name="cache" value=".phpcs.cache"/>
+
+    <arg value="s"/>
+
     <rule ref="./vendor/cakephp/cakephp-codesniffer/CakePHP">
         <exclude name="CakePHP.Commenting.FunctionComment.MissingParamComment"/>
         <exclude name="CakePHP.Classes.ReturnTypeHint.InvalidSelf"/>

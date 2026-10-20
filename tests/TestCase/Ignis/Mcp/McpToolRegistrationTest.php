@@ -16,6 +16,13 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(MongoPlugin::class)]
 class McpToolRegistrationTest extends TestCase
 {
+    public static function setUpBeforeClass(): void
+    {
+        if (!class_exists('Crustum\Mcp\Server\Tool')) {
+            self::markTestSkipped('crustum/mcp not installed');
+        }
+    }
+
     /**
      * Original include config, restored after each test.
      *

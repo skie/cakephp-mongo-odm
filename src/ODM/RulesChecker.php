@@ -51,7 +51,7 @@ class RulesChecker extends BaseRulesChecker
     {
         [$message, $options] = $this->ruleOptions($message, 'This value is already in use');
 
-        return $this->_addError(
+        return $this->addError(
             new IsUnique($fields, $options),
             'isUnique',
             ['errorField' => $fields[0] ?? null, 'message' => $message],
@@ -73,7 +73,7 @@ class RulesChecker extends BaseRulesChecker
     ): RuleInvoker {
         [$message, $options] = $this->ruleOptions($message, 'This value does not exist');
 
-        return $this->_addError(
+        return $this->addError(
             new ExistsIn($field, $repository, $options),
             'existsIn',
             ['errorField' => is_string($field) ? $field : ($field[0] ?? null), 'message' => $message],
@@ -95,7 +95,7 @@ class RulesChecker extends BaseRulesChecker
     ): RuleInvoker {
         [$message, $options] = $this->ruleOptions($message, 'This value does not exist');
 
-        return $this->_addError(
+        return $this->addError(
             new ExistsInNullable($field, $repository, $options),
             '_existsIn',
             ['errorField' => is_string($field) ? $field : ($field[0] ?? null), 'message' => $message],
@@ -119,7 +119,7 @@ class RulesChecker extends BaseRulesChecker
     ): RuleInvoker {
         $message ??= sprintf('The count does not match %s%d', $operator, $count);
 
-        return $this->_addError(
+        return $this->addError(
             new ValidCount($field),
             'validCount',
             ['count' => $count, 'operator' => $operator, 'message' => $message] + ['errorField' => $field],
@@ -213,7 +213,7 @@ class RulesChecker extends BaseRulesChecker
             $associationAlias = $association;
 
             if ($errorField === null) {
-                $repository = $this->_options['repository'] ?? null;
+                $repository = $this->options['repository'] ?? null;
                 if ($repository instanceof BaseCollection) {
                     $association = $repository->getAssociation($association);
                     $errorField = $association->getProperty();
@@ -239,6 +239,6 @@ class RulesChecker extends BaseRulesChecker
             $linkStatus,
         );
 
-        return $this->_addError($rule, $ruleName, ['errorField' => $errorField, 'message' => $message]);
+        return $this->addError($rule, $ruleName, ['errorField' => $errorField, 'message' => $message]);
     }
 }

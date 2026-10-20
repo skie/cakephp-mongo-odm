@@ -46,8 +46,8 @@ abstract class Behavior implements EventListenerInterface
      */
     public function __construct(protected BaseCollection $collection, array $config = [])
     {
-        $this->_config = array_replace($this->defaultConfig, $config);
-        $this->_configInitialized = true;
+        $this->config = array_replace($this->defaultConfig, $config);
+        $this->configInitialized = true;
         $this->initialize($this->getConfig());
     }
 

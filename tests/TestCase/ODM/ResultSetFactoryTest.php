@@ -118,7 +118,7 @@ class ResultSetFactoryTest extends TestCase
 
     /**
      * Contained belongsto rows keep `_id` even when the document class omits
-     * it from `$_accessible` (baked documents do this for the primary key).
+     * it from `$patchable` (baked documents do this for the primary key).
      */
     public function testContainedAssociationHydratesInaccessiblePrimaryKey(): void
     {

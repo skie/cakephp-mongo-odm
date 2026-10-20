@@ -87,23 +87,19 @@ class ResetCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source'),
-            'connection' => $args->getOption('connection'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source'),
+            'connection' => $this->args->getOption('connection'),
         ]);
-
-        $manager = $factory->createManager($io);
-        $fake = (bool)$args->getOption('fake');
-
-        $io->out('Rolling back all migrations');
+        $manager = $factory->createManager($this->io);
+        $fake = (bool)$this->args->getOption('fake');
+        $this->io->out('Rolling back all migrations');
         $manager->rollback(0, false, true, $fake);
-
-        $io->out('Migrating to latest');
+        $this->io->out('Migrating to latest');
         $manager->migrate(null, $fake);
-
         return self::CODE_SUCCESS;
     }
 }

@@ -43,6 +43,13 @@ use TestApp\Model\Table\ExploratorSameNamespacesTable;
 #[CoversClass(AtlasSearchEngine::class)]
 class AtlasSearchEngineTest extends TestCase
 {
+    public static function setUpBeforeClass(): void
+    {
+        if (!class_exists('Crustum\Explorator\Engine\Engine')) {
+            self::markTestSkipped('crustum/explorator not installed');
+        }
+    }
+
     /**
      * Make an entity carrying Explorator hooks.
      *

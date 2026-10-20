@@ -99,9 +99,9 @@ class DiffCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $connectionName = (string)$args->getOption('connection');
+        $connectionName = (string)$this->args->getOption('connection');
         $connection = ConnectionManager::get($connectionName);
         if (!$connection instanceof Connection) {
             throw new RuntimeException(sprintf(
@@ -110,12 +110,10 @@ class DiffCommand extends Command
                 Connection::class,
             ));
         }
-
-        $file = $this->dumpPath($args);
+        $file = $this->dumpPath();
         if (!file_exists($file)) {
             throw new RuntimeException(sprintf('Schema dump `%s` does not exist. Run `mongo schema dump` first.', $file));
         }
-
         $contents = file_get_contents($file);
         $desired = $contents !== false ? unserialize($contents, [
             'allowed_classes' => [
@@ -128,25 +126,19 @@ class DiffCommand extends Command
         if (!is_array($desired)) {
             throw new RuntimeException(sprintf('Schema dump `%s` is not a valid serialized schema.', $file));
         }
-
         $dumper = new SchemaDumper($connection);
         $actual = $dumper->dumpAll();
-
         $diff = new SchemaDiff();
         $operations = $diff->diff($desired, $actual);
-
         if ($operations === []) {
-            $io->success('No schema differences found.');
+            $this->io->success('No schema differences found.');
 
             return self::CODE_SUCCESS;
         }
-
-        $name = $args->getArgument('name');
+        $name = $this->args->getArgument('name');
         $className = is_string($name) && $name !== '' ? ucfirst($name) : 'SchemaDiff';
-
         $fileContent = $this->buildMigrationFile($className, $operations);
-        $this->writeMigration($args, $io, $className, $fileContent, count($operations));
-
+        $this->writeMigration($className, $fileContent, count($operations));
         return self::CODE_SUCCESS;
     }
 
@@ -211,20 +203,18 @@ PHP;
      * @param \Cake\Console\Arguments $args The command arguments
      * @return string The dump file path
      */
-    protected function dumpPath(Arguments $args): string
+    protected function dumpPath(): string
     {
-        $explicit = $args->getOption('schema-file');
+        $explicit = $this->args->getOption('schema-file');
         if (is_string($explicit)) {
             return $explicit;
         }
-
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source'),
-            'connection' => (string)$args->getOption('connection'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source'),
+            'connection' => (string)$this->args->getOption('connection'),
         ]);
         $config = $factory->createConfig();
-
         return $config->getMigrationPath() . DIRECTORY_SEPARATOR . DumpCommand::DUMP_FILE;
     }
 
@@ -238,12 +228,12 @@ PHP;
      * @param int $operationCount Number of operations
      * @return void
      */
-    protected function writeMigration(Arguments $args, ConsoleIo $io, string $className, string $content, int $operationCount): void
+    protected function writeMigration(string $className, string $content, int $operationCount): void
     {
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source') ?: ConfigInterface::DEFAULT_MIGRATION_FOLDER,
-            'connection' => (string)$args->getOption('connection'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source') ?: ConfigInterface::DEFAULT_MIGRATION_FOLDER,
+            'connection' => (string)$this->args->getOption('connection'),
         ]);
         $config = $factory->createConfig();
         $path = $config->getMigrationPath();
@@ -265,13 +255,13 @@ PHP;
             throw new RuntimeException(sprintf('Could not write migration file `%s`.', $file));
         }
 
-        $io->success(sprintf('Baked `%s` (%d operations) to `%s`.', $className, $operationCount, $file));
+        $this->io->success(sprintf('Baked `%s` (%d operations) to `%s`.', $className, $operationCount, $file));
 
-        if (!$args->getOption('generate-only')) {
-            $this->markSnapshotApplied($file, $args, $io);
+        if (!$this->args->getOption('generate-only')) {
+            $this->markSnapshotApplied($file, $this->args, $this->io);
 
-            if (!$args->getOption('no-lock')) {
-                $this->refreshDump($args, $io);
+            if (!$this->args->getOption('no-lock')) {
+                $this->refreshDump($this->args, $this->io);
             }
         }
     }

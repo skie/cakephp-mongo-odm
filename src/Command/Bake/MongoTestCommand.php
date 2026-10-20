@@ -106,43 +106,41 @@ class MongoTestCommand extends BakeCommand
     /**
      * Execute test generation.
      *
-     * @param \Cake\Console\Arguments $args The command arguments.
-     * @param \Cake\Console\ConsoleIo $io The console io.
      * @return int|null The exit code or null for success.
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $this->extractCommonProperties($args);
-        if (!$args->hasArgument('type') && !$args->hasArgument('name')) {
-            $this->outputTypeChoices($io);
+        $this->extractCommonProperties($this->args);
+        if (!$this->args->hasArgument('type') && !$this->args->hasArgument('name')) {
+            $this->outputTypeChoices($this->io);
 
             return null;
         }
 
-        $type = $this->normalize((string)$args->getArgument('type'));
+        $type = $this->normalize((string)$this->args->getArgument('type'));
 
-        if ($args->getOption('all')) {
-            $this->bakeAll($type, $args, $io);
-
-            return null;
-        }
-
-        if (!$args->hasArgument('name')) {
-            $this->outputClassChoices($type, $io);
+        if ($this->args->getOption('all')) {
+            $this->bakeAll($type, $this->args, $this->io);
 
             return null;
         }
 
-        $name = (string)$args->getArgument('name');
-        $name = $this->_getName($name);
+        if (!$this->args->hasArgument('name')) {
+            $this->outputClassChoices($type, $this->io);
 
-        $result = $this->bake($type, $name, $args, $io);
+            return null;
+        }
+
+        $name = (string)$this->args->getArgument('name');
+        $name = $this->getNameWithoutPrefix($name);
+
+        $result = $this->bake($type, $name, $this->args, $this->io);
         if ($result === static::CODE_ERROR) {
             return static::CODE_ERROR;
         }
 
         if ($result) {
-            $io->success('Done');
+            $this->io->success('Done');
         }
 
         return static::CODE_SUCCESS;
@@ -228,7 +226,7 @@ class MongoTestCommand extends BakeCommand
         $classes = [];
         $base = APP;
         if ($this->plugin) {
-            $base = $this->_pluginPath($this->plugin) . 'src' . DS;
+            $base = $this->pluginPath($this->plugin) . 'src' . DS;
         }
 
         $path = $base . str_replace('\\', DS, $namespace);
@@ -268,7 +266,7 @@ class MongoTestCommand extends BakeCommand
             return false;
         }
 
-        $prefix = $this->getPrefix($args);
+        $prefix = $this->getPrefix();
         $fullClassName = $this->getRealClassName($type, $className, $prefix);
 
         if (!$args->getOption('no-fixture')) {
@@ -303,7 +301,7 @@ class MongoTestCommand extends BakeCommand
 
         $baseNamespace = Configure::read('App.namespace');
         if ($this->plugin) {
-            $baseNamespace = $this->_pluginNamespace($this->plugin);
+            $baseNamespace = $this->pluginNamespace($this->plugin);
         }
 
         $subNamespace = substr($namespace, strlen((string)$baseNamespace) + 1);
@@ -321,7 +319,7 @@ class MongoTestCommand extends BakeCommand
 
         $filename = $this->testCaseFileName($type, $fullClassName);
         $emptyFile = dirname($filename) . DS . '.gitkeep';
-        $this->deleteEmptyFile($emptyFile, $io);
+        $this->deleteEmptyFile($emptyFile);
         if ($io->createFile($filename, $contents, $this->force)) {
             return $contents;
         }
@@ -683,7 +681,7 @@ class MongoTestCommand extends BakeCommand
     {
         $dir = 'TestCase' . DS;
         if ($this->plugin) {
-            return $this->_pluginPath($this->plugin) . 'tests' . DS . $dir;
+            return $this->pluginPath($this->plugin) . 'tests' . DS . $dir;
         }
 
         return defined('TESTS') ? TESTS . $dir : ROOT . DS . 'tests' . DS . $dir;
@@ -719,7 +717,7 @@ class MongoTestCommand extends BakeCommand
     #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        $parser = $this->_setCommonOptions($parser);
+        $parser = $this->setCommonOptions($parser);
 
         $types = array_keys($this->classTypes);
         $types = array_merge($types, array_map($this->underscore(...), $types));

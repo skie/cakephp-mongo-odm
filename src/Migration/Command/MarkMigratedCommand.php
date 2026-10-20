@@ -96,24 +96,21 @@ class MarkMigratedCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source'),
-            'connection' => $args->getOption('connection'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source'),
+            'connection' => $this->args->getOption('connection'),
         ]);
-
-        $manager = $factory->createManager($io);
+        $manager = $factory->createManager($this->io);
         $config = $manager->getConfig();
         $path = $config->getMigrationPath();
-
-        $versions = $manager->getVersionsToMark($args);
+        $versions = $manager->getVersionsToMark($this->args);
         $output = $manager->markVersionsAsMigrated($path, $versions);
         foreach ($output as $line) {
-            $io->out($line);
+            $this->io->out($line);
         }
-
         return self::CODE_SUCCESS;
     }
 }

@@ -16,24 +16,25 @@
     ],
     "require": {
         "php": ">=8.4",
-        "cakephp/cakephp": "^5.4",
-        "cakephp/bake": "^3.7",
-        "crustum/plugin-manifest": "^1.0",
+        "cakephp/cakephp": "6.x-dev",
+        "cakephp/bake": "4.x-dev",
         "mongodb/mongodb": "^2.0"
     },
     "require-dev": {
         "boundwize/structarmed": "^0.14",
-        "cakedc/cakephp-phpstan": "^4.3",
-        "cakephp/cakephp-codesniffer": "^5.0",
-        "crustum/essentia": "^1.0",
-        "crustum/explorator": "^1.0",
-        "crustum/ignis": "^1.0",
-        "crustum/debug-bar": "dev-main",
+        "cakedc/cakephp-phpstan": "5.next-cake6-dev",
+        "cakephp/cakephp-codesniffer": "6.x-dev",
         "mockery/mockery": "^1.6.12",
         "phpstan/phpstan": "^2.3",
         "phpunit/phpunit": "^10.5 || ^11.1 || ^12.5",
         "rector/rector": "^2.7",
         "brianium/paratest": "^7.20"
+    },
+    "require-dev-skip": {
+        "crustum/essentia": "^1.0",
+        "crustum/explorator": "^1.0",
+        "crustum/ignis": "^1.0",
+        "crustum/debug-bar": "dev-main"
     },
     "autoload": {
         "psr-4": {

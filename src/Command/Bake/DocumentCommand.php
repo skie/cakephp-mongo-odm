@@ -42,18 +42,18 @@ class DocumentCommand extends BakeCommand
     /**
      * @inheritDoc
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $this->extractCommonProperties($args);
-        $name = $args->getArgumentAt(0);
+        $this->extractCommonProperties($this->args);
+        $name = $this->args->getArgumentAt(0);
         if (empty($name)) {
-            $io->error('You must provide a name to bake a Document.');
+            $this->io->error('You must provide a name to bake a Document.');
             $this->abort();
         }
 
-        $name = $this->_getName($name);
+        $name = $this->getNameWithoutPrefix($name);
         $name = Inflector::camelize(Inflector::singularize($name));
-        $this->bake($name, $args, $io);
+        $this->bake($name, $this->args, $this->io);
 
         return static::CODE_SUCCESS;
     }
@@ -68,13 +68,13 @@ class DocumentCommand extends BakeCommand
      */
     public function bake(string $name, Arguments $args, ConsoleIo $io): void
     {
-        $path = $this->getPath($args);
+        $path = $this->getPath();
         $filename = $path . $name . '.php';
         $io->out("\n" . sprintf('Baking document class for %s...', $name));
 
         $namespace = Configure::read('App.namespace');
         if ($this->plugin) {
-            $namespace = $this->_pluginNamespace($this->plugin);
+            $namespace = $this->pluginNamespace($this->plugin);
         }
 
         $collection = $args->getOption('collection');
@@ -125,7 +125,7 @@ class DocumentCommand extends BakeCommand
         $this->bakeEmbeddedDocuments($name, $fields, $args, $io);
 
         $emptyFile = $path . '.gitkeep';
-        $this->deleteEmptyFile($emptyFile, $io);
+        $this->deleteEmptyFile($emptyFile);
     }
 
     /**
@@ -179,12 +179,12 @@ class DocumentCommand extends BakeCommand
             $embeddedName = (string)$field['embeddedClass'];
             $io->out("\n" . sprintf('Baking embedded document class for %s...', $embeddedName));
 
-            $path = $this->getPath($args);
+            $path = $this->getPath();
             $filename = $path . $embeddedName . '.php';
 
             $namespace = Configure::read('App.namespace');
             if ($this->plugin) {
-                $namespace = $this->_pluginNamespace($this->plugin);
+                $namespace = $this->pluginNamespace($this->plugin);
             }
 
             $fields2 = [];
@@ -366,7 +366,7 @@ class DocumentCommand extends BakeCommand
     {
         $namespace = Configure::read('App.namespace');
         if ($this->plugin) {
-            return $this->_pluginNamespace($this->plugin);
+            return $this->pluginNamespace($this->plugin);
         }
 
         return $namespace;
@@ -378,7 +378,7 @@ class DocumentCommand extends BakeCommand
     #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        $parser = $this->_setCommonOptions($parser);
+        $parser = $this->setCommonOptions($parser);
         $parser->addOption('connection', [
             'default' => 'mongo',
             'help' => 'The datasource connection to get data from.',

@@ -88,40 +88,32 @@ class UpgradeCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $dryRun = (bool)$args->getOption('dry-run');
-
+        $dryRun = (bool)$this->args->getOption('dry-run');
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source'),
-            'connection' => $args->getOption('connection'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source'),
+            'connection' => $this->args->getOption('connection'),
         ]);
-        $manager = $factory->createManager($io);
+        $manager = $factory->createManager($this->io);
         $connection = $manager->getEnvironment()->getAdapter()->getConnection();
-
         $journal = $connection->getCollection(CakeMongoAdapter::MIGRATION_COLLECTION);
-
         $missingPluginFilter = ['plugin' => ['$exists' => false]];
         $stale = $journal->countDocuments($missingPluginFilter);
-
         if ($dryRun) {
-            $io->out('<warning>DRY RUN - No changes will be made</warning>');
-            $io->out('');
-            $io->out(sprintf('Entries missing the plugin field: <info>%d</info>', $stale));
-            $io->out('Would backfill plugin=null and ensure the (version, plugin) unique index.');
+            $this->io->out('<warning>DRY RUN - No changes will be made</warning>');
+            $this->io->out('');
+            $this->io->out(sprintf('Entries missing the plugin field: <info>%d</info>', $stale));
+            $this->io->out('Would backfill plugin=null and ensure the (version, plugin) unique index.');
 
             return self::CODE_SUCCESS;
         }
-
         if ($stale > 0) {
             $journal->updateMany($missingPluginFilter, ['$set' => ['plugin' => null]]);
         }
-
         $journal->createIndex(['version' => 1, 'plugin' => 1], ['unique' => true]);
-
-        $io->success(sprintf('Journal upgraded: %d entrie(s) backfilled, (version, plugin) unique index ensured.', $stale));
-
+        $this->io->success(sprintf('Journal upgraded: %d entrie(s) backfilled, (version, plugin) unique index ensured.', $stale));
         return self::CODE_SUCCESS;
     }
 }

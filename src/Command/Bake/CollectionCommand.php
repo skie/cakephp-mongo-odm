@@ -40,18 +40,18 @@ class CollectionCommand extends BakeCommand
     /**
      * @inheritDoc
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $this->extractCommonProperties($args);
-        $name = $args->getArgumentAt(0);
+        $this->extractCommonProperties($this->args);
+        $name = $this->args->getArgumentAt(0);
         if (empty($name)) {
-            $io->error('You must provide a name to bake a Collection.');
+            $this->io->error('You must provide a name to bake a Collection.');
             $this->abort();
         }
 
-        $name = $this->_getName($name);
+        $name = $this->getNameWithoutPrefix($name);
         $name = Inflector::camelize($name);
-        $this->bake($name, $args, $io);
+        $this->bake($name, $this->args, $this->io);
 
         return static::CODE_SUCCESS;
     }
@@ -66,13 +66,13 @@ class CollectionCommand extends BakeCommand
      */
     public function bake(string $name, Arguments $args, ConsoleIo $io): void
     {
-        $path = $this->getPath($args);
+        $path = $this->getPath();
         $filename = $path . $name . 'Collection.php';
         $io->out("\n" . sprintf('Baking collection class for %s...', $name));
 
         $namespace = Configure::read('App.namespace');
         if ($this->plugin) {
-            $namespace = $this->_pluginNamespace($this->plugin);
+            $namespace = $this->pluginNamespace($this->plugin);
         }
 
         $locator = FactoryLocator::get('Collection');
@@ -110,7 +110,7 @@ class CollectionCommand extends BakeCommand
         $io->createFile($filename, $contents, $this->force);
 
         $emptyFile = $path . '.gitkeep';
-        $this->deleteEmptyFile($emptyFile, $io);
+        $this->deleteEmptyFile($emptyFile);
     }
 
     /**
@@ -136,7 +136,7 @@ class CollectionCommand extends BakeCommand
     #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        $parser = $this->_setCommonOptions($parser);
+        $parser = $this->setCommonOptions($parser);
         $parser->addOption('connection', [
             'default' => 'mongo',
             'help' => 'The datasource connection to get data from.',

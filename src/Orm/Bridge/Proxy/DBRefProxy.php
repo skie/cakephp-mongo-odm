@@ -35,9 +35,8 @@ class DBRefProxy extends BelongsTo
     {
         $this->setBridge($bridge);
 
-        parent::__construct($alias, [
+        parent::__construct($alias, $source, [
             'className' => $source::class,
-            'sourceTable' => $source,
             'propertyName' => $bridge->getProperty(),
             'foreignKey' => $bridge->getForeignKey(),
             'bindingKey' => $bridge->getBindingKey(),

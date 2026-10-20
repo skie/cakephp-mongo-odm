@@ -96,28 +96,28 @@ class MongoTemplateCommand extends BakeCommand
     /**
      * @inheritDoc
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $this->extractCommonProperties($args);
-        $name = $args->getArgument('name') ?? '';
-        $name = $this->_getName($name);
+        $this->extractCommonProperties($this->args);
+        $name = $this->args->getArgument('name') ?? '';
+        $name = $this->getNameWithoutPrefix($name);
 
         if (empty($name)) {
-            $io->out('Possible collections to bake view templates for based on your current database:');
+            $this->io->out('Possible collections to bake view templates for based on your current database:');
             $connection = ConnectionManager::get($this->connection);
             if ($connection instanceof Connection) {
                 foreach ($connection->getSchemaCollection()->listCollections() as $collection) {
-                    $io->out('- ' . $this->_camelize($collection));
+                    $this->io->out('- ' . $this->camelize($collection));
                 }
             }
 
             return static::CODE_SUCCESS;
         }
 
-        $template = $args->getArgument('template');
-        $action = $args->getArgument('action');
+        $template = $this->args->getArgument('template');
+        $action = $this->args->getArgument('action');
 
-        $this->controller($args, $name, (string)$args->getOption('controller'));
+        $this->controller($this->args, $name, (string)$this->args->getOption('controller'));
         $this->model($name);
 
         if ($template && $action === null) {
@@ -125,22 +125,22 @@ class MongoTemplateCommand extends BakeCommand
         }
 
         if ($template) {
-            $this->bake($args, $io, $template, true, $action);
+            $this->bake($this->args, $this->io, $template, true, $action);
 
             return static::CODE_SUCCESS;
         }
 
-        $vars = $this->loadModel($io);
+        $vars = $this->loadModel($this->io);
         $methods = $this->methodsToBake();
 
         foreach ($methods as $method) {
             try {
-                $content = $this->getContent($args, $io, $method, $vars);
-                $this->bake($args, $io, $method, $content);
+                $content = $this->getContent($this->args, $this->io, $method, $vars);
+                $this->bake($this->args, $this->io, $method, $content);
             } catch (MissingTemplateException $e) {
-                $io->verbose($e->getMessage());
+                $this->io->verbose($e->getMessage());
             } catch (RuntimeException $e) {
-                $io->error($e->getMessage());
+                $this->io->error($e->getMessage());
             }
         }
 
@@ -155,7 +155,7 @@ class MongoTemplateCommand extends BakeCommand
      */
     public function model(string $name): void
     {
-        $modelName = $this->_camelize($name);
+        $modelName = $this->camelize($name);
         $plugin = $this->plugin;
         if ($plugin) {
             $plugin .= '.';
@@ -174,7 +174,7 @@ class MongoTemplateCommand extends BakeCommand
      */
     public function controller(Arguments $args, string $name, ?string $controller = null): void
     {
-        $modelName = $this->_camelize($name);
+        $modelName = $this->camelize($name);
         if (empty($controller)) {
             $controller = $modelName;
         }
@@ -186,7 +186,7 @@ class MongoTemplateCommand extends BakeCommand
             $plugin .= '.';
         }
 
-        $prefix = $this->getPrefix($args);
+        $prefix = $this->getPrefix();
         if ($prefix !== '' && $prefix !== '0') {
             $prefix .= '/';
         }
@@ -228,8 +228,8 @@ class MongoTemplateCommand extends BakeCommand
         try {
             $primaryKey = (array)$modelObject->getPrimaryKey();
             $displayField = $modelObject->getDisplayField();
-            $singularVar = $this->_singularName($this->controllerName);
-            $singularHumanName = $this->_singularHumanName($this->controllerName);
+            $singularVar = $this->singularName($this->controllerName);
+            $singularHumanName = $this->singularHumanName($this->controllerName);
             $schema = $modelObject->getSchema();
             $fields = $schema->columns();
             $hidden = $modelObject->newEmptyDocument()->getHidden() ?: ['token', 'password', 'passwd'];
@@ -262,7 +262,7 @@ class MongoTemplateCommand extends BakeCommand
         }
 
         $pluralVar = Inflector::variable($this->controllerName);
-        $pluralHumanName = $this->_pluralHumanName($this->controllerName);
+        $pluralHumanName = $this->pluralHumanName($this->controllerName);
 
         if ($singularVar === $pluralVar) {
             $singularVar .= 'Document';
@@ -377,7 +377,7 @@ class MongoTemplateCommand extends BakeCommand
             return;
         }
 
-        $path = $this->getTemplatePath($args);
+        $path = $this->getTemplatePath();
         $filename = $path . Inflector::underscore($outputFile) . '.' . $this->ext;
 
         $io->out("\n" . sprintf('Baking `%s` view template file...', $outputFile));
@@ -404,7 +404,7 @@ class MongoTemplateCommand extends BakeCommand
      * @inheritDoc
      */
     #[Override]
-    public function getTemplatePath(Arguments $args, ?string $container = null): string
+    public function getTemplatePath(?string $container = null): string
     {
         $paths = (array)Configure::read('App.paths.templates');
         if ($paths === []) {
@@ -413,14 +413,14 @@ class MongoTemplateCommand extends BakeCommand
 
         $path = $paths[0];
         if ($this->plugin) {
-            $path = $this->_pluginPath($this->plugin) . 'templates' . DIRECTORY_SEPARATOR;
+            $path = $this->pluginPath($this->plugin) . 'templates' . DIRECTORY_SEPARATOR;
         }
 
         if ($container) {
             $path .= $container . DIRECTORY_SEPARATOR;
         }
 
-        $prefix = $this->getPrefix($args);
+        $prefix = $this->getPrefix();
         if ($prefix !== '' && $prefix !== '0') {
             $path .= $prefix . DIRECTORY_SEPARATOR;
         }
@@ -436,7 +436,7 @@ class MongoTemplateCommand extends BakeCommand
     #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        $parser = $this->_setCommonOptions($parser);
+        $parser = $this->setCommonOptions($parser);
         $parser->addOption('connection', [
             'default' => 'mongo',
             'help' => 'The datasource connection to get data from.',

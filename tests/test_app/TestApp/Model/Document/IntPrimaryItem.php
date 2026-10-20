@@ -21,7 +21,7 @@ class IntPrimaryItem extends Document
      *
      * @var array<string, bool>
      */
-    protected array $_accessible = [
+    protected array $patchable = [
         'id' => true,
         'name' => true,
     ];

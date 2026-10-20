@@ -10,8 +10,6 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Migration\Command;
 
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Utility\Inflector;
 use Crustum\Mongo\Migration\Util\ColumnParser;
@@ -70,23 +68,23 @@ class BakeMigrationCommand extends BakeSimpleMigrationCommand
      * @inheritDoc
      */
     #[Override]
-    protected function bake(string $name, Arguments $args, ConsoleIo $io): void
+    protected function bake(string $name): void
     {
         $this->migrationName = $name;
-        parent::bake($name, $args, $io);
+        parent::bake($name);
     }
 
     /**
      * @inheritDoc
      */
     #[Override]
-    public function templateData(Arguments $arguments): array
+    public function templateData(): array
     {
         $className = $this->migrationName;
-        $data = parent::templateData($arguments);
+        $data = parent::templateData();
 
         /** @var array<int, string> $args */
-        $args = $arguments->getArguments();
+        $args = $this->args->getArguments();
         unset($args[0]);
 
         $columnParser = new ColumnParser();

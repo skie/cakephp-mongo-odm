@@ -10,7 +10,7 @@ class TranslateBakedArticle extends Document
 {
     use TranslateTrait;
 
-    protected array $_accessible = [
+    protected array $patchable = [
         'title' => true,
         'body' => true,
     ];

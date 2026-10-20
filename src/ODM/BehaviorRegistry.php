@@ -90,7 +90,7 @@ class BehaviorRegistry extends ObjectRegistry implements EventDispatcherInterfac
      * @param string $class The short or fully-qualified class name.
      * @return class-string<\Crustum\Mongo\ODM\Behavior>|null
      */
-    protected function _resolveClassName(string $class): ?string
+    protected function resolveClassName(string $class): ?string
     {
         if (class_exists($class)) {
             return is_a($class, Behavior::class, true) ? $class : null;
@@ -106,7 +106,7 @@ class BehaviorRegistry extends ObjectRegistry implements EventDispatcherInterfac
      * @param string|null $plugin The plugin name, if any.
      * @return never
      */
-    protected function _throwMissingClassError(string $class, ?string $plugin): never
+    protected function throwMissingClassError(string $class, ?string $plugin): never
     {
         throw new MissingBehaviorException([
             'class' => $class . 'Behavior',
@@ -122,7 +122,7 @@ class BehaviorRegistry extends ObjectRegistry implements EventDispatcherInterfac
      * @param array<string, mixed> $config Configuration options.
      * @return \Crustum\Mongo\ODM\Behavior
      */
-    protected function _create(object|string $class, string $alias, array $config): Behavior
+    protected function create(object|string $class, string $alias, array $config): Behavior
     {
         if (is_object($class)) {
             $instance = $class;

@@ -2908,7 +2908,7 @@ class BaseCollectionTest extends TestCase
         $collection = $this->getCollectionLocator()->get('Articles');
         $document = $collection->get('000000000000000000000001');
 
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->patch($document->toArray());
         $this->assertSame($document, $collection->save($document));
     }

@@ -341,7 +341,7 @@ class TreeBehavior extends Behavior
             $this->collection->updateAll($fields, [$primaryKey => $descendant->get($primaryKey)]);
         }
 
-        $node->set($config['parent']);
+        $node->set($config['parent'], null);
         $node->set($config['ancestors'], []);
         $this->setLevelAndSort($node, [], null);
 

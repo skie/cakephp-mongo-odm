@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\ODM\Locator;
 
-use Cake\Core\Container;
+use Cake\Container\Container;
+use Cake\Container\Exception\NotFoundException;
 use Crustum\Mongo\ODM\Locator\CollectionContainer;
 use Crustum\Mongo\Test\TestCase\ODM\TestCase;
-use League\Container\Exception\NotFoundException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use TestApp\Model\Collection\ArticlesCollection;
 use TestApp\Model\Collection\FakeCollection;
@@ -23,6 +23,7 @@ class CollectionContainerTest extends TestCase
     public function testCollectionContainer(): void
     {
         $container = new Container();
+        $container->disableAutoWiring();
         $container->delegate(new CollectionContainer());
 
         $collection = $container->get(ArticlesCollection::class);
@@ -33,6 +34,7 @@ class CollectionContainerTest extends TestCase
     public function testCollectionContainerMissingCollection(): void
     {
         $container = new Container();
+        $container->disableAutoWiring();
         $container->delegate(new CollectionContainer());
 
         $this->expectException(NotFoundException::class);

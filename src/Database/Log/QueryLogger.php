@@ -33,8 +33,8 @@ class QueryLogger extends BaseLog
      */
     public function __construct(array $config = [])
     {
-        $this->_defaultConfig['scopes'] = self::SCOPES;
-        $this->_defaultConfig['connection'] = '';
+        $this->defaultConfig['scopes'] = self::SCOPES;
+        $this->defaultConfig['connection'] = '';
 
         parent::__construct($config);
     }

@@ -20,7 +20,7 @@ class BakeEmbeddedAddress extends Document
      *
      * @var array<string, bool>
      */
-    protected array $_accessible = [
+    protected array $patchable = [
         'street' => true,
         'city' => true,
     ];

@@ -88,6 +88,10 @@ class AtlasSearchEngineIntegrationTest extends TestCase
     {
         parent::setUpBeforeClass();
 
+        if (!class_exists('Crustum\Explorator\Engine\Engine')) {
+            self::markTestSkipped('crustum/explorator not installed');
+        }
+
         $url = getenv('ATLAS_URL');
         if ($url === false || $url === '') {
             self::markTestSkipped('Set ATLAS_URL to run the Atlas Search integration tests.');

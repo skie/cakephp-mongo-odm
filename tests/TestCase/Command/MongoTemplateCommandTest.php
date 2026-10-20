@@ -27,7 +27,7 @@ class MongoTemplateCommandTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->_compareBasePath = ROOT . DS . 'tests' . DS . 'comparisons' . DS . 'Command' . DS;
+        $this->compareBasePath = ROOT . DS . 'tests' . DS . 'comparisons' . DS . 'Command' . DS;
     }
 
     /**
@@ -43,6 +43,7 @@ class MongoTemplateCommandTest extends TestCase
     {
         $command = new MongoTemplateCommand();
         $args = new Arguments([], [], []);
+        $command->setArgs($args);
         $command->controller($args, 'Comments');
         $this->assertSame('Comments', $command->controllerName);
     }
@@ -57,6 +58,7 @@ class MongoTemplateCommandTest extends TestCase
         $command = new MongoTemplateCommand();
 
         $args = new Arguments([], ['prefix' => 'Admin'], []);
+        $command->setArgs($args);
         $command->controller($args, 'Posts');
         $this->assertSame('Posts', $command->controllerName);
     }
@@ -71,6 +73,7 @@ class MongoTemplateCommandTest extends TestCase
         $command = new MongoTemplateCommand();
         $args = new Arguments([], ['prefix' => 'Admin/Management'], []);
 
+        $command->setArgs($args);
         $command->controller($args, 'Posts');
         $this->assertSame('Posts', $command->controllerName);
     }
@@ -85,6 +88,7 @@ class MongoTemplateCommandTest extends TestCase
         $command = new MongoTemplateCommand();
         $args = new Arguments([], [], []);
 
+        $command->setArgs($args);
         $command->controller($args, 'Comments', 'Posts');
         $this->assertSame('Posts', $command->controllerName);
     }
@@ -115,16 +119,19 @@ class MongoTemplateCommandTest extends TestCase
         $command->controllerName = 'Posts';
 
         $args = new Arguments([], [], []);
+        $command->setArgs($args);
 
-        $result = $command->getTemplatePath($args);
+        $result = $command->getTemplatePath();
         $this->assertPathEquals(APP . 'templates' . DS . 'Posts' . DS, $result);
 
         $args = new Arguments([], ['prefix' => 'admin'], []);
-        $result = $command->getTemplatePath($args);
+        $command->setArgs($args);
+        $result = $command->getTemplatePath();
         $this->assertPathEquals(APP . 'templates' . DS . 'Admin' . DS . 'Posts' . DS, $result);
 
         $args = new Arguments([], ['prefix' => 'admin/management'], []);
-        $result = $command->getTemplatePath($args);
+        $command->setArgs($args);
+        $result = $command->getTemplatePath();
         $this->assertPathEquals(APP . 'templates' . DS . 'Admin' . DS . 'Management' . DS . 'Posts' . DS, $result);
     }
 
@@ -142,6 +149,8 @@ class MongoTemplateCommandTest extends TestCase
 
         $args = new Arguments([], [], []);
         $io = new ConsoleIo(new StubConsoleOutput(), new StubConsoleOutput(), new StubConsoleInput([]));
+        $command->setArgs($args);
+        $command->setIo($io);
         $vars = [
             'modelClass' => 'TestModel',
             'primaryKey' => [],
@@ -190,6 +199,8 @@ class MongoTemplateCommandTest extends TestCase
         );
         $args = new Arguments([], ['connection' => 'mongo'], ['name', 'template']);
 
+        $command->setArgs($args);
+        $command->setIo($io);
         $command->controller($args, 'Products');
         $command->model('Products');
 

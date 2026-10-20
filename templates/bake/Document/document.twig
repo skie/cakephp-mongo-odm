@@ -14,7 +14,7 @@
     {%- set annotations = annotations|merge(MongoDocBlock.propertyHints(associationHintMap)) %}
 {%- endif %}
 
-{%- set accessible = Bake.getFieldAccessibility(fieldNames, primaryKey) %}
+{%- set patchable = Bake.getFieldAccessibility(fieldNames, primaryKey) %}
 
 {%- set generatedProperties = [] %}
 {%- set imports = ['Crustum\\Mongo\\ODM\\Document'] %}
@@ -55,8 +55,8 @@ class {{ name }} extends Document{{ fileBuilder.classBuilder.implements ? ' impl
     {{~ Bake.concat('\n\n', userConstants) }}
 
 {% endif %}
-{% if accessible %}
-{%~ set generatedProperties = generatedProperties|merge(['_accessible']) %}
+{% if patchable %}
+{%~ set generatedProperties = generatedProperties|merge(['patchable']) %}
     /**
      * Fields that can be mass assigned using newDocument() or patchDocument().
      *
@@ -66,19 +66,19 @@ class {{ name }} extends Document{{ fileBuilder.classBuilder.implements ? ' impl
      *
      * @var array<string, bool>
      */
-    protected array $_accessible = {{ Bake.exportVar(accessible, 1)|raw }};
+    protected array $patchable = {{ Bake.exportVar(patchable, 1)|raw }};
 {% endif %}
-{% if accessible and hidden %}
+{% if patchable and hidden %}
 
 {% endif %}
 {% if hidden %}
-    {%~ set generatedProperties = generatedProperties|merge(['_hidden']) %}
+    {%~ set generatedProperties = generatedProperties|merge(['hidden']) %}
     /**
      * Fields that are excluded from JSON versions of the document.
      *
      * @var array<string>
      */
-    protected array $_hidden = {{ Bake.exportVar(hidden, 1)|raw }};
+    protected array $hidden = {{ Bake.exportVar(hidden, 1)|raw }};
 {% endif %}
 {% set userProperties = fileBuilder.classBuilder.userProperties(generatedProperties) %}
 {% if userProperties %}

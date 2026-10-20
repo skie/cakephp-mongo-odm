@@ -27,7 +27,7 @@ class MongoModelCommandTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->_compareBasePath = ROOT . DS . 'tests' . DS . 'comparisons' . DS . 'Command' . DS;
+        $this->compareBasePath = ROOT . DS . 'tests' . DS . 'comparisons' . DS . 'Command' . DS;
     }
 
     /**
@@ -517,7 +517,7 @@ class MongoModelCommandTest extends TestCase
     }
 
     /**
-     * Test that baked documents include association properties in $_accessible.
+     * Test that baked documents include association properties in $patchable.
      *
      * @return void
      */

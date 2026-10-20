@@ -87,28 +87,25 @@ class StatusCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source'),
-            'connection' => $args->getOption('connection'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source'),
+            'connection' => $this->args->getOption('connection'),
         ]);
-
-        $manager = $factory->createManager($io);
-        $format = $args->getOption('format');
+        $manager = $factory->createManager($this->io);
+        $format = $this->args->getOption('format');
         $status = $manager->printStatus(is_string($format) ? $format : null);
-
         if ($format === 'json') {
             $json = json_encode($status, JSON_PRETTY_PRINT);
-            $io->out($json !== false ? $json : '[]');
+            $this->io->out($json !== false ? $json : '[]');
 
             return self::CODE_SUCCESS;
         }
-
-        $io->out('');
-        $io->out('<info>Migrations status:</info>');
-        $io->out('');
+        $this->io->out('');
+        $this->io->out('<info>Migrations status:</info>');
+        $this->io->out('');
         foreach ($status as $entry) {
             $missing = isset($entry['missing']) && $entry['missing'];
             $statusLabel = $entry['status'] === 'up' ? '<success>up</success>' : '<warning>down</warning>';
@@ -117,14 +114,13 @@ class StatusCommand extends Command
                 $name .= ' <error>(missing)</error>';
             }
 
-            $io->out(sprintf(
+            $this->io->out(sprintf(
                 ' %s %s %s',
                 str_pad((string)$entry['id'], 14, ' ', STR_PAD_LEFT),
                 $statusLabel,
                 $name,
             ));
         }
-
         return self::CODE_SUCCESS;
     }
 }

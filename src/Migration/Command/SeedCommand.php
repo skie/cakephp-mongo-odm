@@ -91,23 +91,20 @@ class SeedCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source'),
-            'connection' => $args->getOption('connection'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source'),
+            'connection' => $this->args->getOption('connection'),
         ]);
-
-        $manager = $factory->createManager($io);
-
-        $seed = $args->getArgument('seed');
+        $manager = $factory->createManager($this->io);
+        $seed = $this->args->getArgument('seed');
         $manager->seed(
             is_string($seed) ? $seed : null,
-            (bool)$args->getOption('force'),
-            (bool)$args->getOption('fake'),
+            (bool)$this->args->getOption('force'),
+            (bool)$this->args->getOption('fake'),
         );
-
         return self::CODE_SUCCESS;
     }
 }

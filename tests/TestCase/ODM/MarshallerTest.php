@@ -278,7 +278,7 @@ class MarshallerTest extends TestCase
     }
 
     /**
-     * Test one() supports accessibleFields option
+     * Test one() supports patchableFields option
      */
     public function testOnePatchableFieldsOption(): void
     {
@@ -292,14 +292,14 @@ class MarshallerTest extends TestCase
 
         $marshall = new Marshaller($this->articles);
 
-        $result = $marshall->one($data, ['accessibleFields' => ['body' => false]]);
+        $result = $marshall->one($data, ['patchableFields' => ['body' => false]]);
         $this->assertNull($result->body);
 
-        $result = $marshall->one($data, ['accessibleFields' => ['author_id' => true]]);
+        $result = $marshall->one($data, ['patchableFields' => ['author_id' => true]]);
         $this->assertSame($data['author_id'], $result->author_id);
         $this->assertNull($result->not_in_schema);
 
-        $result = $marshall->one($data, ['accessibleFields' => ['*' => true]]);
+        $result = $marshall->one($data, ['patchableFields' => ['*' => true]]);
         $this->assertSame($data['author_id'], $result->author_id);
         $this->assertTrue($result->not_in_schema);
     }
@@ -358,7 +358,7 @@ class MarshallerTest extends TestCase
             'username' => 'Jenny',
         ]);
         // Make the entity think it is new.
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->clean();
         $document = $marshall->merge($document, $data, ['associated' => ['Articles']]);
         $this->assertTrue($document->isDirty('username'));
@@ -366,7 +366,7 @@ class MarshallerTest extends TestCase
     }
 
     /**
-     * Test one() supports accessibleFields option for associations
+     * Test one() supports patchableFields option for associations
      */
     public function testOnePatchableFieldsOptionForAssociations(): void
     {
@@ -385,9 +385,9 @@ class MarshallerTest extends TestCase
 
         $result = $marshall->one($data, [
             'associated' => [
-                'Users' => ['accessibleFields' => ['_id' => true]],
+                'Users' => ['patchableFields' => ['_id' => true]],
             ],
-            'accessibleFields' => ['body' => false, 'user' => true],
+            'patchableFields' => ['body' => false, 'user' => true],
         ]);
         $this->assertNull($result->body);
         $this->assertNull($result->user->username);
@@ -1373,7 +1373,7 @@ class MarshallerTest extends TestCase
             'title' => 'Foo',
             'body' => 'My Content',
         ]);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->setNew(false);
         $document->clean();
 
@@ -1391,7 +1391,7 @@ class MarshallerTest extends TestCase
     }
 
     /**
-     * Test merge() with accessibleFields options
+     * Test merge() with patchableFields options
      */
     public function testMergePatchableFields(): void
     {
@@ -1406,15 +1406,15 @@ class MarshallerTest extends TestCase
             'title' => 'Foo',
             'body' => 'My Content',
         ]);
-        $document->setAccess('*', false);
+        $document->setPatchable('*', false);
         $document->setNew(false);
         $document->clean();
 
-        $result = $marshall->merge($document, $data, ['accessibleFields' => ['body' => true]]);
+        $result = $marshall->merge($document, $data, ['patchableFields' => ['body' => true]]);
 
         $this->assertSame($document, $result);
         $this->assertEquals(['title' => 'Foo', 'body' => 'New content'], $result->toArray());
-        $this->assertTrue($document->isAccessible('body'));
+        $this->assertTrue($document->isPatchable('body'));
     }
 
     /**
@@ -1440,7 +1440,7 @@ class MarshallerTest extends TestCase
     {
         $marshall = new Marshaller($this->articles);
         $document = new Document();
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->clean();
 
         $document = $marshall->merge($document, ['author_id' => $value]);
@@ -1465,7 +1465,7 @@ class MarshallerTest extends TestCase
             'title' => 'Foo',
             'body' => null,
         ]);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->setNew(false);
         $document->clean();
 
@@ -1484,7 +1484,7 @@ class MarshallerTest extends TestCase
             'comment' => 'foo',
             'created' => $created,
         ]);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->setNew(false);
         $document->clean();
 
@@ -1513,8 +1513,8 @@ class MarshallerTest extends TestCase
             'title' => 'Foo',
             'body' => 'My Content',
         ]);
-        $document->setAccess('*', false);
-        $document->setAccess('author_id', true);
+        $document->setPatchable('*', false);
+        $document->setPatchable('author_id', true);
         $document->setNew(false);
         $document->clean();
 
@@ -1567,8 +1567,8 @@ class MarshallerTest extends TestCase
            'user' => $user,
         ]);
 
-        $user->setAccess('*', true);
-        $article->setAccess('*', true);
+        $user->setPatchable('*', true);
+        $article->setPatchable('*', true);
 
         $data = [
             'title' => 'Chelsea',
@@ -1601,7 +1601,7 @@ class MarshallerTest extends TestCase
             'author_id' => '000000000000000000000001',
             'crazy' => true,
         ];
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->clean();
 
         $result = $marshall->merge($document, $data, []);
@@ -1649,8 +1649,8 @@ class MarshallerTest extends TestCase
             'title' => 'My Title',
             'user' => $user,
         ]);
-        $user->setAccess('*', true);
-        $document->setAccess('*', true);
+        $user->setPatchable('*', true);
+        $document->setPatchable('*', true);
         $document->clean();
 
         $data = [
@@ -1683,7 +1683,7 @@ class MarshallerTest extends TestCase
             'title' => 'My Title',
             'tags' => [],
         ]);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->clean();
 
         $data = [
@@ -1713,7 +1713,7 @@ class MarshallerTest extends TestCase
         $document = new Document([
             'title' => 'My Title',
         ]);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->clean();
 
         $data = [
@@ -1750,8 +1750,8 @@ class MarshallerTest extends TestCase
            'user' => $user,
         ]);
 
-        $user->setAccess('*', true);
-        $article->setAccess('*', true);
+        $user->setPatchable('*', true);
+        $article->setPatchable('*', true);
 
         $data = [
             'title' => 'Chelsea',
@@ -1782,10 +1782,10 @@ class MarshallerTest extends TestCase
             'comments' => [$comment1, $comment2],
         ]);
 
-        $user->setAccess('*', true);
-        $comment1->setAccess('*', true);
-        $comment2->setAccess('*', true);
-        $document->setAccess('*', true);
+        $user->setPatchable('*', true);
+        $comment1->setPatchable('*', true);
+        $comment2->setPatchable('*', true);
+        $document->setPatchable('*', true);
         $document->clean();
 
         $data = [
@@ -1912,7 +1912,7 @@ class MarshallerTest extends TestCase
             'title' => 'Haz moar tags',
             'tags' => ['_ids' => ['000000000000000000000001', '000000000000000000000002', '000000000000000000000003']],
         ];
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->clean();
 
         $marshall = new Marshaller($this->articles);
@@ -1944,7 +1944,7 @@ class MarshallerTest extends TestCase
             'title' => 'Haz moar tags',
             'tags' => ['_ids' => ['000000000000000000000001', '000000000000000000000002', '000000000000000000000003']],
         ];
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->clean();
 
         // Adding a forced join to have another table with the same column names
@@ -1981,7 +1981,7 @@ class MarshallerTest extends TestCase
             'title' => 'Haz moar tags',
             'tags' => ['_ids' => ['000000000000000000000001', '000000000000000000000002', '000000000000000000000003']],
         ];
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->clean();
 
         $marshall = new Marshaller($this->articles);
@@ -2024,7 +2024,7 @@ class MarshallerTest extends TestCase
                 ['_id' => '000000000000000000000002'],
             ],
         ];
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $marshall = new Marshaller($this->articles);
         $result = $marshall->merge($document, $data, ['associated' => ['Tags']]);
 
@@ -2053,7 +2053,7 @@ class MarshallerTest extends TestCase
             'title' => 'Haz moar tags',
             'tags' => ['_ids' => ''],
         ];
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $marshall = new Marshaller($this->articles);
         $result = $marshall->merge($document, $data, ['associated' => ['Tags']]);
         $this->assertCount(0, $result->tags);
@@ -2095,7 +2095,7 @@ class MarshallerTest extends TestCase
                 ['name' => 'awesome'],
             ],
         ];
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $marshall = new Marshaller($this->articles);
         $result = $marshall->merge($document, $data, [
             'associated' => ['Tags' => ['onlyIds' => true]],
@@ -2124,7 +2124,7 @@ class MarshallerTest extends TestCase
                 '_ids' => ['000000000000000000000003'],
             ],
         ];
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $marshall = new Marshaller($this->articles);
         $result = $marshall->merge($document, $data, [
             'associated' => ['Tags' => ['ids' => true]],
@@ -2174,8 +2174,8 @@ class MarshallerTest extends TestCase
 
         $document = $articles->get('000000000000000000000001', ...['contain' => 'Tags']);
         // Make only specific fields patchable, but not _joinData.
-        $document->tags[0]->setAccess('*', false);
-        $document->tags[0]->setAccess(['article_id', 'tag_id'], true);
+        $document->tags[0]->setPatchable('*', false);
+        $document->tags[0]->setPatchable(['article_id', 'tag_id'], true);
 
         $data = [
             'title' => 'Haz data',
@@ -2398,7 +2398,7 @@ class MarshallerTest extends TestCase
         $options = ['associated' => ['Tags._joinData']];
         $marshall = new Marshaller($this->articles);
         $document = $marshall->one($initData, $options);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
 
         $data = [
             'title' => 'Haz data',
@@ -2437,7 +2437,7 @@ class MarshallerTest extends TestCase
         $options = ['associated' => ['Tags._junction']];
         $marshall = new Marshaller($this->articles);
         $document = $marshall->one($initData, $options);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
 
         $data = [
             'title' => 'Haz data 2',
@@ -2502,7 +2502,7 @@ class MarshallerTest extends TestCase
         $options = ['associated' => ['Tags._joinData.Users']];
         $marshall = new Marshaller($this->articles);
         $document = $marshall->one($data, $options);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
 
         $data = [
             'title' => 'Haz data',
@@ -2547,7 +2547,7 @@ class MarshallerTest extends TestCase
     public function testMergeBelongsToManyIdsRetainJoinData(): void
     {
         $document = $this->articles->get('000000000000000000000001', ...['contain' => ['Tags']]);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
 
         $original = $document->tags[0]->_joinData;
 
@@ -2860,7 +2860,7 @@ class MarshallerTest extends TestCase
             'body' => 'My content',
             'author_id' => 2,
         ]);
-        $document->setAccess('*', false);
+        $document->setPatchable('*', false);
         $document->setNew(false);
         $document->clean();
 
@@ -2874,7 +2874,7 @@ class MarshallerTest extends TestCase
 
         $this->assertSame($document, $result);
         $this->assertEquals($expected, $result->toArray());
-        $this->assertFalse($document->isAccessible('*'));
+        $this->assertFalse($document->isPatchable('*'));
     }
 
     /**
@@ -2899,7 +2899,7 @@ class MarshallerTest extends TestCase
             'author_id' => 2,
         ]);
 
-        $document->setAccess('*', false);
+        $document->setPatchable('*', false);
         $document->setNew(false);
         $document->clean();
 
@@ -2913,7 +2913,7 @@ class MarshallerTest extends TestCase
 
         $this->assertSame($document, $result);
         $this->assertEquals($expected, $result->toArray());
-        $this->assertFalse($document->isAccessible('*'));
+        $this->assertFalse($document->isPatchable('*'));
         // We have validation errors though
         $this->assertNotEmpty($document->getErrors());
 
@@ -2923,7 +2923,7 @@ class MarshallerTest extends TestCase
             'author_id' => 2,
         ]);
 
-        $document->setAccess('*', false);
+        $document->setPatchable('*', false);
         $document->setNew(false);
         $document->clean();
 
@@ -2931,7 +2931,7 @@ class MarshallerTest extends TestCase
 
         $this->assertSame($document, $result);
         $this->assertEquals($expected, $result->toArray());
-        $this->assertFalse($document->isAccessible('*'));
+        $this->assertFalse($document->isPatchable('*'));
         // We only validate fields list now
         $this->assertEmpty($document->getErrors());
     }
@@ -3028,8 +3028,8 @@ class MarshallerTest extends TestCase
             'tile' => 'My Title',
             'user' => $user,
         ]);
-        $user->setAccess('*', true);
-        $document->setAccess('*', true);
+        $user->setPatchable('*', true);
+        $document->setPatchable('*', true);
 
         $data = [
             'body' => 'My Content',
@@ -3141,7 +3141,7 @@ class MarshallerTest extends TestCase
         $options = ['associated' => ['Tags' => ['associated' => ['_joinData']]]];
         $marshall = new Marshaller($this->articles);
         $document = $marshall->one($data, $options);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
 
         $data = [
             'title' => 'Haz data',
@@ -3300,7 +3300,7 @@ class MarshallerTest extends TestCase
         ]);
         $this->assertEmpty($document->getInvalid());
 
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->setNew(false);
         $document->clean();
 
@@ -3340,7 +3340,7 @@ class MarshallerTest extends TestCase
             'body' => 'My Content',
             'author_id' => 1,
         ]);
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->setNew(true);
         $document->clean();
 

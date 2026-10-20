@@ -132,10 +132,10 @@ class TestFixture implements FixtureInterface, MongoFixtureInterface
     /**
      * @inheritDoc
      */
-    public function insert(ConnectionInterface $db): bool
+    public function insert(ConnectionInterface $db): void
     {
         if (!$db instanceof Connection || $this->records === []) {
-            return false;
+            return;
         }
 
         $collection = $db->getCollection($this->collection);
@@ -178,8 +178,6 @@ class TestFixture implements FixtureInterface, MongoFixtureInterface
 
             $collection->insertOne($record);
         }
-
-        return true;
     }
 
     /**
@@ -203,10 +201,10 @@ class TestFixture implements FixtureInterface, MongoFixtureInterface
     /**
      * @inheritDoc
      */
-    public function truncate(ConnectionInterface $db): bool
+    public function truncate(ConnectionInterface $db): void
     {
         if (!$db instanceof Connection) {
-            return false;
+            return;
         }
 
         try {
@@ -216,10 +214,7 @@ class TestFixture implements FixtureInterface, MongoFixtureInterface
                 $db->getCollection('cake_increment_ids')->deleteOne(['_id' => $this->collection]);
             } catch (Throwable) {
             }
-
-            return true;
         } catch (Throwable) {
-            return false;
         }
     }
 

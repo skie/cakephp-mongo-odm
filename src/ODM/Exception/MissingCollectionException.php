@@ -15,5 +15,5 @@ class MissingCollectionException extends CakeException
      *
      * @var string
      */
-    protected string $_messageTemplate = 'Collection class %s could not be found.';
+    protected string $messageTemplate = 'Collection class %s could not be found.';
 }

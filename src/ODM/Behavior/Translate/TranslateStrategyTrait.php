@@ -66,8 +66,8 @@ trait TranslateStrategyTrait
      */
     protected function initConfig(array $config): void
     {
-        $this->_config = array_replace($this->defaultConfig, $config);
-        $this->_configInitialized = true;
+        $this->config = array_replace($this->defaultConfig, $config);
+        $this->configInitialized = true;
     }
 
     /**

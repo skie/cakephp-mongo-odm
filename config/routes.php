@@ -21,12 +21,12 @@ $mongoPanel = Plugin::isLoaded('Crustum/DebugBar')
 
 $routes->plugin(
     'Crustum/Mongo',
-    ['path' => '/mongo'],
     function (RouteBuilder $builder) use ($mongoPanel): void {
         if ($mongoPanel) {
             $builder->connect('/explain', ['controller' => 'MongoExplain', 'action' => 'explain']);
         }
 
         $builder->fallbacks();
-    }
+    },
+    ['path' => '/mongo']
 );

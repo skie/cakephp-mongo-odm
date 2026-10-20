@@ -915,7 +915,7 @@ class BelongsToMany extends Association
     #[Override]
     public function getForeignKey(): string|array|false|null
     {
-        return $this->foreignKey ??= $this->_modelKey($this->repositoryAlias($this->getSource()));
+        return $this->foreignKey ??= $this->modelKey($this->repositoryAlias($this->getSource()));
     }
 
     /**
@@ -1594,7 +1594,7 @@ class BelongsToMany extends Association
      */
     public function getTargetForeignKey(): ?string
     {
-        return $this->targetForeignKey ??= $this->_modelKey($this->repositoryAlias($this->getTarget()));
+        return $this->targetForeignKey ??= $this->modelKey($this->repositoryAlias($this->getTarget()));
     }
 
     /**

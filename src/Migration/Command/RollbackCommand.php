@@ -104,34 +104,28 @@ class RollbackCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $version = $args->getOption('target') !== null ? (int)$args->getOption('target') : null;
-        $date = $args->getOption('date');
-        $force = (bool)$args->getOption('force');
-        $fake = (bool)$args->getOption('fake');
-
-        $count = $args->getOption('count') !== null ? (int)$args->getOption('count') : null;
+        $version = $this->args->getOption('target') !== null ? (int)$this->args->getOption('target') : null;
+        $date = $this->args->getOption('date');
+        $force = (bool)$this->args->getOption('force');
+        $fake = (bool)$this->args->getOption('fake');
+        $count = $this->args->getOption('count') !== null ? (int)$this->args->getOption('count') : null;
         if ($count !== null && $count < 1) {
             throw new LogicException('Count must be > 0.');
         }
-
         if ($count && $date) {
             throw new LogicException('Can only use one of `--count` or `--date` options at a time.');
         }
-
         if ($version && $date) {
             throw new LogicException('Can only use one of `--version` or `--date` options at a time.');
         }
-
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source'),
-            'connection' => $args->getOption('connection'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source'),
+            'connection' => $this->args->getOption('connection'),
         ]);
-
-        $manager = $factory->createManager($io);
-
+        $manager = $factory->createManager($this->io);
         try {
             $start = microtime(true);
             if ($count) {
@@ -144,15 +138,13 @@ class RollbackCommand extends Command
 
             $end = microtime(true);
         } catch (Throwable $throwable) {
-            $io->err('<error>' . $throwable->getMessage() . '</error>');
-            $io->verbose($throwable->getTraceAsString());
+            $this->io->err('<error>' . $throwable->getMessage() . '</error>');
+            $this->io->verbose($throwable->getTraceAsString());
 
             return self::CODE_ERROR;
         }
-
-        $io->comment('All Done. Took ' . sprintf('%.4fs', $end - $start));
-        $io->out('');
-
+        $this->io->comment('All Done. Took ' . sprintf('%.4fs', $end - $start));
+        $this->io->out('');
         return self::CODE_SUCCESS;
     }
 }

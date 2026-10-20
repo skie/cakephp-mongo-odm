@@ -1107,7 +1107,7 @@ abstract class Embedded extends Association
     {
         $localKey = $this->getLocalKey();
         if ($this instanceof EmbedOne) {
-            $parent->set($localKey);
+            $parent->set($localKey, null);
             $parent->setDirty($this->getProperty(), true);
 
             return;

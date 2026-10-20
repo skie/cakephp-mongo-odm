@@ -107,7 +107,7 @@ class MongoLockEngine extends LockEngine
     #[Override]
     public function init(array $config = []): bool
     {
-        $this->_defaultConfig = $this->defaultConfig;
+        $this->defaultConfig = $this->defaultConfig;
 
         parent::init($config);
 

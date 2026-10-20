@@ -23,6 +23,13 @@ use stdClass;
 #[CoversClass(MongoDatabaseQuery::class)]
 class MongoDatabaseQueryTest extends TestCase
 {
+    public static function setUpBeforeClass(): void
+    {
+        if (!class_exists('Crustum\Mcp\Server\Tool')) {
+            self::markTestSkipped('crustum/mcp not installed');
+        }
+    }
+
     /**
      * Connections registered by these tests.
      *

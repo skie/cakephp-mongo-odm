@@ -104,15 +104,14 @@ class BakeMigrationSnapshotCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $name = $args->getArgument('name');
+        $name = $this->args->getArgument('name');
         if (!is_string($name) || $name === '') {
-            $io->err('You must provide a migration name in CamelCase.');
+            $this->io->err('You must provide a migration name in CamelCase.');
             $this->abort();
         }
-
-        $connectionName = (string)$args->getOption('connection');
+        $connectionName = (string)$this->args->getOption('connection');
         $connection = ConnectionManager::get($connectionName);
         if (!$connection instanceof Connection) {
             throw new RuntimeException(sprintf(
@@ -121,42 +120,33 @@ class BakeMigrationSnapshotCommand extends Command
                 Connection::class,
             ));
         }
-
         $dumper = new SchemaDumper($connection);
         $schema = $dumper->dumpAll();
-
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source'),
             'connection' => $connectionName,
         ]);
         $config = $factory->createConfig();
         $path = $config->getMigrationPath();
-
         if (!is_dir($path) && !mkdir($path, 0775, true) && !is_dir($path)) {
             throw new RuntimeException(sprintf('Could not create migrations folder `%s`.', $path));
         }
-
         $className = Inflector::camelize($name);
         $version = Util::getCurrentTimestamp();
         $file = $path . DIRECTORY_SEPARATOR . $version . '_' . Inflector::camelize($className) . '.php';
-
         $content = $this->buildSnapshot($className, $schema);
-
         if (file_put_contents($file, $content) === false) {
             throw new RuntimeException(sprintf('Could not write migration file `%s`.', $file));
         }
+        $this->io->success(sprintf('Baked snapshot `%s` (%d collections) to `%s`.', $className, count($schema), $file));
+        if (!$this->args->getOption('generate-only')) {
+            $this->markSnapshotApplied($file, $this->args, $this->io);
 
-        $io->success(sprintf('Baked snapshot `%s` (%d collections) to `%s`.', $className, count($schema), $file));
-
-        if (!$args->getOption('generate-only')) {
-            $this->markSnapshotApplied($file, $args, $io);
-
-            if (!$args->getOption('no-lock')) {
-                $this->refreshDump($args, $io);
+            if (!$this->args->getOption('no-lock')) {
+                $this->refreshDump($this->args, $this->io);
             }
         }
-
         return self::CODE_SUCCESS;
     }
 

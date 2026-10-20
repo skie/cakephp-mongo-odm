@@ -101,7 +101,7 @@ class DocumentTest extends TestCase
     public function testPatchPropertiesNoSetters(): void
     {
         $document = new Document();
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
 
         $document->patch(['foo' => 'bar', 'id' => 1], ['asOriginal' => true]);
         $this->assertSame('bar', $document->foo);
@@ -259,7 +259,7 @@ class DocumentTest extends TestCase
                 return ['c', 'd'];
             }
         };
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->patch(['name' => 'Jones', 'stuff' => ['a', 'b']]);
         $this->assertSame('Dr. Jones', $document->name);
         $this->assertEquals(['c', 'd'], $document->stuff);
@@ -281,7 +281,7 @@ class DocumentTest extends TestCase
                 throw new Exception('_setStuff should not have been called');
             }
         };
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
 
         $document->set('name', 'Jones', ['setter' => false]);
         $this->assertSame('Jones', $document->name);
@@ -656,7 +656,7 @@ class DocumentTest extends TestCase
     public function testSetArrayAccess(): void
     {
         $document = Mockery::spy(Document::class)->makePartial();
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
 
         $document['foo'] = 1;
         $document['bar'] = 2;
@@ -1109,7 +1109,7 @@ class DocumentTest extends TestCase
                 return 'Jose';
             }
         };
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->patch(['name' => 'Mark', 'email' => 'mark@example.com']);
 
         $expected = ['name' => 'Jose', 'email' => 'mark@example.com'];
@@ -1178,7 +1178,7 @@ class DocumentTest extends TestCase
                 return 'Jose';
             }
         };
-        $document->setAccess('*', true);
+        $document->setPatchable('*', true);
         $document->patch(['email' => 'mark@example.com']);
 
         $document->setVirtual(['name']);
@@ -1453,15 +1453,15 @@ class DocumentTest extends TestCase
     }
 
     /**
-     * Tests getAccessible() method
+     * Tests getPatchable() method
      */
     public function testGetPatchable(): void
     {
         $document = new Document();
-        $document->setAccess('*', false);
-        $document->setAccess('bar', true);
+        $document->setPatchable('*', false);
+        $document->setPatchable('bar', true);
 
-        $patchable = $document->getAccessible();
+        $patchable = $document->getPatchable();
         $expected = [
             '*' => false,
             'bar' => true,
@@ -1470,30 +1470,30 @@ class DocumentTest extends TestCase
     }
 
     /**
-     * Tests isAccessible() and setAccess() methods
+     * Tests isPatchable() and setPatchable() methods
      */
     public function testIsPatchable(): void
     {
         $document = new Document();
-        $document->setAccess('*', false);
-        $this->assertFalse($document->isAccessible('foo'));
-        $this->assertFalse($document->isAccessible('bar'));
+        $document->setPatchable('*', false);
+        $this->assertFalse($document->isPatchable('foo'));
+        $this->assertFalse($document->isPatchable('bar'));
 
-        $this->assertSame($document, $document->setAccess('foo', true));
-        $this->assertTrue($document->isAccessible('foo'));
-        $this->assertFalse($document->isAccessible('bar'));
+        $this->assertSame($document, $document->setPatchable('foo', true));
+        $this->assertTrue($document->isPatchable('foo'));
+        $this->assertFalse($document->isPatchable('bar'));
 
-        $this->assertSame($document, $document->setAccess('bar', true));
-        $this->assertTrue($document->isAccessible('foo'));
-        $this->assertTrue($document->isAccessible('bar'));
+        $this->assertSame($document, $document->setPatchable('bar', true));
+        $this->assertTrue($document->isPatchable('foo'));
+        $this->assertTrue($document->isPatchable('bar'));
 
-        $this->assertSame($document, $document->setAccess('foo', false));
-        $this->assertFalse($document->isAccessible('foo'));
-        $this->assertTrue($document->isAccessible('bar'));
+        $this->assertSame($document, $document->setPatchable('foo', false));
+        $this->assertFalse($document->isPatchable('foo'));
+        $this->assertTrue($document->isPatchable('bar'));
 
-        $this->assertSame($document, $document->setAccess('bar', false));
-        $this->assertFalse($document->isAccessible('foo'));
-        $this->assertFalse($document->isAccessible('bar'));
+        $this->assertSame($document, $document->setPatchable('bar', false));
+        $this->assertFalse($document->isPatchable('foo'));
+        $this->assertFalse($document->isPatchable('bar'));
     }
 
     /**
@@ -1502,20 +1502,20 @@ class DocumentTest extends TestCase
     public function testPatchableAsArray(): void
     {
         $document = new Document();
-        $document->setAccess(['foo', 'bar', 'baz'], true);
-        $this->assertTrue($document->isAccessible('foo'));
-        $this->assertTrue($document->isAccessible('bar'));
-        $this->assertTrue($document->isAccessible('baz'));
+        $document->setPatchable(['foo', 'bar', 'baz'], true);
+        $this->assertTrue($document->isPatchable('foo'));
+        $this->assertTrue($document->isPatchable('bar'));
+        $this->assertTrue($document->isPatchable('baz'));
 
-        $document->setAccess('foo', false);
-        $this->assertFalse($document->isAccessible('foo'));
-        $this->assertTrue($document->isAccessible('bar'));
-        $this->assertTrue($document->isAccessible('baz'));
+        $document->setPatchable('foo', false);
+        $this->assertFalse($document->isPatchable('foo'));
+        $this->assertTrue($document->isPatchable('bar'));
+        $this->assertTrue($document->isPatchable('baz'));
 
-        $document->setAccess(['foo', 'bar', 'baz'], false);
-        $this->assertFalse($document->isAccessible('foo'));
-        $this->assertFalse($document->isAccessible('bar'));
-        $this->assertFalse($document->isAccessible('baz'));
+        $document->setPatchable(['foo', 'bar', 'baz'], false);
+        $this->assertFalse($document->isPatchable('foo'));
+        $this->assertFalse($document->isPatchable('bar'));
+        $this->assertFalse($document->isPatchable('baz'));
     }
 
     /**
@@ -1524,22 +1524,22 @@ class DocumentTest extends TestCase
     public function testPatchableWildcard(): void
     {
         $document = new Document();
-        $document->setAccess(['foo', 'bar', 'baz'], true);
-        $this->assertTrue($document->isAccessible('foo'));
-        $this->assertTrue($document->isAccessible('bar'));
-        $this->assertTrue($document->isAccessible('baz'));
+        $document->setPatchable(['foo', 'bar', 'baz'], true);
+        $this->assertTrue($document->isPatchable('foo'));
+        $this->assertTrue($document->isPatchable('bar'));
+        $this->assertTrue($document->isPatchable('baz'));
 
-        $document->setAccess('*', false);
-        $this->assertFalse($document->isAccessible('foo'));
-        $this->assertFalse($document->isAccessible('bar'));
-        $this->assertFalse($document->isAccessible('baz'));
-        $this->assertFalse($document->isAccessible('newOne'));
+        $document->setPatchable('*', false);
+        $this->assertFalse($document->isPatchable('foo'));
+        $this->assertFalse($document->isPatchable('bar'));
+        $this->assertFalse($document->isPatchable('baz'));
+        $this->assertFalse($document->isPatchable('newOne'));
 
-        $document->setAccess('*', true);
-        $this->assertTrue($document->isAccessible('foo'));
-        $this->assertTrue($document->isAccessible('bar'));
-        $this->assertTrue($document->isAccessible('baz'));
-        $this->assertTrue($document->isAccessible('newOne2'));
+        $document->setPatchable('*', true);
+        $this->assertTrue($document->isPatchable('foo'));
+        $this->assertTrue($document->isPatchable('bar'));
+        $this->assertTrue($document->isPatchable('baz'));
+        $this->assertTrue($document->isPatchable('newOne2'));
     }
 
     /**
@@ -1549,14 +1549,14 @@ class DocumentTest extends TestCase
     {
         $document = new Document(['foo' => 1, 'bar' => 2]);
         $options = ['guard' => true];
-        $document->setAccess('*', false);
-        $document->setAccess('foo', true);
+        $document->setPatchable('*', false);
+        $document->setPatchable('foo', true);
         $document->set('bar', 3, $options);
         $document->set('foo', 4, $options);
         $this->assertSame(2, $document->get('bar'));
         $this->assertSame(4, $document->get('foo'));
 
-        $document->setAccess('bar', true);
+        $document->setPatchable('bar', true);
         $document->set('bar', 3, $options);
         $this->assertSame(3, $document->get('bar'));
     }
@@ -1568,13 +1568,13 @@ class DocumentTest extends TestCase
     {
         $document = new Document(['foo' => 1, 'bar' => 2]);
         $options = ['guard' => true];
-        $document->setAccess('*', false);
-        $document->setAccess('foo', true);
+        $document->setPatchable('*', false);
+        $document->setPatchable('foo', true);
         $document->patch(['bar' => 3, 'foo' => 4], $options);
         $this->assertSame(2, $document->get('bar'));
         $this->assertSame(4, $document->get('foo'));
 
-        $document->setAccess('bar', true);
+        $document->setPatchable('bar', true);
         $document->patch(['bar' => 3, 'foo' => 5], $options);
         $this->assertSame(3, $document->get('bar'));
         $this->assertSame(5, $document->get('foo'));
@@ -1586,8 +1586,8 @@ class DocumentTest extends TestCase
     public function testSetWithPatchableSingleProperty(): void
     {
         $document = new Document(['foo' => 1, 'bar' => 2]);
-        $document->setAccess('*', false);
-        $document->setAccess('title', true);
+        $document->setPatchable('*', false);
+        $document->setPatchable('title', true);
 
         $document->patch(['title' => 'test', 'body' => 'Nope']);
         $this->assertSame('test', $document->title);
@@ -1607,8 +1607,8 @@ class DocumentTest extends TestCase
     {
         $document = new Document(['foo' => 'bar'], ['markClean' => true]);
         $document->somethingElse = 'value';
-        $document->setAccess('id', false);
-        $document->setAccess('name', true);
+        $document->setPatchable('id', false);
+        $document->setPatchable('name', true);
         $document->setVirtual(['baz']);
         $document->setDirty('foo', true);
         $document->setError('foo', ['An error']);
@@ -1621,7 +1621,7 @@ class DocumentTest extends TestCase
             'somethingElse' => 'value',
             'baz' => null,
             '[new]' => true,
-            '[accessible]' => ['*' => true, 'id' => false, 'name' => true],
+            '[patchable]' => ['*' => true, 'id' => false, 'name' => true],
             '[dirty]' => ['somethingElse' => true, 'foo' => true],
             '[original]' => [],
             '[originalFields]' => ['foo'],
@@ -1788,7 +1788,7 @@ class DocumentTest extends TestCase
         $this->assertSame(true, $return);
 
         $document = new Document([]);
-        $document->set('foo');
+        $document->set('foo', null);
 
         $return = $document->isOriginalField('foo');
         $this->assertSame(false, $return);

@@ -100,7 +100,7 @@ class HasOne extends Association
     #[Override]
     public function getForeignKey(): string|array|false|null
     {
-        return $this->foreignKey ??= $this->_modelKey($this->repositoryAlias($this->getSource()));
+        return $this->foreignKey ??= $this->modelKey($this->repositoryAlias($this->getSource()));
     }
 
     /**

@@ -56,23 +56,23 @@ class MongoControllerCommand extends BakeCommand
     /**
      * @inheritDoc
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $this->extractCommonProperties($args);
-        $name = $args->getArgument('name') ?? '';
-        $name = $this->_getName($name);
+        $this->extractCommonProperties($this->args);
+        $name = $this->args->getArgument('name') ?? '';
+        $name = $this->getNameWithoutPrefix($name);
 
         if (empty($name)) {
-            $io->out('Possible controllers based on your current database:');
+            $this->io->out('Possible controllers based on your current database:');
             foreach ($this->listCollections() as $collection) {
-                $io->out('- ' . $this->_camelize($collection));
+                $this->io->out('- ' . $this->camelize($collection));
             }
 
             return static::CODE_SUCCESS;
         }
 
-        $controller = $this->_camelize($name);
-        $this->bake($controller, $args, $io);
+        $controller = $this->camelize($name);
+        $this->bake($controller, $this->args, $this->io);
 
         return static::CODE_SUCCESS;
     }
@@ -106,7 +106,7 @@ class MongoControllerCommand extends BakeCommand
         $helpers = $this->getHelpers($args);
         $components = $this->getComponents($args);
 
-        $prefix = $this->getPrefix($args);
+        $prefix = $this->getPrefix();
         if ($prefix !== '' && $prefix !== '0') {
             $prefix = '\\' . str_replace('/', '\\', $prefix);
         }
@@ -114,7 +114,7 @@ class MongoControllerCommand extends BakeCommand
         $baseNamespace = Configure::read('App.namespace');
         $namespace = $baseNamespace;
         if ($this->plugin) {
-            $namespace = $this->_pluginNamespace($this->plugin);
+            $namespace = $this->pluginNamespace($this->plugin);
         }
 
         if ($this->plugin && class_exists("{$namespace}\Controller\AppController")) {
@@ -131,10 +131,10 @@ class MongoControllerCommand extends BakeCommand
         $locator = FactoryLocator::get('Collection');
         $modelObj = $locator->get($pluginPath . $currentModelName);
 
-        $pluralName = $this->_variableName($currentModelName);
-        $singularName = $this->_singularName($currentModelName);
-        $singularHumanName = $this->_singularHumanName($controllerName);
-        $pluralHumanName = $this->_variableName($controllerName);
+        $pluralName = $this->variableName($currentModelName);
+        $singularName = $this->singularName($currentModelName);
+        $singularHumanName = $this->singularHumanName($controllerName);
+        $pluralHumanName = $this->variableName($controllerName);
 
         if ($singularName === $pluralName) {
             $singularName .= 'Document';
@@ -145,7 +145,7 @@ class MongoControllerCommand extends BakeCommand
             $defaultModel = null;
         }
 
-        $entityClassName = $this->_entityName($modelObj->getAlias());
+        $entityClassName = $this->entityName($modelObj->getAlias());
 
         $data = ['actions' => $actions, 'components' => $components, 'currentModelName' => $currentModelName, 'defaultModel' => $defaultModel, 'entityClassName' => $entityClassName, 'helpers' => $helpers, 'modelObj' => $modelObj, 'namespace' => $namespace, 'baseNamespace' => $baseNamespace, 'plugin' => $plugin, 'pluralHumanName' => $pluralHumanName, 'pluralName' => $pluralName, 'prefix' => $prefix, 'singularHumanName' => $singularHumanName, 'singularName' => $singularName];
         $data['name'] = $controllerName;
@@ -181,12 +181,12 @@ class MongoControllerCommand extends BakeCommand
             ->generate('Crustum/Mongo.Controller/controller');
         $contents = str_replace("\r\n", "\n", $contents);
 
-        $path = $this->getPath($args);
+        $path = $this->getPath();
         $filename = $path . $controllerName . 'Controller.php';
         $io->createFile($filename, $contents, $this->force);
 
         $emptyFile = $path . '.gitkeep';
-        $this->deleteEmptyFile($emptyFile, $io);
+        $this->deleteEmptyFile($emptyFile);
     }
 
     /**
@@ -209,7 +209,9 @@ class MongoControllerCommand extends BakeCommand
             $args->getOptions(),
             ['type', 'name'],
         );
-        $test->execute($testArgs, $io);
+        $test->setArgs($testArgs);
+        $test->setIo($io);
+        $test->execute();
     }
 
     /**
@@ -299,7 +301,7 @@ class MongoControllerCommand extends BakeCommand
     #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        $parser = $this->_setCommonOptions($parser);
+        $parser = $this->setCommonOptions($parser);
         $parser->addOption('connection', [
             'default' => 'mongo',
             'help' => 'The datasource connection to get data from.',

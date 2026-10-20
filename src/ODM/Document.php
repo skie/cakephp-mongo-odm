@@ -108,7 +108,7 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
     /**
      * Returns whether this document is considered new.
      *
-     * Follows the cake5 `EntityTrait` contract: the `_new` flag is the source
+     * Follows the CakePHP 6 `EntityTrait` contract: the `$new` flag is the source
      * of truth, so `markNew` / `setNew()` control it. A document constructed
      * with a present `_id` is automatically marked not-new (see constructor).
      *
@@ -116,7 +116,7 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
      */
     public function isNew(): bool
     {
-        return $this->_new;
+        return $this->new;
     }
 
     /**
@@ -146,6 +146,11 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
     /**
      * Reorders internal field storage without changing values.
      *
+     * CakePHP 6 stores undeclared fields in `EntityTrait::$dynamicFields`
+     * (there is no `$_fields`/`$fields` array anymore). Document declares
+     * no field properties, so all document fields live there; reordering
+     * that array reorders `toArray()`/iteration output.
+     *
      * @param list<string> $orderedKeys Preferred key order; omitted keys keep their relative order at the end.
      * @return $this
      */
@@ -153,18 +158,18 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
     {
         $reordered = [];
         foreach ($orderedKeys as $key) {
-            if (array_key_exists($key, $this->_fields)) {
-                $reordered[$key] = $this->_fields[$key];
+            if (array_key_exists($key, $this->dynamicFields)) {
+                $reordered[$key] = $this->dynamicFields[$key];
             }
         }
 
-        foreach ($this->_fields as $key => $value) {
+        foreach ($this->dynamicFields as $key => $value) {
             if (!array_key_exists($key, $reordered)) {
                 $reordered[$key] = $value;
             }
         }
 
-        $this->_fields = $reordered;
+        $this->dynamicFields = $reordered;
 
         return $this;
     }

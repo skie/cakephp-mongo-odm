@@ -76,21 +76,21 @@ class MongoModelCommand extends BakeCommand
     /**
      * @inheritDoc
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $this->extractCommonProperties($args);
-        $name = $this->_getName($args->getArgument('name') ?? '');
+        $this->extractCommonProperties($this->args);
+        $name = $this->getNameWithoutPrefix($this->args->getArgument('name') ?? '');
 
         if (empty($name)) {
-            $io->out('Choose a model to bake from the following:');
+            $this->io->out('Choose a model to bake from the following:');
             foreach ($this->listUnskipped() as $collection) {
-                $io->out('- ' . $this->_camelize($collection));
+                $this->io->out('- ' . $this->camelize($collection));
             }
 
             return static::CODE_SUCCESS;
         }
 
-        $this->bake($this->_camelize($name), $args, $io);
+        $this->bake($this->camelize($name), $this->args, $this->io);
 
         return static::CODE_SUCCESS;
     }
@@ -341,12 +341,12 @@ class MongoModelCommand extends BakeCommand
                 continue;
             }
 
-            $alias = $this->_modelNameFromKey($fieldName);
+            $alias = $this->modelNameFromKey($fieldName);
             if ($alias === $model->getAlias()) {
                 continue;
             }
 
-            $className = $this->_camelize($targetCollection);
+            $className = $this->camelize($targetCollection);
             $assoc = [
                 'alias' => $alias,
                 'foreignKey' => $fieldName,
@@ -430,7 +430,7 @@ class MongoModelCommand extends BakeCommand
 
         $primaryKey = $schema->primaryKey();
         $collectionName = $model->getCollection();
-        $foreignKey = $this->_modelKey($collectionName);
+        $foreignKey = $this->modelKey($collectionName);
 
         foreach ($this->listAll() as $otherCollectionName) {
             if ($this->isPossibleBelongsToManyRelation($collectionName, $otherCollectionName)) {
@@ -460,7 +460,7 @@ class MongoModelCommand extends BakeCommand
                 }
 
                 $associations[$type][] = [
-                    'alias' => $this->_camelize($otherCollectionName),
+                    'alias' => $this->camelize($otherCollectionName),
                     'foreignKey' => $fieldName,
                 ];
             }
@@ -505,7 +505,7 @@ class MongoModelCommand extends BakeCommand
      */
     public function findBelongsToMany(BaseCollection $model, string $collectionName, array $associations): array
     {
-        $foreignKey = $this->_modelKey($collectionName);
+        $foreignKey = $this->modelKey($collectionName);
         $collections = $this->listAll();
 
         foreach ($collections as $otherCollectionName) {
@@ -527,11 +527,11 @@ class MongoModelCommand extends BakeCommand
                 continue;
             }
 
-            $habtmName = $this->_camelize($assocCollection);
+            $habtmName = $this->camelize($assocCollection);
             $associations['belongsToMany'][] = [
                 'alias' => $habtmName,
                 'foreignKey' => $foreignKey,
-                'targetForeignKey' => $this->_modelKey($habtmName),
+                'targetForeignKey' => $this->modelKey($habtmName),
                 'joinCollection' => $otherCollectionName,
             ];
         }
@@ -679,7 +679,7 @@ class MongoModelCommand extends BakeCommand
 
         $namespace = Configure::read('App.namespace');
         if ($this->plugin) {
-            $namespace = $this->_pluginNamespace($this->plugin);
+            $namespace = $this->pluginNamespace($this->plugin);
         }
 
         $alias = Inflector::singularize($target->getAlias());
@@ -1014,10 +1014,10 @@ class MongoModelCommand extends BakeCommand
 
         $namespace = Configure::read('App.namespace');
         if ($this->plugin) {
-            $namespace = $this->_pluginNamespace($this->plugin);
+            $namespace = $this->pluginNamespace($this->plugin);
         }
 
-        $path = $this->getPath($args);
+        $path = $this->getPath();
         $filename = $path . 'Collection' . DS . $name . 'Collection.php';
 
         $documentClass = sprintf('%s\Model\Document\%s', $namespace, Inflector::singularize($name));
@@ -1040,7 +1040,7 @@ class MongoModelCommand extends BakeCommand
         $this->writeFile($io, $filename, $contents, $this->force);
 
         $emptyFile = $path . 'Collection' . DS . '.gitkeep';
-        $this->deleteEmptyFile($emptyFile, $io);
+        $this->deleteEmptyFile($emptyFile);
     }
 
     /**
@@ -1063,10 +1063,10 @@ class MongoModelCommand extends BakeCommand
 
         $namespace = Configure::read('App.namespace');
         if ($this->plugin) {
-            $namespace = $this->_pluginNamespace($this->plugin);
+            $namespace = $this->pluginNamespace($this->plugin);
         }
 
-        $path = $this->getPath($args);
+        $path = $this->getPath();
         $filename = $path . 'Document' . DS . $name . '.php';
 
         $collectionName = $model->getCollection();
@@ -1142,7 +1142,7 @@ class MongoModelCommand extends BakeCommand
         $this->bakeEmbeddedDocuments($name, $fields, $args, $io);
 
         $emptyFile = $path . 'Document' . DS . '.gitkeep';
-        $this->deleteEmptyFile($emptyFile, $io);
+        $this->deleteEmptyFile($emptyFile);
     }
 
     /**
@@ -1217,12 +1217,12 @@ class MongoModelCommand extends BakeCommand
             $embeddedName = (string)$field['embeddedClass'];
             $io->out("\n" . sprintf('Baking embedded document class for %s...', $embeddedName));
 
-            $path = $this->getPath($args);
+            $path = $this->getPath();
             $filename = $path . 'Document' . DS . $embeddedName . '.php';
 
             $namespace = Configure::read('App.namespace');
             if ($this->plugin) {
-                $namespace = $this->_pluginNamespace($this->plugin);
+                $namespace = $this->pluginNamespace($this->plugin);
             }
 
             $fields2 = [];
@@ -1306,7 +1306,9 @@ class MongoModelCommand extends BakeCommand
             ['collection' => $useCollection] + $args->getOptions(),
             ['name'],
         );
-        $command->execute($fixtureArgs, $io);
+        $command->setArgs($fixtureArgs);
+        $command->setIo($io);
+        $command->execute();
     }
 
     /**
@@ -1329,7 +1331,9 @@ class MongoModelCommand extends BakeCommand
             $args->getOptions(),
             ['type', 'name'],
         );
-        $command->execute($testArgs, $io);
+        $command->setArgs($testArgs);
+        $command->setIo($io);
+        $command->execute();
     }
 
     /**
@@ -1495,7 +1499,7 @@ class MongoModelCommand extends BakeCommand
             foreach ($associationsPerType as $k => $association) {
                 $alias = $association['alias'];
                 if (in_array($alias, $existing, true)) {
-                    $alias = $this->_modelNameFromKey((string)$association['foreignKey']);
+                    $alias = $this->modelNameFromKey((string)$association['foreignKey']);
                 }
 
                 $existing[] = $alias;
@@ -1530,7 +1534,7 @@ class MongoModelCommand extends BakeCommand
     #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        $parser = $this->_setCommonOptions($parser);
+        $parser = $this->setCommonOptions($parser);
         $parser->addOption('connection', [
             'default' => 'mongo',
             'help' => 'The datasource connection to get data from.',

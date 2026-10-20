@@ -132,7 +132,7 @@ class MongoCacheEngine extends CacheEngine
     #[Override]
     public function init(array $config = []): bool
     {
-        $this->_defaultConfig = $this->defaultConfig;
+        $this->defaultConfig = $this->defaultConfig;
 
         parent::init($config);
 
@@ -198,10 +198,10 @@ class MongoCacheEngine extends CacheEngine
      */
     public function set(string $key, mixed $value, DateInterval|int|null $ttl = null): bool
     {
-        $storageKey = $this->_key($key);
+        $storageKey = $this->key($key);
         $stored = $this->serialize($value);
         $duration = $this->duration($ttl);
-        $this->_eventClass = CacheBeforeSetEvent::class;
+        $this->eventClass = CacheBeforeSetEvent::class;
         $this->dispatchEvent(CacheBeforeSetEvent::NAME, [
             'key' => $storageKey, 'value' => $stored, 'ttl' => $duration,
         ]);
@@ -217,7 +217,7 @@ class MongoCacheEngine extends CacheEngine
             ->execute();
         $success = (int)$result > 0;
 
-        $this->_eventClass = CacheAfterSetEvent::class;
+        $this->eventClass = CacheAfterSetEvent::class;
         $this->dispatchEvent(CacheAfterSetEvent::NAME, [
             'key' => $storageKey, 'value' => $stored, 'success' => $success, 'ttl' => $duration,
         ]);
@@ -240,11 +240,11 @@ class MongoCacheEngine extends CacheEngine
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        $storageKey = $this->_key($key);
-        $this->_eventClass = CacheBeforeGetEvent::class;
+        $storageKey = $this->key($key);
+        $this->eventClass = CacheBeforeGetEvent::class;
         $this->dispatchEvent(CacheBeforeGetEvent::NAME, ['key' => $storageKey, 'default' => $default]);
 
-        $this->_eventClass = CacheAfterGetEvent::class;
+        $this->eventClass = CacheAfterGetEvent::class;
 
         $found = $this->connection
             ->selectQuery(['value', 'expires_at'], $this->collectionName)
@@ -297,11 +297,11 @@ class MongoCacheEngine extends CacheEngine
     #[Override]
     public function add(string $key, mixed $value): bool
     {
-        $storageKey = $this->_key($key);
+        $storageKey = $this->key($key);
         $duration = (int)$this->getConfig('duration');
         $stored = $this->serialize($value);
 
-        $this->_eventClass = CacheBeforeAddEvent::class;
+        $this->eventClass = CacheBeforeAddEvent::class;
         $this->dispatchEvent(CacheBeforeAddEvent::NAME, [
             'key' => $storageKey, 'value' => $value, 'ttl' => $duration,
         ]);
@@ -323,7 +323,7 @@ class MongoCacheEngine extends CacheEngine
             ->execute();
         $success = (int)$result > 0;
 
-        $this->_eventClass = CacheAfterAddEvent::class;
+        $this->eventClass = CacheAfterAddEvent::class;
         $this->dispatchEvent(CacheAfterAddEvent::NAME, [
             'key' => $storageKey, 'value' => $value, 'success' => $success, 'ttl' => $duration,
         ]);
@@ -347,13 +347,13 @@ class MongoCacheEngine extends CacheEngine
      */
     public function increment(string $key, int $offset = 1): int|false
     {
-        $storageKey = $this->_key($key);
-        $this->_eventClass = CacheBeforeIncrementEvent::class;
+        $storageKey = $this->key($key);
+        $this->eventClass = CacheBeforeIncrementEvent::class;
         $this->dispatchEvent(CacheBeforeIncrementEvent::NAME, ['key' => $storageKey, 'offset' => $offset]);
 
         $value = $this->adjust($storageKey, $offset);
 
-        $this->_eventClass = CacheAfterIncrementEvent::class;
+        $this->eventClass = CacheAfterIncrementEvent::class;
         $this->dispatchEvent(CacheAfterIncrementEvent::NAME, [
             'key' => $storageKey, 'offset' => $offset, 'success' => $value !== false, 'value' => $value,
         ]);
@@ -373,13 +373,13 @@ class MongoCacheEngine extends CacheEngine
      */
     public function decrement(string $key, int $offset = 1): int|false
     {
-        $storageKey = $this->_key($key);
-        $this->_eventClass = CacheBeforeDecrementEvent::class;
+        $storageKey = $this->key($key);
+        $this->eventClass = CacheBeforeDecrementEvent::class;
         $this->dispatchEvent(CacheBeforeDecrementEvent::NAME, ['key' => $storageKey, 'offset' => $offset]);
 
         $value = $this->adjust($storageKey, -$offset);
 
-        $this->_eventClass = CacheAfterDecrementEvent::class;
+        $this->eventClass = CacheAfterDecrementEvent::class;
         $this->dispatchEvent(CacheAfterDecrementEvent::NAME, [
             'key' => $storageKey, 'offset' => $offset, 'success' => $value !== false, 'value' => $value,
         ]);
@@ -395,8 +395,8 @@ class MongoCacheEngine extends CacheEngine
      */
     public function delete(string $key): bool
     {
-        $storageKey = $this->_key($key);
-        $this->_eventClass = CacheBeforeDeleteEvent::class;
+        $storageKey = $this->key($key);
+        $this->eventClass = CacheBeforeDeleteEvent::class;
         $this->dispatchEvent(CacheBeforeDeleteEvent::NAME, ['key' => $storageKey]);
 
         $result = $this->connection->deleteQuery()
@@ -405,7 +405,7 @@ class MongoCacheEngine extends CacheEngine
             ->execute();
         $success = (int)$result > 0;
 
-        $this->_eventClass = CacheAfterDeleteEvent::class;
+        $this->eventClass = CacheAfterDeleteEvent::class;
         $this->dispatchEvent(CacheAfterDeleteEvent::NAME, ['key' => $storageKey, 'success' => $success]);
 
         return $success;
@@ -426,7 +426,7 @@ class MongoCacheEngine extends CacheEngine
             ->delete($this->collectionName)
             ->where(['_id' => ['$regex' => '^' . preg_quote($prefix, '/')]], self::KEY_TYPES)
             ->execute();
-        $this->_eventClass = CacheClearedEvent::class;
+        $this->eventClass = CacheClearedEvent::class;
         $this->dispatchEvent(CacheClearedEvent::NAME);
 
         return true;
@@ -474,7 +474,7 @@ class MongoCacheEngine extends CacheEngine
             ->where(['_id' => $this->getConfig('prefix') . $group], self::KEY_TYPES)
             ->upsert()
             ->execute();
-        $this->_eventClass = CacheGroupClearEvent::class;
+        $this->eventClass = CacheGroupClearEvent::class;
         $this->dispatchEvent(CacheGroupClearEvent::NAME, ['group' => $group]);
 
         return true;
@@ -494,7 +494,7 @@ class MongoCacheEngine extends CacheEngine
         $result = $this->connection->updateQuery()
             ->update($this->collectionName)
             ->set(['expires_at' => $this->expiry($seconds)])
-            ->where(['_id' => $this->_key($key), 'expires_at >' => $this->now()], self::KEY_TYPES)
+            ->where(['_id' => $this->key($key), 'expires_at >' => $this->now()], self::KEY_TYPES)
             ->execute();
 
         return (int)$result > 0;

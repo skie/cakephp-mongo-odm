@@ -64,27 +64,24 @@ class DumpCommand extends Command
      * @param \Cake\Console\Arguments $args The source arguments.
      * @return list<string>
      */
-    public static function extractArgs(Arguments $args): array
+    public static function extractArgs(): array
     {
         $newArgs = [];
-        $connection = $args->getOption('connection');
+        $connection = $this->args->getOption('connection');
         if (is_string($connection) && $connection !== '') {
             $newArgs[] = '-c';
             $newArgs[] = $connection;
         }
-
-        $plugin = $args->getOption('plugin');
+        $plugin = $this->args->getOption('plugin');
         if (is_string($plugin) && $plugin !== '') {
             $newArgs[] = '-p';
             $newArgs[] = $plugin;
         }
-
-        $source = $args->getOption('source');
+        $source = $this->args->getOption('source');
         if (is_string($source) && $source !== '') {
             $newArgs[] = '-s';
             $newArgs[] = $source;
         }
-
         return $newArgs;
     }
 
@@ -127,9 +124,9 @@ class DumpCommand extends Command
      * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $connectionName = (string)$args->getOption('connection');
+        $connectionName = (string)$this->args->getOption('connection');
         $connection = ConnectionManager::get($connectionName);
         if (!$connection instanceof Connection) {
             throw new RuntimeException(sprintf(
@@ -138,18 +135,13 @@ class DumpCommand extends Command
                 Connection::class,
             ));
         }
-
         $dumper = new SchemaDumper($connection);
         $schema = $dumper->dumpAll();
-
-        $file = $this->dumpPath($args);
-
+        $file = $this->dumpPath();
         if (file_put_contents($file, serialize($schema)) === false) {
             throw new RuntimeException(sprintf('Could not write schema dump to `%s`.', $file));
         }
-
-        $io->success(sprintf('Dumped schema for %d collections to `%s`.', count($schema), $file));
-
+        $this->io->success(sprintf('Dumped schema for %d collections to `%s`.', count($schema), $file));
         return self::CODE_SUCCESS;
     }
 
@@ -159,20 +151,18 @@ class DumpCommand extends Command
      * @param \Cake\Console\Arguments $args The command arguments
      * @return string The dump file path
      */
-    protected function dumpPath(Arguments $args): string
+    protected function dumpPath(): string
     {
-        $explicit = $args->getOption('path');
+        $explicit = $this->args->getOption('path');
         if (is_string($explicit)) {
             return $explicit;
         }
-
         $factory = new ManagerFactory([
-            'plugin' => $args->getOption('plugin'),
-            'source' => $args->getOption('source'),
-            'connection' => (string)$args->getOption('connection'),
+            'plugin' => $this->args->getOption('plugin'),
+            'source' => $this->args->getOption('source'),
+            'connection' => (string)$this->args->getOption('connection'),
         ]);
         $config = $factory->createConfig();
-
         return $config->getMigrationPath() . DIRECTORY_SEPARATOR . self::DUMP_FILE;
     }
 }

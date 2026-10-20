@@ -11,8 +11,6 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Command\Bake;
 
 use Bake\Command\SimpleBakeCommand;
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Utility\Inflector;
 use InvalidArgumentException;
@@ -74,16 +72,15 @@ class MongoEnumCommand extends SimpleBakeCommand
     /**
      * Get template data.
      *
-     * @param \Cake\Console\Arguments $arguments The arguments for the command.
      * @return array<string, mixed>
      */
     #[Override]
-    public function templateData(Arguments $arguments): array
+    public function templateData(): array
     {
-        $cases = $this->parseCases($arguments->getArgument('cases') ?? '', (bool)$arguments->getOption('int'));
+        $cases = $this->parseCases($this->args->getArgument('cases') ?? '', (bool)$this->args->getOption('int'));
         $isOfTypeInt = $this->isOfTypeInt($cases);
         $backingType = $isOfTypeInt ? 'int' : 'string';
-        if ($arguments->getOption('int')) {
+        if ($this->args->getOption('int')) {
             if ($cases && !$isOfTypeInt) {
                 throw new InvalidArgumentException('Cases do not match requested `int` backing type.');
             }
@@ -91,7 +88,7 @@ class MongoEnumCommand extends SimpleBakeCommand
             $backingType = 'int';
         }
 
-        $data = parent::templateData($arguments);
+        $data = parent::templateData();
         $data['backingType'] = $backingType;
         $data['cases'] = $this->formatCases($cases);
 
@@ -165,16 +162,14 @@ class MongoEnumCommand extends SimpleBakeCommand
      * Generate a class stub.
      *
      * @param string $name The class name.
-     * @param \Cake\Console\Arguments $args The console arguments.
-     * @param \Cake\Console\ConsoleIo $io The console io.
      * @return void
      */
     #[Override]
-    protected function bake(string $name, Arguments $args, ConsoleIo $io): void
+    protected function bake(string $name): void
     {
-        parent::bake($name, $args, $io);
+        parent::bake($name);
 
-        $path = $this->getPath($args);
+        $path = $this->getPath();
         $filename = $path . $name . '.php';
 
         if (file_exists($filename)) {
@@ -185,23 +180,21 @@ class MongoEnumCommand extends SimpleBakeCommand
     /**
      * Execute the command without generating a test skeleton.
      *
-     * @param \Cake\Console\Arguments $args The command arguments.
-     * @param \Cake\Console\ConsoleIo $io The console io.
      * @return int|null The exit code or null for success.
      */
     #[Override]
-    public function execute(Arguments $args, ConsoleIo $io): ?int
+    public function execute(): ?int
     {
-        $this->extractCommonProperties($args);
-        $name = $args->getArgumentAt(0);
+        $this->extractCommonProperties($this->args);
+        $name = $this->args->getArgumentAt(0);
         if (empty($name)) {
-            $io->error('You must provide a name to bake a ' . $this->name());
+            $this->io->error('You must provide a name to bake a ' . $this->name());
             $this->abort();
         }
 
-        $name = $this->_getName($name);
+        $name = $this->getNameWithoutPrefix($name);
         $name = Inflector::camelize($name);
-        $this->bake($name, $args, $io);
+        $this->bake($name);
 
         return static::CODE_SUCCESS;
     }
@@ -212,7 +205,7 @@ class MongoEnumCommand extends SimpleBakeCommand
     #[Override]
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        $parser = $this->_setCommonOptions($parser);
+        $parser = $this->setCommonOptions($parser);
 
         $parser->setDescription(
             'Bake backed enums for use in the Mongo ODM.',
