@@ -592,9 +592,7 @@ class CollectionSchema implements CollectionSchemaInterface
      */
     public function setFieldType(string $name, string $type): static
     {
-        if (!isset($this->fields[$name])) {
-            $this->fields[$name] = Field::fromAttributes($name, 'string');
-        }
+        $this->fields[$name] ??= Field::fromAttributes($name, 'string');
 
         $this->fields[$name]->setType($type);
         $this->updateTypeMap();
@@ -649,9 +647,7 @@ class CollectionSchema implements CollectionSchemaInterface
 
         $this->autoInferTypes();
 
-        if (!isset($this->typeMap['_id'])) {
-            $this->typeMap['_id'] = 'objectid';
-        }
+        $this->typeMap['_id'] ??= 'objectid';
     }
 
     /**

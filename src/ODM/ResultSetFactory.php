@@ -203,9 +203,7 @@ class ResultSetFactory
     protected function normalizeDtoRow(array $row, string $dtoClass): array
     {
         static $maps = [];
-        if (!isset($maps[$dtoClass])) {
-            $maps[$dtoClass] = DtoSchemaReader::paramNameMap($dtoClass);
-        }
+        $maps[$dtoClass] ??= DtoSchemaReader::paramNameMap($dtoClass);
 
         foreach ($maps[$dtoClass] as $field => $param) {
             if (array_key_exists($field, $row) && !array_key_exists($param, $row)) {

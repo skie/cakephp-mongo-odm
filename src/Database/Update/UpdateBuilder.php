@@ -32,9 +32,7 @@ class UpdateBuilder
      */
     public function set(array $fields)
     {
-        if (!isset($this->_updates['$set'])) {
-            $this->_updates['$set'] = [];
-        }
+        $this->_updates['$set'] ??= [];
 
         $this->_updates['$set'] = array_merge(
             $this->_updates['$set'],
@@ -52,9 +50,7 @@ class UpdateBuilder
      */
     public function inc(array $fields)
     {
-        if (!isset($this->_updates['$inc'])) {
-            $this->_updates['$inc'] = [];
-        }
+        $this->_updates['$inc'] ??= [];
 
         $this->_updates['$inc'] = array_merge(
             $this->_updates['$inc'],
@@ -74,9 +70,7 @@ class UpdateBuilder
      */
     public function push(string $field, mixed $value, array $options = [])
     {
-        if (!isset($this->_updates['$push'])) {
-            $this->_updates['$push'] = [];
-        }
+        $this->_updates['$push'] ??= [];
 
         if ($options !== []) {
             $value = ['$each' => (array)$value] + $options;
@@ -96,9 +90,7 @@ class UpdateBuilder
      */
     public function pull(string $field, mixed $value)
     {
-        if (!isset($this->_updates['$pull'])) {
-            $this->_updates['$pull'] = [];
-        }
+        $this->_updates['$pull'] ??= [];
 
         $this->_updates['$pull'][$field] = $value;
 
@@ -114,9 +106,7 @@ class UpdateBuilder
      */
     public function addToSet(string $field, mixed $value)
     {
-        if (!isset($this->_updates['$addToSet'])) {
-            $this->_updates['$addToSet'] = [];
-        }
+        $this->_updates['$addToSet'] ??= [];
 
         $this->_updates['$addToSet'][$field] = $value;
 
@@ -131,9 +121,7 @@ class UpdateBuilder
      */
     public function unset(array $fields)
     {
-        if (!isset($this->_updates['$unset'])) {
-            $this->_updates['$unset'] = [];
-        }
+        $this->_updates['$unset'] ??= [];
 
         foreach ($fields as $field) {
             $this->_updates['$unset'][$field] = '';
@@ -150,9 +138,7 @@ class UpdateBuilder
      */
     public function pop(array $fields)
     {
-        if (!isset($this->_updates['$pop'])) {
-            $this->_updates['$pop'] = [];
-        }
+        $this->_updates['$pop'] ??= [];
 
         $this->_updates['$pop'] = array_merge(
             $this->_updates['$pop'],
@@ -170,9 +156,7 @@ class UpdateBuilder
      */
     public function mul(array $fields)
     {
-        if (!isset($this->_updates['$mul'])) {
-            $this->_updates['$mul'] = [];
-        }
+        $this->_updates['$mul'] ??= [];
 
         $this->_updates['$mul'] = array_merge(
             $this->_updates['$mul'],
@@ -190,9 +174,7 @@ class UpdateBuilder
      */
     public function min(array $fields)
     {
-        if (!isset($this->_updates['$min'])) {
-            $this->_updates['$min'] = [];
-        }
+        $this->_updates['$min'] ??= [];
 
         $this->_updates['$min'] = array_merge(
             $this->_updates['$min'],
@@ -210,9 +192,7 @@ class UpdateBuilder
      */
     public function max(array $fields)
     {
-        if (!isset($this->_updates['$max'])) {
-            $this->_updates['$max'] = [];
-        }
+        $this->_updates['$max'] ??= [];
 
         $this->_updates['$max'] = array_merge(
             $this->_updates['$max'],
@@ -231,9 +211,7 @@ class UpdateBuilder
      */
     public function currentDate(array|string $fields, bool $asDate = true)
     {
-        if (!isset($this->_updates['$currentDate'])) {
-            $this->_updates['$currentDate'] = [];
-        }
+        $this->_updates['$currentDate'] ??= [];
 
         $fields = is_array($fields) ? $fields : [$fields];
         foreach ($fields as $field) {
@@ -252,9 +230,7 @@ class UpdateBuilder
      */
     public function rename(string $oldName, ?string $newName)
     {
-        if (!isset($this->_updates['$rename'])) {
-            $this->_updates['$rename'] = [];
-        }
+        $this->_updates['$rename'] ??= [];
 
         $this->_updates['$rename'][$oldName] = $newName;
 
@@ -269,9 +245,7 @@ class UpdateBuilder
      */
     public function setOnInsert(array $fields)
     {
-        if (!isset($this->_updates['$setOnInsert'])) {
-            $this->_updates['$setOnInsert'] = [];
-        }
+        $this->_updates['$setOnInsert'] ??= [];
 
         $this->_updates['$setOnInsert'] = array_merge(
             $this->_updates['$setOnInsert'],
@@ -289,9 +263,7 @@ class UpdateBuilder
      */
     public function bit(array $fields)
     {
-        if (!isset($this->_updates['$bit'])) {
-            $this->_updates['$bit'] = [];
-        }
+        $this->_updates['$bit'] ??= [];
 
         $this->_updates['$bit'] = array_merge_recursive(
             $this->_updates['$bit'],

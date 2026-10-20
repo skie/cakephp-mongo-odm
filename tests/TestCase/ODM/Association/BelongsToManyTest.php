@@ -88,11 +88,6 @@ class BelongsToManyTest extends TestCase
         ]);
     }
 
-    protected function tearDown(): void
-    {
-        parent::tearDown();
-    }
-
     /**
      * Tests setForeignKey()
      */

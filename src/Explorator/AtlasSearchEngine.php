@@ -11,9 +11,9 @@ use Cake\ORM\ResultSet;
 use Cake\ORM\Table;
 use Closure;
 use Crustum\Explorator\Builder;
-use Crustum\Explorator\Engines\Engine;
+use Crustum\Explorator\Engine\Engine;
 use Crustum\Explorator\Exception\ExploratorException;
-use Crustum\Explorator\Job\RemovableExploratorCollection;
+use Crustum\Explorator\Support\RemoveableExploratorCollection;
 use Crustum\Mongo\Database\Aggregation\AggregationBuilder;
 use Crustum\Mongo\Database\Aggregation\SearchMetaHelper;
 use Crustum\Mongo\Database\Aggregation\SearchSpec;
@@ -174,16 +174,15 @@ class AtlasSearchEngine extends Engine
      * Remove the given entities from the index.
      *
      * Explorator core passes either entities or a
-     * `RemovableExploratorCollection` queue payload (rows shaped
-     * `array{source: string, id: mixed}`), mirroring Laravel's
-     * `RemovableScoutCollection` branch.
+     * `RemoveableExploratorCollection` queue payload (rows shaped
+     * `array{source: string, id: mixed}`).
      *
-     * @param \Crustum\Explorator\Job\RemovableExploratorCollection|iterable<\Cake\Datasource\EntityInterface> $entities Entities to remove
+     * @param \Crustum\Explorator\Support\RemoveableExploratorCollection|iterable<\Cake\Datasource\EntityInterface> $entities Entities to remove
      */
     #[Override]
     public function delete(iterable $entities): void
     {
-        if ($entities instanceof RemovableExploratorCollection) {
+        if ($entities instanceof RemoveableExploratorCollection) {
             $rows = $entities->toList();
             if ($rows === []) {
                 return;
@@ -277,15 +276,19 @@ class AtlasSearchEngine extends Engine
             return ['results' => array_values($docs), 'total' => count($docs)];
         }
 
-        $should = [
-            SearchSpec::text($builder->query, ['wildcard' => '*'], [
-                'fuzzy' => ['maxEdits' => 2],
-                'score' => ['boost' => ['value' => 5]],
-            ]),
-            SearchSpec::wildcard($builder->query . '*', ['wildcard' => '*'], [
-                'allowAnalyzedField' => true,
-            ]),
-        ];
+        $query = $builder->query ?? '';
+        $should = [];
+        if ($query !== '') {
+            $should = [
+                SearchSpec::text($query, ['wildcard' => '*'], [
+                    'fuzzy' => ['maxEdits' => 2],
+                    'score' => ['boost' => ['value' => 5]],
+                ]),
+                SearchSpec::wildcard($query . '*', ['wildcard' => '*'], [
+                    'allowAnalyzedField' => true,
+                ]),
+            ];
+        }
 
         $filter = [];
         foreach ($builder->wheres as $where) {
@@ -311,7 +314,7 @@ class AtlasSearchEngine extends Engine
             mustNot: $mustNot,
             should: $should,
             filter: $filter,
-            options: ['minimumShouldMatch' => 1],
+            options: $should === [] ? [] : ['minimumShouldMatch' => 1],
         );
 
         $sort = [];

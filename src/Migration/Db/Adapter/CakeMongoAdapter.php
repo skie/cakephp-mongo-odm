@@ -363,9 +363,7 @@ class CakeMongoAdapter implements AdapterInterface
      */
     public function hasTransactions(): bool
     {
-        if ($this->transactions === null) {
-            $this->transactions = $this->connection->supportsTransactions();
-        }
+        $this->transactions ??= $this->connection->supportsTransactions();
 
         return $this->transactions;
     }

@@ -78,11 +78,9 @@ class CollectionLocator extends AbstractLocator implements LocatorInterface
      */
     public function __construct(?array $locations = null, ?QueryFactory $queryFactory = null)
     {
-        if ($locations === null) {
-            $locations = [
-                'Model/Collection',
-            ];
-        }
+        $locations ??= [
+            'Model/Collection',
+        ];
 
         foreach ($locations as $location) {
             $this->addLocation($location);

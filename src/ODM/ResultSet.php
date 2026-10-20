@@ -127,7 +127,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
 
         $result = $this->getInnerIterator()->current();
 
-        if (!$this->query || !$this->query->isHydrationEnabled() || $this->query->isDtoProjectionEnabled()) {
+        if (!$this->query instanceof SelectQuery || !$this->query->isHydrationEnabled() || $this->query->isDtoProjectionEnabled()) {
             if (is_array($result) || $result instanceof BSONDocument) {
                 $data = $this->convertRow((array)$result);
                 $data = $this->deconstructBelongsToMany($data);

@@ -371,11 +371,9 @@ abstract class Association
      */
     public function getBindingKey(): string|array
     {
-        if ($this->bindingKey === null) {
-            $this->bindingKey = $this->isOwningSide() ?
-                $this->getSource()->getPrimaryKey() :
-                $this->getTarget()->getPrimaryKey();
-        }
+        $this->bindingKey ??= $this->isOwningSide() ?
+            $this->getSource()->getPrimaryKey() :
+            $this->getTarget()->getPrimaryKey();
 
         return $this->bindingKey;
     }
@@ -1284,13 +1282,13 @@ abstract class Association
             $normalizedSort[$this->resolvePipelineField((string)$field)] = $direction;
         }
 
-        foreach ($normalizedSort as $key => $direction) {
+        foreach (array_keys($normalizedSort) as $key) {
             if (!array_key_exists($key, $projection)) {
                 return $normalizedSort;
             }
 
             $projected = $projection[$key];
-            if ($projected === 0 || $projected === false || $projected === '0') {
+            if (in_array($projected, [0, false, '0'], true)) {
                 return $normalizedSort;
             }
         }

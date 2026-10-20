@@ -1752,9 +1752,7 @@ class SelectQueryTest extends TestCase
             ->on('Collection.beforeFind', function (EventInterface $event, $query): void {
                 $query->contain([
                     'Tags' => [
-                        'queryBuilder' => function (SelectQuery $q) use ($query): SelectQuery {
-                            return $q->where([$query->getRepository()->getAlias() . '._id !=' => '___none___']);
-                        },
+                        'queryBuilder' => fn(SelectQuery $q): SelectQuery => $q->where([$query->getRepository()->getAlias() . '._id !=' => '___none___']),
                     ],
                 ]);
             });

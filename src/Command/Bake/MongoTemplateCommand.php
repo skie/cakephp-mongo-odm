@@ -318,9 +318,7 @@ class MongoTemplateCommand extends BakeCommand
      */
     public function getContent(Arguments $args, ConsoleIo $io, string $method, ?array $vars = null): string
     {
-        if ($vars === null) {
-            $vars = $this->loadModel($io);
-        }
+        $vars ??= $this->loadModel($io);
 
         if (empty($vars['primaryKey'])) {
             $io->error('Cannot generate views for models with no primary key');
@@ -367,9 +365,7 @@ class MongoTemplateCommand extends BakeCommand
         string|bool $content = '',
         ?string $outputFile = null,
     ): void {
-        if ($outputFile === null) {
-            $outputFile = $template;
-        }
+        $outputFile ??= $template;
 
         if ($content === true) {
             $content = $this->getContent($args, $io, $template);

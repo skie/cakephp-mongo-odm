@@ -12,7 +12,7 @@ use Cake\ORM\Table;
 use Cake\TestSuite\TestCase;
 use Crustum\Explorator\Builder;
 use Crustum\Explorator\EngineManager;
-use Crustum\Explorator\Job\RemovableExploratorCollection;
+use Crustum\Explorator\Support\RemoveableExploratorCollection;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Explorator\AtlasSearchEngine;
 use DateTimeImmutable;
@@ -378,7 +378,7 @@ class AtlasSearchEngineTest extends TestCase
 
         $engine = $this->makeEngine($collection);
         $engine->setTableLocator($this->locatorWith($this->makeTable()));
-        $engine->delete(RemovableExploratorCollection::fromEntities([
+        $engine->delete(RemoveableExploratorCollection::fromEntities([
             $this->makeEntity(['_id' => 'a9', 'title' => 'x']),
         ]));
 

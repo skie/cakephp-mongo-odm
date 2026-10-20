@@ -1605,13 +1605,11 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
         $query = $this->find($type, ...$args)->where($conditions);
 
         if ($cache !== null) {
-            if ($cacheKey === null) {
-                $cacheKey = sprintf(
-                    'get-%s-%s',
-                    $this->getCollection(),
-                    json_encode($primaryKey, JSON_THROW_ON_ERROR),
-                );
-            }
+            $cacheKey ??= sprintf(
+                'get-%s-%s',
+                $this->getCollection(),
+                json_encode($primaryKey, JSON_THROW_ON_ERROR),
+            );
 
             $query->cache($cacheKey, $cache);
         }
@@ -3197,9 +3195,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      */
     public function validateUnique(mixed $value, array $options = [], ?array $context = null): bool
     {
-        if ($context === null) {
-            $context = $options;
-        }
+        $context ??= $options;
 
         $document = new ($this->getDocumentClass())(
             $context['data'],

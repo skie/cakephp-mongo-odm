@@ -65,9 +65,7 @@ class Migrator
 
             $options[$i] = $migrationSet;
             $connectionName = $migrationSet['connection'];
-            if (!isset($connectionsList[$connectionName])) {
-                $connectionsList[$connectionName] = ['name' => $connectionName, 'skip' => $skip];
-            }
+            $connectionsList[$connectionName] ??= ['name' => $connectionName, 'skip' => $skip];
 
             $migrations = new Migrations();
             if (!isset($connectionsToDrop[$connectionName]) && $this->shouldDropCollections($migrations, $migrationSet)) {
