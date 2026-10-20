@@ -11,13 +11,15 @@
 > protection, `save()`/`saveOrFail()`/`saveMany()`, `findOrCreate()`,
 > `updateAll()` and bulk updates are all covered here.
 >
-> Every claim and code sample was checked against
-> `crustum/src/ODM/BaseCollection.php`, `crustum/src/ODM/Marshaller.php`,
-> `crustum/src/ODM/Association/BelongsToMany.php`,
-> `crustum/src/ODM/Association/HasMany.php` and
-> `tests/TestCase/ODM/BaseCollectionTest.php`. Before the `### PENDING` banner
-> is removed, the remaining samples must be run against a live test database
-> (see `docs/working-memory-docs/54-saving-data-diffs.md`).
+> Live verification (doc 52 B2, 2026-10-17): 75 fences, 63 generated tests —
+> 40 pass per-`uid`, 28 incomplete (controller/request context, reader-app
+> finders and classes), 7 fail — all fixture-schema gaps: `saving-associations`
+> chain (Companies/Employees/Addresses have no fixtures) and
+> `saving-additional-data-to-the-join-collection` (Students/Courses have no
+> fixtures). No src bugs on this page. Doc fixes landed: `get('...012')` →
+> first-article id (×2), `->toList()` → `->all()->toList()`. See
+> `docs/working-memory-docs/54-saving-data-diffs.md` §4. Banner stays until
+> the doc 44 §3 D05 row is marked DONE per §P4.
 
 `class` Crustum\Mongo\ODM\**BaseCollection**
 
@@ -54,7 +56,7 @@ Updating your data is achieved by using the `save()` method:
 
 ```php
 $articlesCollection = $this->fetchCollection('Articles');
-$article = $articlesCollection->get('000000000000000000000012'); // Return article with _id 0x...12
+$article = $articlesCollection->get('000000000000000000000001'); // Return first article
 
 $article->title = 'Crustum is THE best Mongo ODM!';
 $articlesCollection->save($article);
@@ -95,7 +97,7 @@ $tag1 = $articlesCollection->Tags->findByName('crustum')->first();
 $tag2 = $articlesCollection->Tags->newEmptyDocument();
 $tag2->name = 'awesome';
 
-$article = $articlesCollection->get('000000000000000000000012');
+$article = $articlesCollection->get('000000000000000000000001');
 $article->comments = [$firstComment, $secondComment];
 $article->tags = [$tag1, $tag2];
 
@@ -125,6 +127,7 @@ $tags = $articlesCollection
     ->Tags
     ->find()
     ->where(['name IN' => ['crustum', 'awesome']])
+    ->all()
     ->toList();
 
 $articlesCollection->Tags->unlink($article, $tags);

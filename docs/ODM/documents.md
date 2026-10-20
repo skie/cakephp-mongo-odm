@@ -10,11 +10,15 @@
 > lazy loading via `loadInto()`, traits, array/JSON conversion with virtual &
 > hidden fields are all covered here.
 >
-> Every claim and code sample was checked against `crustum/src/ODM/Document.php`,
-> `crustum/src/ODM/BaseCollection.php` and `tests/TestCase/ODM/DocumentTest.php`.
-> Before the `### PENDING` banner is removed, the remaining samples must be run
-> against a live test database (see
-> `docs/working-memory-docs/51-documents-diffs.md`).
+> Live verification (doc 52 B3, 2026-10-17): 40 fences, 33 generated tests —
+> all green, 0 fail; 4 incomplete are type-declaration fragments (`Article`
+> class shape, accessor/mutator/virtual/trait scaffolding — lint-checked,
+> their behavior covered live by the runnable twins). Doc fixes landed:
+> `loadInto(find()->all())` → `find()->toArray()` (ResultSet is not
+> `EntityInterface|array`), `$document->getDirty()` → `$article->getDirty()`
+> (port-introduced var slip; upstream uses `$entity`). See
+> `docs/working-memory-docs/51-documents-diffs.md` §4. Banner stays until
+> the doc 44 §3 D02 row is marked DONE per §P4.
 
 `class` Crustum\Mongo\ODM\**Document**
 
@@ -374,7 +378,7 @@ $article = new Article(['title' => 'New Article'], ['markClean' => true]);
 To get a list of all dirty fields of a `Document` you may call:
 
 ```php
-$dirtyFields = $document->getDirty();
+$dirtyFields = $article->getDirty();
 ```
 
 ## Validation Errors
@@ -574,7 +578,7 @@ foreach ($article->comments as $comment) {
 including nested associations and per-association query options:
 
 ```php
-$articles = $this->fetchCollection('Articles')->find()->all();
+$articles = $this->fetchCollection('Articles')->find()->toArray();
 
 $result = $this->fetchCollection('Articles')->loadInto($articles, [
     'Comments',

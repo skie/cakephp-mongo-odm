@@ -15,12 +15,10 @@ are a perfect fit for.
 
 > ### PENDING
 >
-> This page is ported from `docs/orm/behaviors.md`. The samples and claims below
-> are verified against `src/ODM/Behavior.php`, `src/ODM/BehaviorRegistry.php`,
-> `src/ODM/Behavior/` (`TimestampBehavior`, `TranslateBehavior`,
-> `CounterCacheBehavior`, `TreeBehavior`, `SoftDeleteBehavior`), and
-> `src/ODM/Marshaller.php`. Samples still need to run against a live
-> `test_mongo_db` before this banner is removed.
+> Live verification (doc 52 B4, 2026-10-18): 24 fences — 4 pass per-`uid`,
+> 20 incomplete (reader-defined behaviors/methods/finders, initialize
+> fragments), 0 fail. Banner stays until the doc 44 D08 row is marked DONE
+> per §P4.
 
 ## Using Behaviors
 

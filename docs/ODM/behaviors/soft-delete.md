@@ -9,10 +9,8 @@ description: "Soft-delete documents in the Crustum Mongo ODM: mark records as de
 
 > ### PENDING
 >
-> This behavior is ODM-specific — there is no `SoftDeleteBehavior` in the Cake
-> ORM cookbook. The examples below were written against
-> `src/ODM/Behavior/SoftDeleteBehavior.php` and have not been executed against a
-> live `test_mongo_db` yet — run them before removing this banner.
+> Live verification (doc 52 B4, 2026-10-18): 6 fences — 4 pass per-`uid`,
+> 2 incomplete (controller context), 0 fail. Banner stays per §P4.
 
 Sometimes you don't want to permanently delete documents. You may want to keep
 a record of the deletion (for auditing, "recycle bin" features, or to keep
@@ -44,7 +42,7 @@ And calling `delete()` on a document will no longer remove it — it will only
 set the `deleted_at` field to the current UTC time:
 
 ```php
-$article = $articles->get('64c7c2e3a1b2c3d4e5f6a7b8');
+$article = $articles->get('000000000000000000000001');
 $articles->delete($article); // sets deleted_at, the document stays in the collection
 ```
 
@@ -67,7 +65,7 @@ To permanently remove a document instead of soft-deleting it, pass the
 `forceDelete` option to `delete()`:
 
 ```php
-$article = $articles->get('64c7c2e3a1b2c3d4e5f6a7b8');
+$article = $articles->get('000000000000000000000001');
 $articles->delete($article, ['forceDelete' => true]);
 ```
 

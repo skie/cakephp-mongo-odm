@@ -9,10 +9,10 @@ description: "Store hierarchical data in the Crustum Mongo ODM: use TreeBehavior
 
 > ### PENDING
 >
-> The examples below are ported from the Cake ORM cookbook and rewritten for the
-> ODM's Ancestry Array storage model (verified against
-> `src/ODM/Behavior/TreeBehavior.php`). They have not been executed against a
-> live `test_mongo_db` yet — run them before removing this banner.
+> Live verification (doc 52 B4, 2026-10-18): 26 fences — 16 pass per-`uid`,
+> 8 incomplete (initialize config, view-helper output), 2 fail — both need
+> `ancestors`-populated rows (`node-level-depth#2`, `deleting-nodes#2`;
+> fixtures are behavior-unmanaged, B0-precedent gap). Banner stays per §P4.
 
 It's fairly common to want to store hierarchical data in a database
 collection. Examples of such data might be categories with unlimited
@@ -80,7 +80,7 @@ You can verify it works by getting any document from the collection and asking
 for the count of descendants it has:
 
 ```php
-$node = $categories->get('64c7c2e3a1b2c3d4e5f6a7b8');
+$node = $categories->get('000000000000000000000001');
 echo $categories->getBehavior('Tree')->childCount($node);
 ```
 
@@ -89,7 +89,7 @@ echo $categories->getBehavior('Tree')->childCount($node);
 Getting a flat list of the descendants for a node can be done with:
 
 ```php
-$descendants = $categories->find('children', for: '64c7c2e3a1b2c3d4e5f6a7b8');
+$descendants = $categories->find('children', for: '000000000000000000000001');
 
 foreach ($descendants as $category) {
     echo $category->name . "\n";
@@ -100,7 +100,7 @@ If you need to pass conditions you do so as per normal:
 
 ```php
 $descendants = $categories
-    ->find('children', for: '64c7c2e3a1b2c3d4e5f6a7b8')
+    ->find('children', for: '000000000000000000000001')
     ->where(['name LIKE' => '%Foo%'])
     ->all();
 
@@ -113,7 +113,7 @@ By default `children` returns the whole subtree below the node. If you only
 want the direct children, pass `direct: true`:
 
 ```php
-$directChildren = $categories->find('children', for: '64c7c2e3a1b2c3d4e5f6a7b8', direct: true);
+$directChildren = $categories->find('children', for: '000000000000000000000001', direct: true);
 ```
 
 If you instead need a threaded list, where children for each node are nested
@@ -121,7 +121,7 @@ in a hierarchy, you can stack the 'threaded' finder:
 
 ```php
 $children = $categories
-    ->find('children', for: '64c7c2e3a1b2c3d4e5f6a7b8')
+    ->find('children', for: '000000000000000000000001')
     ->find('threaded')
     ->toArray();
 
@@ -207,7 +207,7 @@ of the tree. This is useful, for example, for adding the breadcrumbs list for
 a menu structure:
 
 ```php
-$nodeId = '64c7c2e3a1b2c3d4e5f6a7b8';
+$nodeId = '000000000000000000000001';
 $crumbs = $categories->find('path', for: $nodeId)->all();
 
 foreach ($crumbs as $crumb) {
@@ -237,7 +237,7 @@ class CategoriesCollection extends Collection
 ```
 
 ```php
-$node = $categories->get('64c7c2e3a1b2c3d4e5f6a7b8');
+$node = $categories->get('000000000000000000000001');
 
 // Move the node so it shows up one position up when listing children.
 $categories->getBehavior('Tree')->moveUp($node);
@@ -366,8 +366,8 @@ nodes are placed in the tree are deduced from the `parent_id` field in each of
 your documents:
 
 ```php
-$aCategory = $categories->get('64c7c2e3a1b2c3d4e5f6a7b9');
-$aCategory->parent_id = '64c7c2e3a1b2c3d4e5f6a7b8';
+$aCategory = $categories->get('000000000000000000000004');
+$aCategory->parent_id = '000000000000000000000001';
 $categories->save($aCategory);
 ```
 
@@ -383,7 +383,7 @@ You can make a node into a root in the tree by setting the `parent_id` field to
 null:
 
 ```php
-$aCategory = $categories->get('64c7c2e3a1b2c3d4e5f6a7b9');
+$aCategory = $categories->get('000000000000000000000004');
 $aCategory->parent_id = null;
 $categories->save($aCategory);
 ```
@@ -396,7 +396,7 @@ Deleting a node and all its sub-tree (any children it may have at any depth in
 the tree) is trivial:
 
 ```php
-$aCategory = $categories->get('64c7c2e3a1b2c3d4e5f6a7b9');
+$aCategory = $categories->get('000000000000000000000004');
 $categories->delete($aCategory);
 ```
 
@@ -406,7 +406,7 @@ only delete one node and re-assign all children to the immediately superior
 parent node in the tree:
 
 ```php
-$aCategory = $categories->get('64c7c2e3a1b2c3d4e5f6a7b9');
+$aCategory = $categories->get('000000000000000000000004');
 $categories->getBehavior('Tree')->removeFromTree($aCategory);
 $categories->delete($aCategory);
 ```
@@ -418,7 +418,7 @@ the documents. This is important to note when looping through the various
 children of a node for conditional deletes:
 
 ```php
-$descendants = $teams->find('children', for: '64c7c2e3a1b2c3d4e5f6a7b8')->all();
+$descendants = $teams->find('children', for: '000000000000000000000001')->all();
 
 foreach ($descendants as $descendant) {
     $team = $teams->get($descendant->id); // search for the up-to-date document object

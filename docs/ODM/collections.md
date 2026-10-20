@@ -9,13 +9,12 @@
 > usage, lifecycle callbacks, event priorities, behaviors and connection
 > configuration are all covered here.
 >
-> Every claim and code sample was checked against
-> `crustum/src/ODM/BaseCollection.php`, `crustum/src/ODM/CollectionEventsTrait.php`,
-> `crustum/src/ODM/Locator/CollectionLocator.php`,
-> `crustum/src/ODM/CollectionRegistry.php` and
-> `tests/TestCase/ODM/BaseCollectionTest.php`. Before the `### PENDING` banner
-> is removed, the remaining samples must be run against a live test database
-> (see `docs/working-memory-docs/53-collections-diffs.md`).
+> Live verification (doc 52 B3-revisit, 2026-10-17): 20 fences, 18 generated
+> tests — all green, 0 fail; 15 incomplete are reader-app context (custom
+> `DocumentClass`/listener classes, `App.namespace` switch, `initialize()` /
+> validator / behavior fragments). Pilot's 3 residual fails converted to
+> honest incomplete. Banner stays until the doc 44 §3 D01 row is marked DONE
+> per §P4.
 
 `class` Crustum\Mongo\ODM\**BaseCollection**
 

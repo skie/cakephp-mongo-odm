@@ -8,11 +8,15 @@
 > association finders, association conventions, and eager loading are all
 > covered here.
 >
-> Every code sample was checked against `crustum/src/ODM`. The aggregation
-> pipelines shown are the shapes asserted by the ODM test-suite
-> (`EagerLoaderTest`, `HasOneTest`, `BelongsToTest`). Before the `### PENDING`
-> banner is removed, the remaining samples must be run against a live test
-> database.
+> Live verification (doc 52 B2, 2026-10-17): 47 fences, 39 generated tests —
+> 15 pass per-`uid`, 25 incomplete (initialize fragments, reader-app classes,
+> rule callbacks), 6 fail — all recorded gaps: `hasone#4` (no Addresses
+> fixture), `embed#4` chain (embedded round-trip persistence needs wired
+> embeds + data), `projected-reads#3–4` (embedded Addresses data absent);
+> 1 unexpected-pass = embedded `matching()` no-gap proof. Doc fixes landed:
+> `contain()`/`matching()`/`notMatching()` on embedded aliases
+> (`addresses` → `Addresses`, real tests use aliases). No src bugs on this
+> page. Banner stays until the doc 44 §3 D07 row is marked DONE per §P4.
 
 Defining relations between different objects in your application should be
 a natural process. For example, an article may have many comments, and belong to
@@ -942,7 +946,7 @@ Loading embedded associations does not add any queries: the data is already in
 the parent document, so `contain()` is effectively free:
 
 ```php
-$query = $users->find('all')->contain(['addresses', 'profile'])->all();
+$query = $users->find('all')->contain(['Addresses', 'Profile'])->all();
 foreach ($query as $user) {
     echo $user->addresses[0]->city;   // Document[] for embedMany
     echo $user->profile->city;        // Document|null for embedOne
@@ -964,8 +968,8 @@ $query = $users->find()->where([
 ]);
 
 // Existence filters via matching()/notMatching()
-$query = $users->find()->matching('addresses');
-$query = $users->find()->notMatching('addresses');
+$query = $users->find()->matching('Addresses');
+$query = $users->find()->notMatching('Addresses');
 ```
 
 `matching()` on an embedded association compiles to a plain `$match` on the

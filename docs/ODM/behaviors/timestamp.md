@@ -9,9 +9,8 @@ description: "Auto-update timestamps in the Crustum Mongo ODM: use TimestampBeha
 
 > ### PENDING
 >
-> The examples below are ported from the Cake ORM cookbook and verified against
-> `src/ODM/Behavior/TimestampBehavior.php`. They have not been executed against
-> a live `test_mongo_db` yet — run them before removing this banner.
+> Live verification (doc 52 B4, 2026-10-18): 5 fences — 3 pass per-`uid`,
+> 2 incomplete (controller context), 0 fail. Banner stays per §P4.
 
 The timestamp behavior allows your collection objects to update one or more
 timestamps on each model event. This is primarily used to populate data into

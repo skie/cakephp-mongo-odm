@@ -9,11 +9,9 @@ description: "Translate documents in the Crustum Mongo ODM: store multi-language
 
 > ### PENDING
 >
-> The examples below are ported from the Cake ORM cookbook and rewritten for the
-> ODM's two storage strategies (verified against
-> `src/ODM/Behavior/TranslateBehavior.php` and the translate test suites). They
-> have not been executed against a live `test_mongo_db` yet — run them before
-> removing this banner.
+> Live verification (doc 52 B4, 2026-10-18): 33 fences — 19 pass per-`uid`,
+> 14 incomplete (reader-defined validation sets/trait methods/fragments),
+> 0 fail. Banner stays per §P4.
 
 The Translate behavior allows you to create and retrieve translated copies
 of your documents in multiple languages.
@@ -45,7 +43,7 @@ for one locale:
 
 ```js
 // articles_translations
-{ "_id": ObjectId(...), "_shadow_id": "64c7c2e3a1b2c3d4e5f6a7b8", "locale": "es", "title": "Un Artículo", "body": "..." }
+{ "_id": ObjectId(...), "_shadow_id": "000000000000000000000001", "locale": "es", "title": "Un Artículo", "body": "..." }
 ```
 
 The shadow collection needs `_shadow_id` and `locale` fields, plus one field
@@ -77,7 +75,7 @@ embedded map:
 ```js
 // articles
 {
-  "_id": "64c7c2e3a1b2c3d4e5f6a7b8",
+  "_id": "000000000000000000000001",
   "title": "My First Article",
   "_translations": {
     "de_DE": { "title": "Mein erster Artikel" },
@@ -166,7 +164,7 @@ I18n::setLocale('es');
 Then, get an existing document:
 
 ```php
-$article = $articles->get('64c7c2e3a1b2c3d4e5f6a7b8');
+$article = $articles->get('000000000000000000000001');
 echo $article->title; // Echoes 'A title', not translated yet
 ```
 
@@ -180,7 +178,7 @@ $articles->save($article);
 You can try now getting your document again:
 
 ```php
-$article = $articles->get('64c7c2e3a1b2c3d4e5f6a7b8');
+$article = $articles->get('000000000000000000000001');
 echo $article->title; // Echoes 'Un Artículo', yay piece of cake!
 ```
 
@@ -241,7 +239,7 @@ I18n::setLocale('es');
 $data = $articles->find('list')->toArray();
 
 // Data will contain
-['64c7c2e3a1b2c3d4e5f6a7b8' => 'Mi primer artículo', ...]
+['000000000000000000000001' => 'Mi primer artículo', ...]
 
 // Change the locale to french for a single find call
 $data = $articles->find('list', locale: 'fr')->toArray();
@@ -364,7 +362,7 @@ I18n::setLocale('en'); // reset for illustration
 // specific locale.
 $articles->getBehavior('Translate')->setLocale('es');
 
-$article = $articles->get('64c7c2e3a1b2c3d4e5f6a7b8');
+$article = $articles->get('000000000000000000000001');
 echo $article->title; // Echo 'Un Artículo', yay piece of cake!
 ```
 
