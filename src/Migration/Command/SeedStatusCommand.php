@@ -11,8 +11,6 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration\Command;
 
 use Cake\Command\Command;
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Migration\ManagerFactory;
@@ -85,8 +83,6 @@ class SeedStatusCommand extends Command
     /**
      * Execute the command.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
     public function execute(): ?int
@@ -100,6 +96,7 @@ class SeedStatusCommand extends Command
         $config = $manager->getConfig();
         $this->io->verbose('<info>using connection</info> ' . $this->args->getOption('connection'));
         $this->io->verbose('<info>using paths</info> ' . $config->getSeedPath());
+
         $seeds = $manager->getSeeds();
         $adapter = $manager->getEnvironment()->getAdapter();
         $seedLog = $adapter->getSeedLog();
@@ -128,6 +125,7 @@ class SeedStatusCommand extends Command
                 'idempotent' => $seed->isIdempotent(),
             ];
         }
+
         $format = (string)$this->args->getOption('format');
         if ($format === 'json') {
             $json = json_encode($statuses, JSON_PRETTY_PRINT);
@@ -137,14 +135,17 @@ class SeedStatusCommand extends Command
 
             return self::CODE_SUCCESS;
         }
+
         if ($statuses === []) {
             $this->io->warning('No seeds found.');
 
             return self::CODE_SUCCESS;
         }
+
         $this->io->out('');
         $this->io->out('<info>Current seed execution status:</info>');
         $this->io->out('');
+
         $maxNameLength = max(array_map(fn(array $s): int => strlen($s['seedName']), $statuses));
         $maxPluginLength = max(array_map(fn(array $s): int => strlen($s['plugin'] ?? ''), $statuses));
         foreach ($statuses as $status) {
@@ -161,7 +162,9 @@ class SeedStatusCommand extends Command
                 $this->io->out(sprintf('  %s %s  %s%s', $statusText, $plugin, $seedName, $idempotent));
             }
         }
+
         $this->io->out('');
+
         return self::CODE_SUCCESS;
     }
 }

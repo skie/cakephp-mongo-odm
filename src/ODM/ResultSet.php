@@ -55,7 +55,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      *
      * @var array<string, array{instance: \Crustum\Mongo\ODM\Association, config: array<string, mixed>, nestKey: string, matching: bool}>
      */
-    protected array $_containMap = [];
+    protected array $containMap = [];
 
     /**
      * Hydrated rows cache keyed by iteration index.
@@ -83,7 +83,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
         parent::__construct(new BufferedIterator($items));
         $this->query = $query;
         if ($query instanceof SelectQuery) {
-            $this->_calculateAssociationMap($query);
+            $this->calculateAssociationMap($query);
         }
     }
 
@@ -96,7 +96,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
     public function setQuery(SelectQuery $query): void
     {
         $this->query = $query;
-        $this->_calculateAssociationMap($query);
+        $this->calculateAssociationMap($query);
     }
 
     /**
@@ -303,11 +303,11 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      * @param \Crustum\Mongo\ODM\Query\SelectQuery $query The query.
      * @return void
      */
-    protected function _calculateAssociationMap(SelectQuery $query): void
+    protected function calculateAssociationMap(SelectQuery $query): void
     {
         $repository = $query->getRepository();
         if (!$repository instanceof BaseCollection) {
-            $this->_containMap = [];
+            $this->containMap = [];
 
             return;
         }
@@ -326,7 +326,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
             ];
         }
 
-        $this->_containMap = $map;
+        $this->containMap = $map;
     }
 
     /**
@@ -371,7 +371,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
             }
         }
 
-        foreach ($this->_containMap as $assoc) {
+        foreach ($this->containMap as $assoc) {
             if (!empty($assoc['matching'])) {
                 continue;
             }
@@ -417,7 +417,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
             return $row;
         }
 
-        foreach ($this->_containMap as $assoc) {
+        foreach ($this->containMap as $assoc) {
             if (!empty($assoc['matching'])) {
                 continue;
             }
@@ -461,7 +461,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
         $results = [];
         $matching = [];
 
-        foreach ($this->_containMap as $assoc) {
+        foreach ($this->containMap as $assoc) {
             $instance = $assoc['instance'];
             $propertyName = $instance->getProperty();
 
@@ -540,7 +540,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
                 $junctionMap = [];
                 foreach ($junctionRows as $junctionRow) {
                     $junctionRow = (array)$junctionRow;
-                    $joinKey = (string)($junctionRow[$targetFk] ?? $junctionRow['_id'] ?? '');
+                    $joinKey = (string)($junctionRow[$targetFk ?? ''] ?? $junctionRow['_id'] ?? '');
                     if ($joinKey === '') {
                         continue;
                     }
@@ -665,7 +665,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      */
     protected function applyMatchingData(array $row): array
     {
-        foreach ($this->_containMap as $assoc) {
+        foreach ($this->containMap as $assoc) {
             if (empty($assoc['matching'])) {
                 continue;
             }
@@ -732,7 +732,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
                 $selected = null;
                 foreach ($junctionRows as $junctionRow) {
                     $junctionRow = (array)$junctionRow;
-                    if ($matchedId !== '' && (string)($junctionRow[$targetFk] ?? '') === $matchedId) {
+                    if ($matchedId !== '' && (string)($junctionRow[$targetFk ?? ''] ?? '') === $matchedId) {
                         $selected = $junctionRow;
                         break;
                     }
@@ -762,14 +762,14 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
     protected function dualMatchingProperties(): array
     {
         $matching = [];
-        foreach ($this->_containMap as $assoc) {
+        foreach ($this->containMap as $assoc) {
             if (!empty($assoc['matching'])) {
                 $matching[] = $assoc['instance']->getProperty();
             }
         }
 
         $dual = [];
-        foreach ($this->_containMap as $assoc) {
+        foreach ($this->containMap as $assoc) {
             if (empty($assoc['matching']) && in_array($assoc['instance']->getProperty(), $matching, true)) {
                 $dual[] = $assoc['instance']->getProperty();
             }
@@ -824,7 +824,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      */
     protected function deconstructBelongsToMany(array $row): array
     {
-        foreach ($this->_containMap as $assoc) {
+        foreach ($this->containMap as $assoc) {
             if (!empty($assoc['matching'])) {
                 continue;
             }
@@ -849,7 +849,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
             foreach ($junctionRows as $junctionRow) {
                 $junctionRow = $this->convertRowWith((array)$junctionRow, $junction);
                 unset($junctionRow['_id']);
-                $joinKey = (string)($junctionRow[$targetFk] ?? $junctionRow['_id'] ?? '');
+                $joinKey = (string)($junctionRow[$targetFk ?? ''] ?? $junctionRow['_id'] ?? '');
                 if ($joinKey === '') {
                     continue;
                 }

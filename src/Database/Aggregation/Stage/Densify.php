@@ -57,7 +57,7 @@ class Densify extends Stage
      * @param array<string, mixed> $range The range specification
      * @return $this
      */
-    public function range(array $range)
+    public function range(array $range): static
     {
         $this->range = $range;
 
@@ -70,7 +70,7 @@ class Densify extends Stage
      * @param array<string> $fields The fields to partition by
      * @return $this
      */
-    public function partitionByFields(array $fields)
+    public function partitionByFields(array $fields): static
     {
         $this->partitionByFields = $fields;
 

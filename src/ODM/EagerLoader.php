@@ -51,7 +51,7 @@ class EagerLoader
      *
      * @var \Crustum\Mongo\ODM\EagerLoader|null
      */
-    private ?EagerLoader $matching = null;
+    private ?self $matching = null;
 
     /**
      * Associations that require external queries.
@@ -193,7 +193,7 @@ class EagerLoader
      */
     public function getMatching(): array
     {
-        return $this->matching instanceof EagerLoader ? $this->matching->getContain() : [];
+        return $this->matching instanceof self ? $this->matching->getContain() : [];
     }
 
     /**
@@ -260,7 +260,7 @@ class EagerLoader
                 $this->dispatch($loadable, $query);
             }
 
-            if ($this->matching instanceof EagerLoader) {
+            if ($this->matching instanceof self) {
                 foreach ($this->matching->normalized($repository) as $loadable) {
                     $this->dispatch($loadable, $query);
                 }
@@ -621,7 +621,7 @@ class EagerLoader
     {
         $map = [];
         $this->map($this->normalized($repository), $map);
-        if ($this->matching instanceof EagerLoader) {
+        if ($this->matching instanceof self) {
             $this->map($this->matching->normalized($repository), $map);
         }
 
@@ -641,7 +641,7 @@ class EagerLoader
     public function attachableAssociations(BaseCollection $repository): array
     {
         $assocs = $this->normalized($repository);
-        if ($this->matching instanceof EagerLoader) {
+        if ($this->matching instanceof self) {
             foreach ($this->matching->normalized($repository) as $alias => $loadable) {
                 $assocs[$alias] = $loadable;
             }
@@ -673,7 +673,7 @@ class EagerLoader
     {
         $this->normalized = null;
         $this->external = [];
-        $this->matching = $this->matching instanceof EagerLoader ? clone $this->matching : null;
+        $this->matching = $this->matching instanceof self ? clone $this->matching : null;
     }
 
     /**
@@ -796,7 +796,7 @@ class EagerLoader
         $config = array_intersect_key($options, $this->containOptions);
         $config += ['strategy' => $this->defaultStrategy($association)];
         if (isset($config['finder']) && is_array($config['finder'])) {
-            $finderName = array_key_first($config['finder']);
+            $finderName = array_key_first($config['finder']) ?? '';
             $finderOptions = $config['finder'][$finderName] ?? [];
             $config['finder'] = fn(): QueryInterface => $association->find((string)$finderName, ...(array)$finderOptions);
         } elseif (isset($config['finder']) && is_string($config['finder'])) {
@@ -1016,7 +1016,7 @@ class EagerLoader
      */
     private function correctContainStrategiesForMatching(BaseCollection $repository): void
     {
-        if (!$this->matching instanceof EagerLoader) {
+        if (!$this->matching instanceof self) {
             return;
         }
 
@@ -1184,7 +1184,7 @@ class EagerLoader
      */
     private function assertMatchingJoinAliases(BaseCollection $repository): void
     {
-        if (!$this->matching instanceof EagerLoader) {
+        if (!$this->matching instanceof self) {
             return;
         }
 

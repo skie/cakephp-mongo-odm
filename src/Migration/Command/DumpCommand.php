@@ -12,7 +12,6 @@ namespace Crustum\Mongo\Migration\Command;
 
 use Cake\Command\Command;
 use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Datasource\ConnectionManager;
 use Crustum\Mongo\Database\Connection;
@@ -64,24 +63,27 @@ class DumpCommand extends Command
      * @param \Cake\Console\Arguments $args The source arguments.
      * @return list<string>
      */
-    public static function extractArgs(): array
+    public static function extractArgs(Arguments $args): array
     {
         $newArgs = [];
-        $connection = $this->args->getOption('connection');
+        $connection = $args->getOption('connection');
         if (is_string($connection) && $connection !== '') {
             $newArgs[] = '-c';
             $newArgs[] = $connection;
         }
-        $plugin = $this->args->getOption('plugin');
+
+        $plugin = $args->getOption('plugin');
         if (is_string($plugin) && $plugin !== '') {
             $newArgs[] = '-p';
             $newArgs[] = $plugin;
         }
-        $source = $this->args->getOption('source');
+
+        $source = $args->getOption('source');
         if (is_string($source) && $source !== '') {
             $newArgs[] = '-s';
             $newArgs[] = $source;
         }
+
         return $newArgs;
     }
 
@@ -120,8 +122,6 @@ class DumpCommand extends Command
     /**
      * Execute the command.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
     public function execute(): ?int
@@ -135,20 +135,22 @@ class DumpCommand extends Command
                 Connection::class,
             ));
         }
+
         $dumper = new SchemaDumper($connection);
         $schema = $dumper->dumpAll();
         $file = $this->dumpPath();
         if (file_put_contents($file, serialize($schema)) === false) {
             throw new RuntimeException(sprintf('Could not write schema dump to `%s`.', $file));
         }
+
         $this->io->success(sprintf('Dumped schema for %d collections to `%s`.', count($schema), $file));
+
         return self::CODE_SUCCESS;
     }
 
     /**
      * Resolves the dump file path.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
      * @return string The dump file path
      */
     protected function dumpPath(): string
@@ -157,12 +159,14 @@ class DumpCommand extends Command
         if (is_string($explicit)) {
             return $explicit;
         }
+
         $factory = new ManagerFactory([
             'plugin' => $this->args->getOption('plugin'),
             'source' => $this->args->getOption('source'),
             'connection' => (string)$this->args->getOption('connection'),
         ]);
         $config = $factory->createConfig();
+
         return $config->getMigrationPath() . DIRECTORY_SEPARATOR . self::DUMP_FILE;
     }
 }

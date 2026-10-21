@@ -11,7 +11,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration\Command;
 
 use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 
 /**
  * Helpers shared by the snapshot bake commands.
@@ -31,10 +31,10 @@ trait SnapshotTrait
      *
      * @param string $path Path to the newly created snapshot
      * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
+     * @param \Cake\Console\ConsoleIoInterface $io The console io
      * @return void
      */
-    protected function markSnapshotApplied(string $path, Arguments $args, ConsoleIo $io): void
+    protected function markSnapshotApplied(string $path, Arguments $args, ConsoleIoInterface $io): void
     {
         $fileName = pathinfo($path, PATHINFO_FILENAME);
         [$version] = explode('_', $fileName, 2);
@@ -50,10 +50,10 @@ trait SnapshotTrait
      * Refreshes the schema dump lock so a new diff can be generated afterward.
      *
      * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
+     * @param \Cake\Console\ConsoleIoInterface $io The console io
      * @return void
      */
-    protected function refreshDump(Arguments $args, ConsoleIo $io): void
+    protected function refreshDump(Arguments $args, ConsoleIoInterface $io): void
     {
         $newArgs = $this->parseOptions($args);
 

@@ -13,7 +13,7 @@ namespace Crustum\Mongo\Command\Bake;
 use Bake\Command\BakeCommand;
 use Bake\Utility\TemplateRenderer;
 use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Core\Configure;
 use Cake\Core\Plugin;
@@ -82,10 +82,10 @@ class MongoControllerCommand extends BakeCommand
      *
      * @param string $controllerName Controller name already pluralized and correctly cased.
      * @param \Cake\Console\Arguments $args The console arguments.
-     * @param \Cake\Console\ConsoleIo $io The console io.
+     * @param \Cake\Console\ConsoleIoInterface $io The console io.
      * @return void
      */
-    public function bake(string $controllerName, Arguments $args, ConsoleIo $io): void
+    public function bake(string $controllerName, Arguments $args, ConsoleIoInterface $io): void
     {
         $io->quiet(sprintf('Baking controller class for %s...', $controllerName));
 
@@ -160,10 +160,10 @@ class MongoControllerCommand extends BakeCommand
      * @param string $controllerName The name of the controller.
      * @param array<string, mixed> $data The data to turn into code.
      * @param \Cake\Console\Arguments $args The console args.
-     * @param \Cake\Console\ConsoleIo $io The console io.
+     * @param \Cake\Console\ConsoleIoInterface $io The console io.
      * @return void
      */
-    public function bakeController(string $controllerName, array $data, Arguments $args, ConsoleIo $io): void
+    public function bakeController(string $controllerName, array $data, Arguments $args, ConsoleIoInterface $io): void
     {
         $data += [
             'name' => null,
@@ -194,10 +194,10 @@ class MongoControllerCommand extends BakeCommand
      *
      * @param string $className Controller class name.
      * @param \Cake\Console\Arguments $args The console arguments.
-     * @param \Cake\Console\ConsoleIo $io The console io.
+     * @param \Cake\Console\ConsoleIoInterface $io The console io.
      * @return void
      */
-    public function bakeTest(string $className, Arguments $args, ConsoleIo $io): void
+    public function bakeTest(string $className, Arguments $args, ConsoleIoInterface $io): void
     {
         if ($args->getOption('no-test')) {
             return;

@@ -104,7 +104,7 @@ class GeoNear extends Stage
      * @param bool $spherical Whether to use spherical geometry
      * @return $this
      */
-    public function spherical(bool $spherical = true)
+    public function spherical(bool $spherical = true): static
     {
         $this->spherical = $spherical;
 
@@ -117,7 +117,7 @@ class GeoNear extends Stage
      * @param float $maxDistance The maximum distance
      * @return $this
      */
-    public function maxDistance(float $maxDistance)
+    public function maxDistance(float $maxDistance): static
     {
         $this->maxDistance = $maxDistance;
 
@@ -130,7 +130,7 @@ class GeoNear extends Stage
      * @param float $minDistance The minimum distance
      * @return $this
      */
-    public function minDistance(float $minDistance)
+    public function minDistance(float $minDistance): static
     {
         $this->minDistance = $minDistance;
 
@@ -143,7 +143,7 @@ class GeoNear extends Stage
      * @param array<string, mixed> $query The query filter
      * @return $this
      */
-    public function query(array $query)
+    public function query(array $query): static
     {
         $this->query = $query;
 
@@ -156,7 +156,7 @@ class GeoNear extends Stage
      * @param float $multiplier The distance multiplier
      * @return $this
      */
-    public function distanceMultiplier(float $multiplier)
+    public function distanceMultiplier(float $multiplier): static
     {
         $this->distanceMultiplier = $multiplier;
 
@@ -169,7 +169,7 @@ class GeoNear extends Stage
      * @param bool $includeLocs Whether to include location
      * @return $this
      */
-    public function includeLocs(bool $includeLocs = true)
+    public function includeLocs(bool $includeLocs = true): static
     {
         $this->includeLocs = $includeLocs;
 
@@ -182,7 +182,7 @@ class GeoNear extends Stage
      * @param bool $uniqueDocs Whether to return unique documents
      * @return $this
      */
-    public function uniqueDocs(bool $uniqueDocs = true)
+    public function uniqueDocs(bool $uniqueDocs = true): static
     {
         $this->uniqueDocs = $uniqueDocs;
 
@@ -195,7 +195,7 @@ class GeoNear extends Stage
      * @param string $key The key field name
      * @return $this
      */
-    public function key(string $key)
+    public function key(string $key): static
     {
         $this->key = $key;
 

@@ -14,7 +14,7 @@ use Bake\CodeGen\FileBuilder;
 use Bake\Command\BakeCommand;
 use Bake\Utility\TemplateRenderer;
 use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
@@ -64,7 +64,7 @@ class MongoModelCommand extends BakeCommand
      *
      * @var array<string>
      */
-    protected array $_collections = [];
+    protected array $collections = [];
 
     /**
      * The Collections to skip.
@@ -100,10 +100,10 @@ class MongoModelCommand extends BakeCommand
      *
      * @param string $name The model name to generate.
      * @param \Cake\Console\Arguments $args Console Arguments.
-     * @param \Cake\Console\ConsoleIo $io Console Io.
+     * @param \Cake\Console\ConsoleIoInterface $io Console Io.
      * @return void
      */
-    public function bake(string $name, Arguments $args, ConsoleIo $io): void
+    public function bake(string $name, Arguments $args, ConsoleIoInterface $io): void
     {
         $collection = $this->getCollectionName($name, $args);
         $this->clearSchemaCache();
@@ -141,7 +141,7 @@ class MongoModelCommand extends BakeCommand
      * @param string $collection The collection name.
      * @param string $name The model name to generate.
      * @param \Cake\Console\Arguments $args CLI Arguments.
-     * @param \Cake\Console\ConsoleIo $io CLI io.
+     * @param \Cake\Console\ConsoleIoInterface $io CLI io.
      * @return array<string, mixed>
      */
     public function getCollectionContext(
@@ -149,7 +149,7 @@ class MongoModelCommand extends BakeCommand
         string $collection,
         string $name,
         Arguments $args,
-        ConsoleIo $io,
+        ConsoleIoInterface $io,
     ): array {
         $associations = $this->getAssociations($collectionObject, $collection, $args, $io);
         $this->applyAssociations($collectionObject, $associations);
@@ -209,10 +209,10 @@ class MongoModelCommand extends BakeCommand
      * @param \Crustum\Mongo\ODM\BaseCollection $collection The collection.
      * @param string $collectionName The collection name.
      * @param \Cake\Console\Arguments $args CLI Arguments.
-     * @param \Cake\Console\ConsoleIo $io CLI io.
+     * @param \Cake\Console\ConsoleIoInterface $io CLI io.
      * @return array<string, array<int|string, mixed>>
      */
-    public function getAssociations(BaseCollection $collection, string $collectionName, Arguments $args, ConsoleIo $io): array
+    public function getAssociations(BaseCollection $collection, string $collectionName, Arguments $args, ConsoleIoInterface $io): array
     {
         if ($args->getOption('no-associations')) {
             return [];
@@ -1000,10 +1000,10 @@ class MongoModelCommand extends BakeCommand
      * @param \Crustum\Mongo\ODM\BaseCollection $model Collection instance.
      * @param array<string, mixed> $data Context data.
      * @param \Cake\Console\Arguments $args CLI Arguments.
-     * @param \Cake\Console\ConsoleIo $io CLI io.
+     * @param \Cake\Console\ConsoleIoInterface $io CLI io.
      * @return void
      */
-    public function bakeCollection(BaseCollection $model, array $data, Arguments $args, ConsoleIo $io): void
+    public function bakeCollection(BaseCollection $model, array $data, Arguments $args, ConsoleIoInterface $io): void
     {
         if ($args->getOption('no-collection')) {
             return;
@@ -1049,10 +1049,10 @@ class MongoModelCommand extends BakeCommand
      * @param \Crustum\Mongo\ODM\BaseCollection $model Collection instance.
      * @param array<string, mixed> $data Context data.
      * @param \Cake\Console\Arguments $args CLI Arguments.
-     * @param \Cake\Console\ConsoleIo $io CLI io.
+     * @param \Cake\Console\ConsoleIoInterface $io CLI io.
      * @return void
      */
-    public function bakeDocument(BaseCollection $model, array $data, Arguments $args, ConsoleIo $io): void
+    public function bakeDocument(BaseCollection $model, array $data, Arguments $args, ConsoleIoInterface $io): void
     {
         if ($args->getOption('no-document')) {
             return;
@@ -1203,10 +1203,10 @@ class MongoModelCommand extends BakeCommand
      * @param string $parentName The parent document class name.
      * @param list<array<string, mixed>> $fields Schema fields.
      * @param \Cake\Console\Arguments $args CLI arguments.
-     * @param \Cake\Console\ConsoleIo $io Console io.
+     * @param \Cake\Console\ConsoleIoInterface $io Console io.
      * @return void
      */
-    protected function bakeEmbeddedDocuments(string $parentName, array $fields, Arguments $args, ConsoleIo $io): void
+    protected function bakeEmbeddedDocuments(string $parentName, array $fields, Arguments $args, ConsoleIoInterface $io): void
     {
         foreach ($fields as $field) {
             if (empty($field['embedded'])) {
@@ -1291,10 +1291,10 @@ class MongoModelCommand extends BakeCommand
      * @param string $className Name of class to bake fixture for.
      * @param string $useCollection Collection name.
      * @param \Cake\Console\Arguments $args Arguments instance.
-     * @param \Cake\Console\ConsoleIo $io ConsoleIo instance.
+     * @param \Cake\Console\ConsoleIoInterface $io ConsoleIoInterface instance.
      * @return void
      */
-    public function bakeFixture(string $className, string $useCollection, Arguments $args, ConsoleIo $io): void
+    public function bakeFixture(string $className, string $useCollection, Arguments $args, ConsoleIoInterface $io): void
     {
         if ($args->getOption('no-fixture')) {
             return;
@@ -1316,10 +1316,10 @@ class MongoModelCommand extends BakeCommand
      *
      * @param string $className Model class name.
      * @param \Cake\Console\Arguments $args Arguments instance.
-     * @param \Cake\Console\ConsoleIo $io ConsoleIo instance.
+     * @param \Cake\Console\ConsoleIoInterface $io ConsoleIoInterface instance.
      * @return void
      */
-    public function bakeTest(string $className, Arguments $args, ConsoleIo $io): void
+    public function bakeTest(string $className, Arguments $args, ConsoleIoInterface $io): void
     {
         if ($args->getOption('no-test')) {
             return;
@@ -1359,17 +1359,17 @@ class MongoModelCommand extends BakeCommand
      */
     public function listAll(): array
     {
-        if ($this->_collections !== []) {
-            return $this->_collections;
+        if ($this->collections !== []) {
+            return $this->collections;
         }
 
         $connection = $this->mongoConnection();
-        $this->_collections = array_values(array_filter(
+        $this->collections = array_values(array_filter(
             $connection->getSchemaCollection()->listCollections(),
             fn(string $name): bool => !$this->isSkippedCollection($name),
         ));
 
-        return $this->_collections;
+        return $this->collections;
     }
 
     /**

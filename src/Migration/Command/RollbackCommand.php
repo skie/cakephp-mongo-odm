@@ -11,8 +11,6 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration\Command;
 
 use Cake\Command\Command;
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Migration\ManagerFactory;
@@ -100,8 +98,6 @@ class RollbackCommand extends Command
     /**
      * Execute the command.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
     public function execute(): ?int
@@ -114,12 +110,15 @@ class RollbackCommand extends Command
         if ($count !== null && $count < 1) {
             throw new LogicException('Count must be > 0.');
         }
+
         if ($count && $date) {
             throw new LogicException('Can only use one of `--count` or `--date` options at a time.');
         }
+
         if ($version && $date) {
             throw new LogicException('Can only use one of `--version` or `--date` options at a time.');
         }
+
         $factory = new ManagerFactory([
             'plugin' => $this->args->getOption('plugin'),
             'source' => $this->args->getOption('source'),
@@ -143,8 +142,10 @@ class RollbackCommand extends Command
 
             return self::CODE_ERROR;
         }
+
         $this->io->comment('All Done. Took ' . sprintf('%.4fs', $end - $start));
         $this->io->out('');
+
         return self::CODE_SUCCESS;
     }
 }

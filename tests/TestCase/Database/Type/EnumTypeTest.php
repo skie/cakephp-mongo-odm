@@ -34,7 +34,7 @@ class EnumTypeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->type = new EnumType('enum-suit', Suit::class);
+        $this->type = new EnumType('enum-suit', SuitEnum::class);
         $this->driver = $this->createStub(MongoDriver::class);
     }
 
@@ -45,7 +45,7 @@ class EnumTypeTest extends TestCase
      */
     public function testToDatabaseWithEnum(): void
     {
-        $this->assertSame('hearts', $this->type->toDatabase(Suit::Hearts, $this->driver));
+        $this->assertSame('hearts', $this->type->toDatabase(SuitEnum::Hearts, $this->driver));
     }
 
     /**
@@ -86,7 +86,7 @@ class EnumTypeTest extends TestCase
      */
     public function testToPHPWithString(): void
     {
-        $this->assertSame(Suit::Hearts, $this->type->toPHP('hearts', $this->driver));
+        $this->assertSame(SuitEnum::Hearts, $this->type->toPHP('hearts', $this->driver));
     }
 
     /**
@@ -106,7 +106,7 @@ class EnumTypeTest extends TestCase
      */
     public function testMarshalWithEnum(): void
     {
-        $this->assertSame(Suit::Spades, $this->type->marshal(Suit::Spades));
+        $this->assertSame(SuitEnum::Spades, $this->type->marshal(SuitEnum::Spades));
     }
 
     /**
@@ -116,7 +116,7 @@ class EnumTypeTest extends TestCase
      */
     public function testMarshalWithString(): void
     {
-        $this->assertSame(Suit::Hearts, $this->type->marshal('hearts'));
+        $this->assertSame(SuitEnum::Hearts, $this->type->marshal('hearts'));
     }
 
     /**
@@ -146,11 +146,11 @@ class EnumTypeTest extends TestCase
      */
     public function testIntBackedEnum(): void
     {
-        $type = new EnumType('enum-priority', Priority::class);
-        $this->assertSame(2, $type->toDatabase(Priority::High, $this->driver));
+        $type = new EnumType('enum-priority', PriorityEnum::class);
+        $this->assertSame(2, $type->toDatabase(PriorityEnum::High, $this->driver));
         $this->assertSame(2, $type->toDatabase('2', $this->driver));
-        $this->assertSame(Priority::High, $type->toPHP('2', $this->driver));
-        $this->assertSame(Priority::Low, $type->marshal('1'));
+        $this->assertSame(PriorityEnum::High, $type->toPHP('2', $this->driver));
+        $this->assertSame(PriorityEnum::Low, $type->marshal('1'));
     }
 
     /**
@@ -161,7 +161,7 @@ class EnumTypeTest extends TestCase
     public function testNonBackedEnumThrowsException(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new EnumType('enum-nonbacked', NonBacked::class);
+        new EnumType('enum-nonbacked', NonBackedEnum::class);
     }
 
     /**
@@ -171,10 +171,10 @@ class EnumTypeTest extends TestCase
      */
     public function testFromRegistersType(): void
     {
-        $name = EnumType::from(Suit::class);
+        $name = EnumType::from(SuitEnum::class);
         $built = TypeFactory::build($name);
         $this->assertInstanceOf(EnumType::class, $built);
-        $this->assertSame(Suit::class, $built->getEnumClassName());
+        $this->assertSame(SuitEnum::class, $built->getEnumClassName());
     }
 
     /**
@@ -184,6 +184,6 @@ class EnumTypeTest extends TestCase
      */
     public function testGetEnumClassName(): void
     {
-        $this->assertSame(Suit::class, $this->type->getEnumClassName());
+        $this->assertSame(SuitEnum::class, $this->type->getEnumClassName());
     }
 }

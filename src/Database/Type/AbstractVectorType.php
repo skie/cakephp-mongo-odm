@@ -83,7 +83,7 @@ abstract class AbstractVectorType extends BaseType
                 }
             }
 
-            $bytes .= chr($byte);
+            $bytes .= chr($byte & 0xFF);
         }
 
         return $bytes;

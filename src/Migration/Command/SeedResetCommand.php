@@ -11,8 +11,6 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration\Command;
 
 use Cake\Command\Command;
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Migration\ManagerFactory;
@@ -86,8 +84,6 @@ class SeedResetCommand extends Command
     /**
      * Execute the command.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
     public function execute(): ?int
@@ -103,8 +99,10 @@ class SeedResetCommand extends Command
         if ($config->isDryRun()) {
             $this->io->info('DRY-RUN mode enabled');
         }
+
         $this->io->verbose('<info>using connection</info> ' . $this->args->getOption('connection'));
         $this->io->verbose('<info>using paths</info> ' . $config->getSeedPath());
+
         $seeds = $manager->getSeeds();
         $adapter = $manager->getEnvironment()->getAdapter();
         $seedOption = $this->args->getOption('seed');
@@ -124,17 +122,20 @@ class SeedResetCommand extends Command
                 $seedsToReset[$normalizedName] = $seeds[$normalizedName];
             }
         }
+
         if ($seedsToReset === []) {
             $this->io->warning('No seeds to reset.');
 
             return self::CODE_SUCCESS;
         }
+
         $this->io->out('');
         $resetAllMessage = $seedOption ? '<info>The following seeds will be reset:</info>' : '<info>All seeds will be reset:</info>';
         $this->io->out($resetAllMessage);
         foreach ($seedsToReset as $seed) {
             $this->io->out('  - ' . Util::getSeedDisplayName($seed->getName()));
         }
+
         $this->io->out('');
         if (!$config->isDryRun()) {
             $continue = $this->io->askChoice('Do you want to continue?', ['y', 'n'], 'n');
@@ -144,6 +145,7 @@ class SeedResetCommand extends Command
                 return self::CODE_SUCCESS;
             }
         }
+
         $count = 0;
         foreach ($seedsToReset as $seed) {
             $seedName = Util::getSeedDisplayName($seed->getName());
@@ -158,12 +160,14 @@ class SeedResetCommand extends Command
                 $this->io->verbose(sprintf('Skipped (not executed): %s seed', $seedName));
             }
         }
+
         $this->io->out('');
         if ($config->isDryRun()) {
             $this->io->success(sprintf('DRY-RUN: Would reset %d seed(s).', $count));
         } else {
             $this->io->success(sprintf('Reset %d seed(s).', $count));
         }
+
         return self::CODE_SUCCESS;
     }
 }

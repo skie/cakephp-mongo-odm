@@ -77,7 +77,7 @@ class Lookup extends Stage
      * @param string $localField The local field name
      * @return $this
      */
-    public function localField(string $localField)
+    public function localField(string $localField): static
     {
         $this->localField = $localField;
 
@@ -90,7 +90,7 @@ class Lookup extends Stage
      * @param string $foreignField The foreign field name
      * @return $this
      */
-    public function foreignField(string $foreignField)
+    public function foreignField(string $foreignField): static
     {
         $this->foreignField = $foreignField;
 
@@ -103,7 +103,7 @@ class Lookup extends Stage
      * @param string $as The alias name
      * @return $this
      */
-    public function alias(string $as)
+    public function alias(string $as): static
     {
         $this->as = $as;
 
@@ -116,7 +116,7 @@ class Lookup extends Stage
      * @param array<string, mixed> $let Variables array
      * @return $this
      */
-    public function let(array $let)
+    public function let(array $let): static
     {
         $this->let = $let;
 
@@ -130,7 +130,7 @@ class Lookup extends Stage
      * @return $this
      * @throws \InvalidArgumentException When the pipeline references the top-level pipeline itself
      */
-    public function pipeline(Pipeline|array|Closure $pipeline)
+    public function pipeline(Pipeline|array|Closure $pipeline): static
     {
         $this->pipeline = $this->buildSubPipeline($pipeline);
 

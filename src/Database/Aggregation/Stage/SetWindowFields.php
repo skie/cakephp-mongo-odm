@@ -51,7 +51,7 @@ class SetWindowFields extends Stage
      * @param array<string, mixed>|string $expression The partition expression
      * @return $this
      */
-    public function partitionBy(array|string $expression)
+    public function partitionBy(array|string $expression): static
     {
         $this->partitionBy = $expression;
 
@@ -64,7 +64,7 @@ class SetWindowFields extends Stage
      * @param array<string, int> $sortBy The sort specification
      * @return $this
      */
-    public function sortBy(array $sortBy)
+    public function sortBy(array $sortBy): static
     {
         $this->sortBy = $sortBy;
 
@@ -78,7 +78,7 @@ class SetWindowFields extends Stage
      * @param array<string, mixed>|string $expression The window function expression
      * @return $this
      */
-    public function output(string $field, array|string $expression)
+    public function output(string $field, array|string $expression): static
     {
         $this->output[$field] = $expression;
 

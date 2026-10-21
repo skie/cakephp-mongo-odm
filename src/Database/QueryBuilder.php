@@ -28,7 +28,7 @@ class QueryBuilder
      *
      * @var array<int|string, mixed>
      */
-    protected array $_conditions = [];
+    protected array $conditions = [];
 
     /**
      * Optional field resolver applied to condition field names.
@@ -128,11 +128,11 @@ class QueryBuilder
      * @param array<string, mixed>                                                     $values     Array of values to be bound to placeholders
      * @return $this
      */
-    public function where(array|string|Expression $conditions, array $values = [])
+    public function where(array|string|Expression $conditions, array $values = []): static
     {
         if ($conditions instanceof Expression) {
-            $this->_conditions = array_merge(
-                $this->_conditions,
+            $this->conditions = array_merge(
+                $this->conditions,
                 json_decode($conditions->sql(new ValueBinder()), true),
             );
 
@@ -150,7 +150,7 @@ class QueryBuilder
                 $value = new ObjectId($value);
             }
 
-            $this->_conditions[$field] = $value;
+            $this->conditions[$field] = $value;
         }
 
         return $this;
@@ -572,7 +572,7 @@ class QueryBuilder
             $resolvedField = $this->resolveField($field);
             $parsedCondition = $this->parseCondition($key, $value);
             if (isset($result[$field]) && is_array($result[$field]) && is_array($parsedCondition)) {
-                $operator = key($parsedCondition);
+                $operator = key($parsedCondition) ?? '';
                 $result[$resolvedField] = isset($result[$field][$operator]) ? $parsedCondition : array_merge($result[$field], $parsedCondition);
             } else {
                 $result[$resolvedField] = $parsedCondition;
@@ -739,7 +739,7 @@ class QueryBuilder
      */
     public function getConditions(): array
     {
-        return $this->traverse($this->_conditions);
+        return $this->traverse($this->conditions);
     }
 
     /**

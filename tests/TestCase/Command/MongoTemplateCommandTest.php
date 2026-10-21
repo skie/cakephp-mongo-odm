@@ -151,6 +151,7 @@ class MongoTemplateCommandTest extends TestCase
         $io = new ConsoleIo(new StubConsoleOutput(), new StubConsoleOutput(), new StubConsoleInput([]));
         $command->setArgs($args);
         $command->setIo($io);
+
         $vars = [
             'modelClass' => 'TestModel',
             'primaryKey' => [],

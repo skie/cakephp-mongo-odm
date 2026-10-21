@@ -13,7 +13,7 @@ trait TypeMapTrait
     /**
      * @var \Crustum\Mongo\Database\TypeMap|null
      */
-    protected ?TypeMap $_typeMap = null;
+    protected ?TypeMap $typeMap = null;
 
     /**
      * Creates a new TypeMap if $typeMap is an array, otherwise exchanges it for the given one.
@@ -21,9 +21,9 @@ trait TypeMapTrait
      * @param \Crustum\Mongo\Database\TypeMap|array<int|string, string> $typeMap Creates a TypeMap if array, otherwise sets the given TypeMap
      * @return $this
      */
-    public function setTypeMap(TypeMap|array $typeMap)
+    public function setTypeMap(TypeMap|array $typeMap): static
     {
-        $this->_typeMap = is_array($typeMap) ? new TypeMap($typeMap) : $typeMap;
+        $this->typeMap = is_array($typeMap) ? new TypeMap($typeMap) : $typeMap;
 
         return $this;
     }
@@ -35,7 +35,7 @@ trait TypeMapTrait
      */
     public function getTypeMap(): TypeMap
     {
-        return $this->_typeMap ??= new TypeMap();
+        return $this->typeMap ??= new TypeMap();
     }
 
     /**
@@ -52,7 +52,7 @@ trait TypeMapTrait
      * @return $this
      * @see \Crustum\Mongo\Database\TypeMap::setDefaults()
      */
-    public function setDefaultTypes(array $types)
+    public function setDefaultTypes(array $types): static
     {
         $this->getTypeMap()->setDefaults($types);
 

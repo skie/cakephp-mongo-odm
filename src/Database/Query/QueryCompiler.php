@@ -198,7 +198,7 @@ class QueryCompiler
         ExpressionInterface|Closure|array|string|null $conditions = [],
         array|bool $types = [],
         bool $overwrite = false,
-    ) {
+    ): static {
         if (is_bool($types)) {
             $overwrite = $types;
             $types = [];
@@ -245,7 +245,7 @@ class QueryCompiler
      * @return $this
      * @throws \InvalidArgumentException When a non-Mongo expression is passed.
      */
-    public function andWhere(ExpressionInterface|Closure|array|string $conditions, array $types = [])
+    public function andWhere(ExpressionInterface|Closure|array|string $conditions, array $types = []): static
     {
         if ($conditions instanceof Closure) {
             $conditions = $conditions($this->expressionBuilder);
@@ -287,7 +287,7 @@ class QueryCompiler
      * @return $this
      * @throws \InvalidArgumentException When a non-Mongo expression is passed.
      */
-    public function select(ExpressionInterface|Closure|array|string|float|int $fields = [], bool $overwrite = false)
+    public function select(ExpressionInterface|Closure|array|string|float|int $fields = [], bool $overwrite = false): static
     {
         if ($fields instanceof Closure) {
             $fields = $fields($this);
@@ -377,7 +377,7 @@ class QueryCompiler
      * @return $this
      * @throws \InvalidArgumentException When a non-Mongo expression is passed.
      */
-    public function orderBy(ExpressionInterface|Closure|array|string $fields, bool $overwrite = false)
+    public function orderBy(ExpressionInterface|Closure|array|string $fields, bool $overwrite = false): static
     {
         if ($fields instanceof Closure) {
             $fields = $fields($this);
@@ -428,7 +428,7 @@ class QueryCompiler
      * @return $this
      * @throws \InvalidArgumentException When a non-Mongo expression is passed.
      */
-    public function groupBy(ExpressionInterface|array|string $fields, bool $overwrite = false)
+    public function groupBy(ExpressionInterface|array|string $fields, bool $overwrite = false): static
     {
         if ($overwrite) {
             $this->group = [];
@@ -461,7 +461,7 @@ class QueryCompiler
      * @param bool $overwrite Whether to replace previously configured fields.
      * @return $this
      */
-    public function distinct(array|string $fields = [], bool $overwrite = false)
+    public function distinct(array|string $fields = [], bool $overwrite = false): static
     {
         if ($overwrite) {
             $this->distinct = [];
@@ -504,7 +504,7 @@ class QueryCompiler
         ExpressionInterface|Closure|array|string|null $conditions = [],
         array|bool $types = [],
         bool $overwrite = false,
-    ) {
+    ): static {
         if (is_bool($types)) {
             $overwrite = $types;
             $types = [];
@@ -576,7 +576,7 @@ class QueryCompiler
      * @return $this
      * @throws \InvalidArgumentException When a non-Mongo expression is passed.
      */
-    public function andHaving(ExpressionInterface|Closure|array|string $conditions, array $types = [])
+    public function andHaving(ExpressionInterface|Closure|array|string $conditions, array $types = []): static
     {
         if ($conditions instanceof Closure) {
             $conditions = $conditions($this->expressionBuilder);
@@ -613,7 +613,7 @@ class QueryCompiler
      * @param int|null $limit Number of results to return
      * @return $this
      */
-    public function limit(?int $limit)
+    public function limit(?int $limit): static
     {
         $this->limit = $limit;
 
@@ -626,7 +626,7 @@ class QueryCompiler
      * @param int|null $skip Number of results to skip
      * @return $this
      */
-    public function skip(?int $skip)
+    public function skip(?int $skip): static
     {
         $this->skip = $skip;
 
@@ -699,7 +699,7 @@ class QueryCompiler
      * @param array<string, mixed> $options Options to set
      * @return $this
      */
-    public function options(array $options)
+    public function options(array $options): static
     {
         $this->options = array_merge($this->options, $options);
 
@@ -1284,7 +1284,7 @@ class QueryCompiler
      *
      * @return $this
      */
-    public function reset()
+    public function reset(): static
     {
         $this->filter = [];
         $this->projection = [];

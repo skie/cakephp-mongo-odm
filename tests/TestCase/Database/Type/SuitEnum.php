@@ -6,7 +6,7 @@ namespace Crustum\Mongo\Test\TestCase\Database\Type;
 /**
  * String-backed test enum
  */
-enum Suit: string
+enum SuitEnum: string
 {
     case Hearts = 'hearts';
     case Spades = 'spades';

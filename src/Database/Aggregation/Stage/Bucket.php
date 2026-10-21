@@ -62,7 +62,7 @@ class Bucket extends Stage
      * @param mixed $default The default value
      * @return $this
      */
-    public function default(mixed $default)
+    public function default(mixed $default): static
     {
         $this->default = $default;
 
@@ -75,7 +75,7 @@ class Bucket extends Stage
      * @param array<string, mixed> $output The output specification
      * @return $this
      */
-    public function output(array $output)
+    public function output(array $output): static
     {
         $this->output = $output;
 

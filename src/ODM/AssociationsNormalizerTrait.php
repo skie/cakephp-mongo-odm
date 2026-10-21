@@ -35,7 +35,6 @@ trait AssociationsNormalizerTrait
         'junctionProperty' => 1,
         'onlyIds' => 1,
         'patchableFields' => 1,
-        'patchableFields' => 1,
         'sourceCollection' => 1,
         'strictFields' => 1,
         'validate' => 1,

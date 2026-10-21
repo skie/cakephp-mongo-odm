@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Migration\Migration;
 
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Cake\Core\Plugin;
 use Cake\Datasource\ConnectionManager;
 use Crustum\Mongo\Database\Connection;
@@ -100,11 +100,11 @@ class ManagerFactory
     /**
      * Get the migration manager for the current CLI options and application configuration.
      *
-     * @param \Cake\Console\ConsoleIo $io The command io
+     * @param \Cake\Console\ConsoleIoInterface $io The command io
      * @param \Crustum\Mongo\Migration\Config\ConfigInterface|null $config A config instance. Providing null will create a new Config
      * @return \Crustum\Mongo\Migration\Migration\Manager
      */
-    public function createManager(ConsoleIo $io, ?ConfigInterface $config = null): Manager
+    public function createManager(ConsoleIoInterface $io, ?ConfigInterface $config = null): Manager
     {
         $config ??= $this->createConfig();
 

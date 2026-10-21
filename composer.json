@@ -18,6 +18,7 @@
         "php": ">=8.4",
         "cakephp/cakephp": "6.x-dev",
         "cakephp/bake": "4.x-dev",
+        "crustum/plugin-manifest": "2.x-dev",
         "mongodb/mongodb": "^2.0"
     },
     "require-dev": {

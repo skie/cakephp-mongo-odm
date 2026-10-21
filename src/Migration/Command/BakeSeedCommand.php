@@ -11,8 +11,6 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration\Command;
 
 use Cake\Command\Command;
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Utility\Inflector;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
@@ -91,8 +89,6 @@ class BakeSeedCommand extends Command
     /**
      * Execute the command.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
     public function execute(): ?int
@@ -102,15 +98,18 @@ class BakeSeedCommand extends Command
             $this->io->err('You must provide a seed name in CamelCase.');
             $this->abort();
         }
+
         $className = Inflector::camelize($name) . 'Seed';
         if (!preg_match('/^[A-Z]{1}[a-zA-Z0-9]+Seed$/', $className)) {
             $this->io->err('The class name can only contain "A-Z" and "0-9" and has to start with a letter.');
             $this->abort();
         }
+
         $path = $this->seedPath();
         if (!is_dir($path) && !mkdir($path, 0775, true) && !is_dir($path)) {
             throw new RuntimeException(sprintf('Could not create seeds folder `%s`.', $path));
         }
+
         $file = $path . DIRECTORY_SEPARATOR . $className . '.php';
         if (file_exists($file) && !$this->args->getOption('force')) {
             $this->io->abort(sprintf(
@@ -118,11 +117,14 @@ class BakeSeedCommand extends Command
                 $className,
             ));
         }
+
         $content = $this->buildFile($className);
         if (file_put_contents($file, $content) === false) {
             throw new RuntimeException(sprintf('Could not write seed file `%s`.', $file));
         }
+
         $this->io->success(sprintf('Baked `%s` to `%s`.', $className, $file));
+
         return self::CODE_SUCCESS;
     }
 
@@ -158,7 +160,6 @@ PHP;
     /**
      * Resolves the seeds folder path.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
      * @return string The seeds folder
      */
     protected function seedPath(): string
@@ -169,6 +170,7 @@ PHP;
             'connection' => (string)$this->args->getOption('connection'),
         ]);
         $config = $factory->createConfig();
+
         return $config->getSeedPath();
     }
 }

@@ -42,10 +42,6 @@ use Throwable;
  *   (default: `false`). Without the index expired locks linger until the
  *   lottery prunes them or a takeover overwrites them.
  *
- * Cake 6 declares `$defaultConfig`; the 5.4 runtime trait reads
- * `$_defaultConfig`, so `init()` bridges the defaults (`key()` and
- * `generateToken()` kept their names across versions and need no bridge).
- *
  * @inspired-by \Cake\Lock\Engine\RedisLockEngine
  * @template-for \MongoDB\Laravel\Cache\MongoLock
  */
@@ -107,8 +103,6 @@ class MongoLockEngine extends LockEngine
     #[Override]
     public function init(array $config = []): bool
     {
-        $this->defaultConfig = $this->defaultConfig;
-
         parent::init($config);
 
         if (array_key_exists('lottery', $config)) {

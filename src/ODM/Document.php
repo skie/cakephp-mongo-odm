@@ -325,7 +325,7 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
      */
     private function exportValue(mixed $value): mixed
     {
-        if ($value instanceof Document) {
+        if ($value instanceof self) {
             return $value;
         }
 

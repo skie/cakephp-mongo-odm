@@ -50,7 +50,7 @@ class Intent
      * @param \Crustum\Mongo\Migration\Db\Plan\Intent $another The other intent
      * @return void
      */
-    public function merge(Intent $another): void
+    public function merge(self $another): void
     {
         $this->actions = array_merge($this->actions, $another->getActions());
     }

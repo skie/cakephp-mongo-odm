@@ -58,7 +58,7 @@ class CollStats extends Stage
      * @param array<string, mixed>|bool $latencyStats The latency stats specification
      * @return $this
      */
-    public function latencyStats(array|bool $latencyStats)
+    public function latencyStats(array|bool $latencyStats): static
     {
         $this->latencyStats = $latencyStats;
 
@@ -71,7 +71,7 @@ class CollStats extends Stage
      * @param array<string, mixed>|bool $storageStats The storage stats specification
      * @return $this
      */
-    public function storageStats(array|bool $storageStats)
+    public function storageStats(array|bool $storageStats): static
     {
         $this->storageStats = $storageStats;
 
@@ -84,7 +84,7 @@ class CollStats extends Stage
      * @param bool $count Whether to include count
      * @return $this
      */
-    public function showCount(bool $count)
+    public function showCount(bool $count): static
     {
         $this->count = $count;
 
@@ -97,7 +97,7 @@ class CollStats extends Stage
      * @param array<string, mixed>|bool $queryExecStats The query exec stats specification
      * @return $this
      */
-    public function queryExecStats(array|bool $queryExecStats)
+    public function queryExecStats(array|bool $queryExecStats): static
     {
         $this->queryExecStats = $queryExecStats;
 

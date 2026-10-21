@@ -11,8 +11,6 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration\Command;
 
 use Cake\Command\Command;
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Datasource\ConnectionManager;
 use Cake\Utility\Inflector;
@@ -100,8 +98,6 @@ class BakeMigrationSnapshotCommand extends Command
     /**
      * Execute the command.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
     public function execute(): ?int
@@ -111,6 +107,7 @@ class BakeMigrationSnapshotCommand extends Command
             $this->io->err('You must provide a migration name in CamelCase.');
             $this->abort();
         }
+
         $connectionName = (string)$this->args->getOption('connection');
         $connection = ConnectionManager::get($connectionName);
         if (!$connection instanceof Connection) {
@@ -120,6 +117,7 @@ class BakeMigrationSnapshotCommand extends Command
                 Connection::class,
             ));
         }
+
         $dumper = new SchemaDumper($connection);
         $schema = $dumper->dumpAll();
         $factory = new ManagerFactory([
@@ -132,6 +130,7 @@ class BakeMigrationSnapshotCommand extends Command
         if (!is_dir($path) && !mkdir($path, 0775, true) && !is_dir($path)) {
             throw new RuntimeException(sprintf('Could not create migrations folder `%s`.', $path));
         }
+
         $className = Inflector::camelize($name);
         $version = Util::getCurrentTimestamp();
         $file = $path . DIRECTORY_SEPARATOR . $version . '_' . Inflector::camelize($className) . '.php';
@@ -139,6 +138,7 @@ class BakeMigrationSnapshotCommand extends Command
         if (file_put_contents($file, $content) === false) {
             throw new RuntimeException(sprintf('Could not write migration file `%s`.', $file));
         }
+
         $this->io->success(sprintf('Baked snapshot `%s` (%d collections) to `%s`.', $className, count($schema), $file));
         if (!$this->args->getOption('generate-only')) {
             $this->markSnapshotApplied($file, $this->args, $this->io);
@@ -147,6 +147,7 @@ class BakeMigrationSnapshotCommand extends Command
                 $this->refreshDump($this->args, $this->io);
             }
         }
+
         return self::CODE_SUCCESS;
     }
 

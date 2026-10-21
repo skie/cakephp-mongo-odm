@@ -40,7 +40,7 @@ class Facet extends Stage
      * @param \Crustum\Mongo\Database\Aggregation\Pipeline|\Closure|array<array<string, mixed>> $pipeline The pipeline stages
      * @return $this
      */
-    public function addFacet(string $name, Pipeline|array|Closure $pipeline)
+    public function addFacet(string $name, Pipeline|array|Closure $pipeline): static
     {
         $this->facets[$name] = $this->buildSubPipeline($pipeline);
 

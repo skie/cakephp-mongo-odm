@@ -4,8 +4,6 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration\Command;
 
 use Cake\Command\Command;
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Datasource\ConnectionManager;
 use Crustum\Mongo\Database\Connection;
@@ -95,8 +93,6 @@ class DiffCommand extends Command
     /**
      * Execute the command.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
     public function execute(): ?int
@@ -110,10 +106,12 @@ class DiffCommand extends Command
                 Connection::class,
             ));
         }
+
         $file = $this->dumpPath();
         if (!file_exists($file)) {
             throw new RuntimeException(sprintf('Schema dump `%s` does not exist. Run `mongo schema dump` first.', $file));
         }
+
         $contents = file_get_contents($file);
         $desired = $contents !== false ? unserialize($contents, [
             'allowed_classes' => [
@@ -126,6 +124,7 @@ class DiffCommand extends Command
         if (!is_array($desired)) {
             throw new RuntimeException(sprintf('Schema dump `%s` is not a valid serialized schema.', $file));
         }
+
         $dumper = new SchemaDumper($connection);
         $actual = $dumper->dumpAll();
         $diff = new SchemaDiff();
@@ -135,10 +134,12 @@ class DiffCommand extends Command
 
             return self::CODE_SUCCESS;
         }
+
         $name = $this->args->getArgument('name');
         $className = is_string($name) && $name !== '' ? ucfirst($name) : 'SchemaDiff';
         $fileContent = $this->buildMigrationFile($className, $operations);
         $this->writeMigration($className, $fileContent, count($operations));
+
         return self::CODE_SUCCESS;
     }
 
@@ -200,7 +201,6 @@ PHP;
     /**
      * Resolves the schema dump lock file path.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
      * @return string The dump file path
      */
     protected function dumpPath(): string
@@ -209,20 +209,20 @@ PHP;
         if (is_string($explicit)) {
             return $explicit;
         }
+
         $factory = new ManagerFactory([
             'plugin' => $this->args->getOption('plugin'),
             'source' => $this->args->getOption('source'),
             'connection' => (string)$this->args->getOption('connection'),
         ]);
         $config = $factory->createConfig();
+
         return $config->getMigrationPath() . DIRECTORY_SEPARATOR . DumpCommand::DUMP_FILE;
     }
 
     /**
      * Writes the migration file to the migrations folder.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
      * @param string $className Migration class name
      * @param string $content File content
      * @param int $operationCount Number of operations

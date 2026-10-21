@@ -4,8 +4,6 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Command;
 
 use Cake\Command\Command;
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Datasource\ConnectionManager;
 use Crustum\Mongo\Database\Connection;
@@ -43,8 +41,6 @@ class MongoSchemaCacheClearCommand extends Command
     /**
      * Clear metadata caches for a Mongo connection.
      *
-     * @param \Cake\Console\Arguments $args The command arguments.
-     * @param \Cake\Console\ConsoleIo $io The console io.
      * @return int|null The exit code or null for success.
      */
     #[Override]
@@ -67,11 +63,14 @@ class MongoSchemaCacheClearCommand extends Command
 
             return static::CODE_ERROR;
         }
+
         $tables = $cache->clear($this->args->getArgument('name'));
         foreach ($tables as $table) {
             $this->io->verbose(sprintf('Cleared `%s`', $table));
         }
+
         $this->io->out('<success>Cache clear complete</success>');
+
         return static::CODE_SUCCESS;
     }
 

@@ -258,7 +258,7 @@ abstract class Embedded extends Association
      */
     protected function isNested(EntityInterface $parent): bool
     {
-        return $this->getParentAssociation($parent) instanceof Embedded;
+        return $this->getParentAssociation($parent) instanceof self;
     }
 
     /**
@@ -276,7 +276,7 @@ abstract class Embedded extends Association
     protected function getNestedPath(EntityInterface $parent, string $glue = '.'): string
     {
         $association = $this->getParentAssociation($parent);
-        if (!$association instanceof Embedded) {
+        if (!$association instanceof self) {
             return $this->getLocalKey();
         }
 
@@ -503,7 +503,7 @@ abstract class Embedded extends Association
     ): bool {
         $localKey = $this->getLocalKey();
         if ($this instanceof EmbedOne) {
-            $parent->set($localKey);
+            $parent->set($localKey, null);
 
             return $this->persistParent($parent);
         }
@@ -522,7 +522,7 @@ abstract class Embedded extends Association
     protected function clearNested(EntityInterface $parent): bool
     {
         if ($this instanceof EmbedOne) {
-            $parent->set($this->getLocalKey());
+            $parent->set($this->getLocalKey(), null);
         } else {
             $parent->set($this->getLocalKey(), []);
         }

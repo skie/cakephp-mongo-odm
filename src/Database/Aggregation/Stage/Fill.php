@@ -58,7 +58,7 @@ class Fill extends Stage
      * @param array<string> $fields The fields to partition by
      * @return $this
      */
-    public function partitionBy(array $fields)
+    public function partitionBy(array $fields): static
     {
         $this->partitionBy = $fields;
 
@@ -71,7 +71,7 @@ class Fill extends Stage
      * @param array<string, mixed>|string $expression The partition expression
      * @return $this
      */
-    public function partitionByExpr(array|string $expression)
+    public function partitionByExpr(array|string $expression): static
     {
         $this->partitionByExpr = $expression;
 
@@ -84,7 +84,7 @@ class Fill extends Stage
      * @param array<string, int> $sortBy The sort specification
      * @return $this
      */
-    public function sortBy(array $sortBy)
+    public function sortBy(array $sortBy): static
     {
         $this->sortBy = $sortBy;
 
@@ -98,7 +98,7 @@ class Fill extends Stage
      * @param array<string, mixed>|string $value      The fill value or method
      * @return $this
      */
-    public function output(string $field, array|string $value)
+    public function output(string $field, array|string $value): static
     {
         $this->output[$field] = $value;
 

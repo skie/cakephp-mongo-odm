@@ -11,8 +11,6 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration\Command;
 
 use Cake\Command\Command;
-use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Crustum\Mongo\Migration\Db\Adapter\CakeMongoAdapter;
 use Crustum\Mongo\Migration\Migration\ManagerFactory;
@@ -84,8 +82,6 @@ class UpgradeCommand extends Command
     /**
      * Execute the command.
      *
-     * @param \Cake\Console\Arguments $args The command arguments
-     * @param \Cake\Console\ConsoleIo $io The console io
      * @return int|null The exit code or null for success
      */
     public function execute(): ?int
@@ -109,11 +105,14 @@ class UpgradeCommand extends Command
 
             return self::CODE_SUCCESS;
         }
+
         if ($stale > 0) {
             $journal->updateMany($missingPluginFilter, ['$set' => ['plugin' => null]]);
         }
+
         $journal->createIndex(['version' => 1, 'plugin' => 1], ['unique' => true]);
         $this->io->success(sprintf('Journal upgraded: %d entrie(s) backfilled, (version, plugin) unique index ensured.', $stale));
+
         return self::CODE_SUCCESS;
     }
 }

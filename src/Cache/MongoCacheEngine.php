@@ -132,8 +132,6 @@ class MongoCacheEngine extends CacheEngine
     #[Override]
     public function init(array $config = []): bool
     {
-        $this->defaultConfig = $this->defaultConfig;
-
         parent::init($config);
 
         foreach (['groups', 'lottery'] as $listKey) {

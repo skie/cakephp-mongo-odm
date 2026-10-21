@@ -11,7 +11,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration\Migration;
 
 use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\MigrationInterface;
 use Crustum\Mongo\Migration\SeedInterface;
@@ -41,7 +41,7 @@ class Manager
 
     protected ConfigInterface $config;
 
-    protected ConsoleIo $io;
+    protected ConsoleIoInterface $io;
 
     protected ?Environment $environment = null;
 
@@ -61,9 +61,9 @@ class Manager
      * Constructor.
      *
      * @param \Crustum\Mongo\Migration\Config\ConfigInterface $config Configuration object
-     * @param \Cake\Console\ConsoleIo $io Console input/output
+     * @param \Cake\Console\ConsoleIoInterface $io Console input/output
      */
-    public function __construct(ConfigInterface $config, ConsoleIo $io)
+    public function __construct(ConfigInterface $config, ConsoleIoInterface $io)
     {
         $this->setConfig($config);
         $this->setIo($io);
@@ -761,10 +761,10 @@ class Manager
     /**
      * Set the io instance.
      *
-     * @param \Cake\Console\ConsoleIo $io The io instance to use
+     * @param \Cake\Console\ConsoleIoInterface $io The io instance to use
      * @return $this
      */
-    public function setIo(ConsoleIo $io): static
+    public function setIo(ConsoleIoInterface $io): static
     {
         $this->io = $io;
 
@@ -774,9 +774,9 @@ class Manager
     /**
      * Get the io instance.
      *
-     * @return \Cake\Console\ConsoleIo
+     * @return \Cake\Console\ConsoleIoInterface
      */
-    public function getIo(): ConsoleIo
+    public function getIo(): ConsoleIoInterface
     {
         return $this->io;
     }

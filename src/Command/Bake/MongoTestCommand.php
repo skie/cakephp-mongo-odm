@@ -13,6 +13,7 @@ namespace Crustum\Mongo\Command\Bake;
 use Bake\Command\BakeCommand;
 use Cake\Console\Arguments;
 use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Controller\ComponentRegistry;
 use Cake\Controller\Controller;
@@ -92,7 +93,7 @@ class MongoTestCommand extends BakeCommand
      *
      * @var array<string>
      */
-    protected array $_fixtures = [];
+    protected array $fixtures = [];
 
     /**
      * @inheritDoc
@@ -149,10 +150,10 @@ class MongoTestCommand extends BakeCommand
     /**
      * Output a list of class types you can bake a test for.
      *
-     * @param \Cake\Console\ConsoleIo $io The console io.
+     * @param \Cake\Console\ConsoleIoInterface $io The console io.
      * @return void
      */
-    protected function outputTypeChoices(ConsoleIo $io): void
+    protected function outputTypeChoices(ConsoleIoInterface $io): void
     {
         $io->out(
             'You must provide a class type to bake a test for. The valid types are:',
@@ -171,10 +172,10 @@ class MongoTestCommand extends BakeCommand
      * Output a list of possible classnames for a type.
      *
      * @param string $typeName The typename.
-     * @param \Cake\Console\ConsoleIo $io The console io.
+     * @param \Cake\Console\ConsoleIoInterface $io The console io.
      * @return void
      */
-    protected function outputClassChoices(string $typeName, ConsoleIo $io): void
+    protected function outputClassChoices(string $typeName, ConsoleIoInterface $io): void
     {
         $type = $this->mapType($typeName);
         $io->out(
@@ -196,10 +197,10 @@ class MongoTestCommand extends BakeCommand
      *
      * @param string $type The typename.
      * @param \Cake\Console\Arguments $args Arguments.
-     * @param \Cake\Console\ConsoleIo $io ConsoleIo instance.
+     * @param \Cake\Console\ConsoleIoInterface $io ConsoleIoInterface instance.
      * @return void
      */
-    protected function bakeAll(string $type, Arguments $args, ConsoleIo $io): void
+    protected function bakeAll(string $type, Arguments $args, ConsoleIoInterface $io): void
     {
         $mappedType = $this->mapType($type);
         $classes = $this->getClassOptions($mappedType);
@@ -256,10 +257,10 @@ class MongoTestCommand extends BakeCommand
      * @param string $type Type of object to bake test case for.
      * @param string $className The 'cake name' for the class.
      * @param \Cake\Console\Arguments $args Arguments.
-     * @param \Cake\Console\ConsoleIo $io ConsoleIo instance.
+     * @param \Cake\Console\ConsoleIoInterface $io ConsoleIoInterface instance.
      * @return string|int|bool
      */
-    public function bake(string $type, string $className, Arguments $args, ConsoleIo $io): string|bool|int
+    public function bake(string $type, string $className, Arguments $args, ConsoleIoInterface $io): string|bool|int
     {
         $type = $this->normalize($type);
         if (!isset($this->classSuffixes[$type]) || !isset($this->classTypes[$type])) {
@@ -272,7 +273,7 @@ class MongoTestCommand extends BakeCommand
         if (!$args->getOption('no-fixture')) {
             if ($args->getOption('fixtures')) {
                 $fixtures = array_map(trim(...), explode(',', (string)$args->getOption('fixtures')));
-                $this->_fixtures = array_filter($fixtures);
+                $this->fixtures = array_filter($fixtures);
             } elseif ($this->typeCanDetectFixtures($type) && class_exists($fullClassName)) {
                 $io->out('Bake is detecting possible fixtures...');
                 $testSubject = $this->buildTestSubject($type, $fullClassName);
@@ -311,7 +312,7 @@ class MongoTestCommand extends BakeCommand
         $io->out("\n" . sprintf('Baking test case for %s ...', $fullClassName), 1, ConsoleIo::QUIET);
 
         $contents = $this->createTemplateRenderer()
-            ->set('fixtures', $this->_fixtures)
+            ->set('fixtures', $this->fixtures)
             ->set('plugin', $this->plugin)
             ->set('hasFixtureFactories', false)
             ->set(['subject' => $subject, 'className' => $className, 'properties' => $properties, 'methods' => $methods, 'type' => $type, 'fullClassName' => $fullClassName, 'mock' => $mock, 'preConstruct' => $preConstruct, 'postConstruct' => $postConstruct, 'construction' => $construction, 'uses' => $uses, 'baseNamespace' => $baseNamespace, 'subNamespace' => $subNamespace, 'namespace' => $namespace])
@@ -461,14 +462,14 @@ class MongoTestCommand extends BakeCommand
      */
     public function generateFixtureList(BaseCollection|Controller $subject): array
     {
-        $this->_fixtures = [];
+        $this->fixtures = [];
         if ($subject instanceof BaseCollection) {
             $this->processModel($subject);
         } else {
             $this->processController($subject);
         }
 
-        return array_values($this->_fixtures);
+        return array_values($this->fixtures);
     }
 
     /**
@@ -485,7 +486,7 @@ class MongoTestCommand extends BakeCommand
 
             $target = $assoc->getTarget();
             $name = $target->getAlias();
-            if (!isset($this->_fixtures[$name])) {
+            if (!isset($this->fixtures[$name])) {
                 $this->addFixture($target->getAlias(), $target->getCollection());
             }
         }
@@ -532,7 +533,7 @@ class MongoTestCommand extends BakeCommand
     {
         $prefix = $this->plugin ? 'plugin.' . $this->plugin . '.' : 'app.';
         $fixture = $prefix . Inflector::camelize(Inflector::underscore($collectionName));
-        $this->_fixtures[$name] = $fixture;
+        $this->fixtures[$name] = $fixture;
     }
 
     /**

@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration;
 
 use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Db\Adapter\AdapterInterface;
 use Crustum\Mongo\Migration\Db\Collection;
@@ -36,11 +37,11 @@ class BaseMigration implements MigrationInterface
     protected ?AdapterInterface $adapter = null;
 
     /**
-     * The ConsoleIo instance.
+     * The ConsoleIoInterface instance.
      *
-     * @var \Cake\Console\ConsoleIo|null
+     * @var \Cake\Console\ConsoleIoInterface|null
      */
-    protected ?ConsoleIo $io = null;
+    protected ?ConsoleIoInterface $io = null;
 
     /**
      * The config instance.
@@ -101,7 +102,7 @@ class BaseMigration implements MigrationInterface
     /**
      * @inheritDoc
      */
-    public function setIo(ConsoleIo $io): static
+    public function setIo(ConsoleIoInterface $io): static
     {
         $this->io = $io;
 
@@ -111,7 +112,7 @@ class BaseMigration implements MigrationInterface
     /**
      * @inheritDoc
      */
-    public function getIo(): ?ConsoleIo
+    public function getIo(): ?ConsoleIoInterface
     {
         return $this->io;
     }

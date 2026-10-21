@@ -13,7 +13,7 @@ namespace Crustum\Mongo\Command\Bake;
 use Bake\Command\BakeCommand;
 use Bake\Utility\TemplateRenderer;
 use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Core\App;
 use Cake\Core\Configure;
@@ -197,10 +197,10 @@ class MongoTemplateCommand extends BakeCommand
     /**
      * Loads the model and builds template variables.
      *
-     * @param \Cake\Console\ConsoleIo $io Console io.
+     * @param \Cake\Console\ConsoleIoInterface $io Console io.
      * @return array<string, mixed>
      */
-    protected function loadModel(ConsoleIo $io): array
+    protected function loadModel(ConsoleIoInterface $io): array
     {
         $locator = FactoryLocator::get('Collection');
         if ($locator->exists($this->modelName)) {
@@ -311,12 +311,12 @@ class MongoTemplateCommand extends BakeCommand
      * Renders a template for one view action.
      *
      * @param \Cake\Console\Arguments $args CLI arguments.
-     * @param \Cake\Console\ConsoleIo $io Console io.
+     * @param \Cake\Console\ConsoleIoInterface $io Console io.
      * @param string $method Action name.
      * @param array<string, mixed>|null $vars Template variables.
      * @return string Generated content.
      */
-    public function getContent(Arguments $args, ConsoleIo $io, string $method, ?array $vars = null): string
+    public function getContent(Arguments $args, ConsoleIoInterface $io, string $method, ?array $vars = null): string
     {
         $vars ??= $this->loadModel($io);
 
@@ -352,7 +352,7 @@ class MongoTemplateCommand extends BakeCommand
      * Writes a view template file.
      *
      * @param \Cake\Console\Arguments $args CLI arguments.
-     * @param \Cake\Console\ConsoleIo $io Console io.
+     * @param \Cake\Console\ConsoleIoInterface $io Console io.
      * @param string $template Template file to use.
      * @param string|bool $content Content to write.
      * @param string|null $outputFile The output file to create.
@@ -360,7 +360,7 @@ class MongoTemplateCommand extends BakeCommand
      */
     public function bake(
         Arguments $args,
-        ConsoleIo $io,
+        ConsoleIoInterface $io,
         string $template,
         string|bool $content = '',
         ?string $outputFile = null,

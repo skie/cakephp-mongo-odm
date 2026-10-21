@@ -8,7 +8,7 @@ use Bake\CodeGen\FileBuilder;
 use Bake\Command\BakeCommand;
 use Bake\Utility\TemplateRenderer;
 use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
@@ -63,10 +63,10 @@ class DocumentCommand extends BakeCommand
      *
      * @param string $name Class name.
      * @param \Cake\Console\Arguments $args CLI arguments.
-     * @param \Cake\Console\ConsoleIo $io Console io.
+     * @param \Cake\Console\ConsoleIoInterface $io Console io.
      * @return void
      */
-    public function bake(string $name, Arguments $args, ConsoleIo $io): void
+    public function bake(string $name, Arguments $args, ConsoleIoInterface $io): void
     {
         $path = $this->getPath();
         $filename = $path . $name . '.php';
@@ -165,10 +165,10 @@ class DocumentCommand extends BakeCommand
      * @param string $parentName The parent document class name.
      * @param list<array<string, mixed>> $fields Schema fields.
      * @param \Cake\Console\Arguments $args CLI arguments.
-     * @param \Cake\Console\ConsoleIo $io Console io.
+     * @param \Cake\Console\ConsoleIoInterface $io Console io.
      * @return void
      */
-    protected function bakeEmbeddedDocuments(string $parentName, array $fields, Arguments $args, ConsoleIo $io): void
+    protected function bakeEmbeddedDocuments(string $parentName, array $fields, Arguments $args, ConsoleIoInterface $io): void
     {
         foreach ($fields as $field) {
             if (empty($field['embedded'])) {
@@ -234,10 +234,10 @@ class DocumentCommand extends BakeCommand
      *
      * @param string $name Document class name
      * @param \Cake\Console\Arguments $args CLI arguments
-     * @param \Cake\Console\ConsoleIo $io Console io
+     * @param \Cake\Console\ConsoleIoInterface $io Console io
      * @return list<array{name: string, type: string, constant: string|null, nullable: bool, primaryKey: bool, enum: list<mixed>|null}>
      */
-    protected function schemaFields(string $name, Arguments $args, ConsoleIo $io): array
+    protected function schemaFields(string $name, Arguments $args, ConsoleIoInterface $io): array
     {
         $collection = $args->getOption('collection');
         if (!is_string($collection) || $collection === '') {

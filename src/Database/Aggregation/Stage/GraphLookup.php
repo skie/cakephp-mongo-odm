@@ -102,7 +102,7 @@ class GraphLookup extends Stage
      * @param int $maxDepth The maximum depth
      * @return $this
      */
-    public function maxDepth(int $maxDepth)
+    public function maxDepth(int $maxDepth): static
     {
         $this->maxDepth = $maxDepth;
 
@@ -115,7 +115,7 @@ class GraphLookup extends Stage
      * @param string $depthField The depth field name
      * @return $this
      */
-    public function depthField(string $depthField)
+    public function depthField(string $depthField): static
     {
         $this->depthField = $depthField;
 
@@ -128,7 +128,7 @@ class GraphLookup extends Stage
      * @param array<string, mixed> $match The match conditions
      * @return $this
      */
-    public function restrictSearchWithMatch(array $match)
+    public function restrictSearchWithMatch(array $match): static
     {
         $this->restrictSearchWithMatch = $match;
 

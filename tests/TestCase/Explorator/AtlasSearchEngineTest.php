@@ -89,7 +89,7 @@ class AtlasSearchEngineTest extends TestCase
              * @param mixed $value Metadata value
              * @return $this
              */
-            public function withExploratorMetadata(string $key, mixed $value)
+            public function withExploratorMetadata(string $key, mixed $value): static
             {
                 $this->exploratorMetadata[$key] = $value;
 

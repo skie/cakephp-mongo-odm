@@ -50,7 +50,7 @@ class UnionWith extends Stage
      * @return $this
      * @throws \InvalidArgumentException When the pipeline references the top-level pipeline itself
      */
-    public function pipeline(Pipeline|array|Closure $pipeline)
+    public function pipeline(Pipeline|array|Closure $pipeline): static
     {
         $this->pipeline = $this->buildSubPipeline($pipeline);
 

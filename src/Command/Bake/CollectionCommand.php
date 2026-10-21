@@ -7,7 +7,7 @@ use Bake\CodeGen\FileBuilder;
 use Bake\Command\BakeCommand;
 use Bake\Utility\TemplateRenderer;
 use Cake\Console\Arguments;
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Core\Configure;
 use Cake\Core\Exception\CakeException;
@@ -61,10 +61,10 @@ class CollectionCommand extends BakeCommand
      *
      * @param string $name Class name.
      * @param \Cake\Console\Arguments $args CLI arguments.
-     * @param \Cake\Console\ConsoleIo $io Console io.
+     * @param \Cake\Console\ConsoleIoInterface $io Console io.
      * @return void
      */
-    public function bake(string $name, Arguments $args, ConsoleIo $io): void
+    public function bake(string $name, Arguments $args, ConsoleIoInterface $io): void
     {
         $path = $this->getPath();
         $filename = $path . $name . 'Collection.php';

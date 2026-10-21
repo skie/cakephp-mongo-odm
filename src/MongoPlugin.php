@@ -5,9 +5,9 @@ namespace Crustum\Mongo;
 
 use Cake\Collection\Collection;
 use Cake\Console\CommandCollection;
+use Cake\Container\ContainerInterface;
 use Cake\Core\BasePlugin;
 use Cake\Core\Configure;
-use Cake\Container\ContainerInterface;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Datasource\FactoryLocator;
 use Cake\Event\EventManager;
@@ -36,8 +36,6 @@ use Crustum\Mongo\Migration\Command\UpgradeCommand;
 use Crustum\Mongo\ODM\Document;
 use Crustum\Mongo\ODM\Locator\CollectionLocator;
 use Crustum\Mongo\View\Form\DocumentContext;
-use Crustum\PluginManifest\Manifest\ManifestInterface;
-use Crustum\PluginManifest\Manifest\ManifestTrait;
 use Override;
 
 /**

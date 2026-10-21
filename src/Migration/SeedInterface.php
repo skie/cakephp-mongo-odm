@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Migration;
 
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Db\Adapter\AdapterInterface;
 use MongoDB\Collection;
@@ -64,17 +64,17 @@ interface SeedInterface
     /**
      * Set the Console IO object to be used.
      *
-     * @param \Cake\Console\ConsoleIo $io The IO
+     * @param \Cake\Console\ConsoleIoInterface $io The IO
      * @return $this
      */
-    public function setIo(ConsoleIo $io): static;
+    public function setIo(ConsoleIoInterface $io): static;
 
     /**
      * Get the Console IO object to be used.
      *
-     * @return \Cake\Console\ConsoleIo|null
+     * @return \Cake\Console\ConsoleIoInterface|null
      */
-    public function getIo(): ?ConsoleIo;
+    public function getIo(): ?ConsoleIoInterface;
 
     /**
      * Gets the config.

@@ -246,8 +246,8 @@ class FieldTest extends TestCase
         $field = new Field('status', 'enum');
         $this->assertNull($field->getEnumType());
 
-        $field->setEnumType(FieldTestStatus::class);
-        $this->assertSame(FieldTestStatus::class, $field->getEnumType());
+        $field->setEnumType(FieldTestStatusEnum::class);
+        $this->assertSame(FieldTestStatusEnum::class, $field->getEnumType());
     }
 
     /**

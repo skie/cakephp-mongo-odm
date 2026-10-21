@@ -6,7 +6,7 @@ namespace Crustum\Mongo\Test\TestCase\Database\Type;
 /**
  * Non-backed test enum
  */
-enum NonBacked
+enum NonBackedEnum
 {
     case Red;
 }

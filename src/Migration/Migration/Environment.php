@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Migration\Migration;
 
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Db\Adapter\AdapterInterface;
 use Crustum\Mongo\Migration\Db\Adapter\RecordingAdapter;
@@ -43,11 +43,11 @@ class Environment
     protected array $options;
 
     /**
-     * The ConsoleIo instance.
+     * The ConsoleIoInterface instance.
      *
-     * @var \Cake\Console\ConsoleIo|null
+     * @var \Cake\Console\ConsoleIoInterface|null
      */
-    protected ?ConsoleIo $io = null;
+    protected ?ConsoleIoInterface $io = null;
 
     /**
      * The current version.
@@ -229,10 +229,10 @@ class Environment
     /**
      * Sets the console IO.
      *
-     * @param \Cake\Console\ConsoleIo $io Console IO
+     * @param \Cake\Console\ConsoleIoInterface $io Console IO
      * @return $this
      */
-    public function setIo(ConsoleIo $io): static
+    public function setIo(ConsoleIoInterface $io): static
     {
         $this->io = $io;
 
@@ -242,9 +242,9 @@ class Environment
     /**
      * Gets the console IO.
      *
-     * @return \Cake\Console\ConsoleIo|null
+     * @return \Cake\Console\ConsoleIoInterface|null
      */
-    public function getIo(): ?ConsoleIo
+    public function getIo(): ?ConsoleIoInterface
     {
         return $this->io;
     }

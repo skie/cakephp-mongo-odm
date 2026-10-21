@@ -39,7 +39,7 @@ class MongoModelCommandAssociationDetectionTest extends TestCase
      * @param string|null $collection Collection name override (avoids test-app class collisions).
      * @return void
      */
-    protected function _compareBakeCollectionResult(string $name, array $expectedContains, array $expectedNotContains = [], ?string $collection = null): void
+    protected function compareBakeCollectionResult(string $name, array $expectedContains, array $expectedNotContains = [], ?string $collection = null): void
     {
         $this->generatedFiles = [
             APP . "Model/Collection/{$name}Collection.php",
@@ -71,7 +71,7 @@ class MongoModelCommandAssociationDetectionTest extends TestCase
      */
     public function testBakeAssociationDetectionCommentsTable(): void
     {
-        $this->_compareBakeCollectionResult('Comments', [
+        $this->compareBakeCollectionResult('Comments', [
             "belongsTo('Articles', [",
             "'foreignKey' => 'article_id'",
             "belongsTo('Users', [",
@@ -93,7 +93,7 @@ class MongoModelCommandAssociationDetectionTest extends TestCase
      */
     public function testBakeAssociationDetectionArticlesTable(): void
     {
-        $this->_compareBakeCollectionResult('BakeArticles', [
+        $this->compareBakeCollectionResult('BakeArticles', [
             "belongsTo('Authors', [",
             "'foreignKey' => 'author_id'",
         ], [], 'articles');
@@ -109,7 +109,7 @@ class MongoModelCommandAssociationDetectionTest extends TestCase
      */
     public function testBakeAssociationDetectionProductsTable(): void
     {
-        $this->_compareBakeCollectionResult('Products', [
+        $this->compareBakeCollectionResult('Products', [
             "hasMany('Orders', [",
             "'foreignKey' => 'product_id'",
         ]);
@@ -123,7 +123,7 @@ class MongoModelCommandAssociationDetectionTest extends TestCase
      */
     public function testBakeAssociationDetectionSectionsTable(): void
     {
-        $this->_compareBakeCollectionResult('Sections', [
+        $this->compareBakeCollectionResult('Sections', [
             "belongsToMany('Members', [",
             "'joinCollection' => 'sections_members'",
         ]);

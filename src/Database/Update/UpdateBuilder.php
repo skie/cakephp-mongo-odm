@@ -15,14 +15,14 @@ class UpdateBuilder
      *
      * @var array<string, mixed>
      */
-    protected array $_updates = [];
+    protected array $updates = [];
 
     /**
      * Update options
      *
      * @var array<string, mixed>
      */
-    protected array $_options = [];
+    protected array $options = [];
 
     /**
      * Set field values
@@ -30,12 +30,12 @@ class UpdateBuilder
      * @param array<string, mixed> $fields The fields to set
      * @return $this
      */
-    public function set(array $fields)
+    public function set(array $fields): static
     {
-        $this->_updates['$set'] ??= [];
+        $this->updates['$set'] ??= [];
 
-        $this->_updates['$set'] = array_merge(
-            $this->_updates['$set'],
+        $this->updates['$set'] = array_merge(
+            $this->updates['$set'],
             $fields,
         );
 
@@ -48,12 +48,12 @@ class UpdateBuilder
      * @param array<string, int|float> $fields The fields and increment values
      * @return $this
      */
-    public function inc(array $fields)
+    public function inc(array $fields): static
     {
-        $this->_updates['$inc'] ??= [];
+        $this->updates['$inc'] ??= [];
 
-        $this->_updates['$inc'] = array_merge(
-            $this->_updates['$inc'],
+        $this->updates['$inc'] = array_merge(
+            $this->updates['$inc'],
             $fields,
         );
 
@@ -68,15 +68,15 @@ class UpdateBuilder
      * @param array<string, mixed>  $options Additional options ($each, $slice, $position, $sort)
      * @return $this
      */
-    public function push(string $field, mixed $value, array $options = [])
+    public function push(string $field, mixed $value, array $options = []): static
     {
-        $this->_updates['$push'] ??= [];
+        $this->updates['$push'] ??= [];
 
         if ($options !== []) {
             $value = ['$each' => (array)$value] + $options;
         }
 
-        $this->_updates['$push'][$field] = $value;
+        $this->updates['$push'][$field] = $value;
 
         return $this;
     }
@@ -88,11 +88,11 @@ class UpdateBuilder
      * @param mixed  $value The value or condition to pull
      * @return $this
      */
-    public function pull(string $field, mixed $value)
+    public function pull(string $field, mixed $value): static
     {
-        $this->_updates['$pull'] ??= [];
+        $this->updates['$pull'] ??= [];
 
-        $this->_updates['$pull'][$field] = $value;
+        $this->updates['$pull'][$field] = $value;
 
         return $this;
     }
@@ -104,11 +104,11 @@ class UpdateBuilder
      * @param mixed  $value The value to add
      * @return $this
      */
-    public function addToSet(string $field, mixed $value)
+    public function addToSet(string $field, mixed $value): static
     {
-        $this->_updates['$addToSet'] ??= [];
+        $this->updates['$addToSet'] ??= [];
 
-        $this->_updates['$addToSet'][$field] = $value;
+        $this->updates['$addToSet'][$field] = $value;
 
         return $this;
     }
@@ -119,12 +119,12 @@ class UpdateBuilder
      * @param array<string> $fields The fields to remove
      * @return $this
      */
-    public function unset(array $fields)
+    public function unset(array $fields): static
     {
-        $this->_updates['$unset'] ??= [];
+        $this->updates['$unset'] ??= [];
 
         foreach ($fields as $field) {
-            $this->_updates['$unset'][$field] = '';
+            $this->updates['$unset'][$field] = '';
         }
 
         return $this;
@@ -136,12 +136,12 @@ class UpdateBuilder
      * @param array<string, -1|1> $fields The fields and pop directions
      * @return $this
      */
-    public function pop(array $fields)
+    public function pop(array $fields): static
     {
-        $this->_updates['$pop'] ??= [];
+        $this->updates['$pop'] ??= [];
 
-        $this->_updates['$pop'] = array_merge(
-            $this->_updates['$pop'],
+        $this->updates['$pop'] = array_merge(
+            $this->updates['$pop'],
             $fields,
         );
 
@@ -154,12 +154,12 @@ class UpdateBuilder
      * @param array<string, int|float> $fields The fields and multipliers
      * @return $this
      */
-    public function mul(array $fields)
+    public function mul(array $fields): static
     {
-        $this->_updates['$mul'] ??= [];
+        $this->updates['$mul'] ??= [];
 
-        $this->_updates['$mul'] = array_merge(
-            $this->_updates['$mul'],
+        $this->updates['$mul'] = array_merge(
+            $this->updates['$mul'],
             $fields,
         );
 
@@ -172,12 +172,12 @@ class UpdateBuilder
      * @param array<string, mixed> $fields The fields and minimum values
      * @return $this
      */
-    public function min(array $fields)
+    public function min(array $fields): static
     {
-        $this->_updates['$min'] ??= [];
+        $this->updates['$min'] ??= [];
 
-        $this->_updates['$min'] = array_merge(
-            $this->_updates['$min'],
+        $this->updates['$min'] = array_merge(
+            $this->updates['$min'],
             $fields,
         );
 
@@ -190,12 +190,12 @@ class UpdateBuilder
      * @param array<string, mixed> $fields The fields and maximum values
      * @return $this
      */
-    public function max(array $fields)
+    public function max(array $fields): static
     {
-        $this->_updates['$max'] ??= [];
+        $this->updates['$max'] ??= [];
 
-        $this->_updates['$max'] = array_merge(
-            $this->_updates['$max'],
+        $this->updates['$max'] = array_merge(
+            $this->updates['$max'],
             $fields,
         );
 
@@ -209,13 +209,13 @@ class UpdateBuilder
      * @param bool                 $asDate Whether to set as date (true) or timestamp (false)
      * @return $this
      */
-    public function currentDate(array|string $fields, bool $asDate = true)
+    public function currentDate(array|string $fields, bool $asDate = true): static
     {
-        $this->_updates['$currentDate'] ??= [];
+        $this->updates['$currentDate'] ??= [];
 
         $fields = is_array($fields) ? $fields : [$fields];
         foreach ($fields as $field) {
-            $this->_updates['$currentDate'][$field] = $asDate ? ['$type' => 'date'] : ['$type' => 'timestamp'];
+            $this->updates['$currentDate'][$field] = $asDate ? ['$type' => 'date'] : ['$type' => 'timestamp'];
         }
 
         return $this;
@@ -228,11 +228,11 @@ class UpdateBuilder
      * @param string|null $newName The new field name
      * @return $this
      */
-    public function rename(string $oldName, ?string $newName)
+    public function rename(string $oldName, ?string $newName): static
     {
-        $this->_updates['$rename'] ??= [];
+        $this->updates['$rename'] ??= [];
 
-        $this->_updates['$rename'][$oldName] = $newName;
+        $this->updates['$rename'][$oldName] = $newName;
 
         return $this;
     }
@@ -243,12 +243,12 @@ class UpdateBuilder
      * @param array<string, mixed> $fields The fields to set on insert
      * @return $this
      */
-    public function setOnInsert(array $fields)
+    public function setOnInsert(array $fields): static
     {
-        $this->_updates['$setOnInsert'] ??= [];
+        $this->updates['$setOnInsert'] ??= [];
 
-        $this->_updates['$setOnInsert'] = array_merge(
-            $this->_updates['$setOnInsert'],
+        $this->updates['$setOnInsert'] = array_merge(
+            $this->updates['$setOnInsert'],
             $fields,
         );
 
@@ -261,12 +261,12 @@ class UpdateBuilder
      * @param array<string, array<string, int>> $fields The fields and bitwise operations
      * @return $this
      */
-    public function bit(array $fields)
+    public function bit(array $fields): static
     {
-        $this->_updates['$bit'] ??= [];
+        $this->updates['$bit'] ??= [];
 
-        $this->_updates['$bit'] = array_merge_recursive(
-            $this->_updates['$bit'],
+        $this->updates['$bit'] = array_merge_recursive(
+            $this->updates['$bit'],
             $fields,
         );
 
@@ -279,9 +279,9 @@ class UpdateBuilder
      * @param bool $upsert Whether to upsert
      * @return $this
      */
-    public function upsert(bool $upsert = true)
+    public function upsert(bool $upsert = true): static
     {
-        $this->_options['upsert'] = $upsert;
+        $this->options['upsert'] = $upsert;
 
         return $this;
     }
@@ -292,9 +292,9 @@ class UpdateBuilder
      * @param array<array<string, mixed>> $filters The array filters
      * @return $this
      */
-    public function arrayFilters(array $filters)
+    public function arrayFilters(array $filters): static
     {
-        $this->_options['arrayFilters'] = $filters;
+        $this->options['arrayFilters'] = $filters;
 
         return $this;
     }
@@ -305,9 +305,9 @@ class UpdateBuilder
      * @param array<string, int>|string $hint The index hint
      * @return $this
      */
-    public function hint(array|string $hint)
+    public function hint(array|string $hint): static
     {
-        $this->_options['hint'] = $hint;
+        $this->options['hint'] = $hint;
 
         return $this;
     }
@@ -319,7 +319,7 @@ class UpdateBuilder
      */
     public function getUpdate(): array
     {
-        return $this->_updates;
+        return $this->updates;
     }
 
     /**
@@ -329,6 +329,6 @@ class UpdateBuilder
      */
     public function getOptions(): array
     {
-        return $this->_options;
+        return $this->options;
     }
 }

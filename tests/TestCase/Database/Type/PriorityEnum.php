@@ -6,7 +6,7 @@ namespace Crustum\Mongo\Test\TestCase\Database\Type;
 /**
  * Int-backed test enum
  */
-enum Priority: int
+enum PriorityEnum: int
 {
     case Low = 1;
     case High = 2;

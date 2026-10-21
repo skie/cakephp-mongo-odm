@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Migration;
 
 use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Db\Adapter\AdapterInterface;
 use Crustum\Mongo\Migration\Migration\ManagerFactory;
@@ -35,11 +36,11 @@ class BaseSeed implements SeedInterface
     protected ?AdapterInterface $adapter = null;
 
     /**
-     * The ConsoleIo instance.
+     * The ConsoleIoInterface instance.
      *
-     * @var \Cake\Console\ConsoleIo|null
+     * @var \Cake\Console\ConsoleIoInterface|null
      */
-    protected ?ConsoleIo $io = null;
+    protected ?ConsoleIoInterface $io = null;
 
     /**
      * The config instance.
@@ -88,7 +89,7 @@ class BaseSeed implements SeedInterface
     /**
      * @inheritDoc
      */
-    public function setIo(ConsoleIo $io): static
+    public function setIo(ConsoleIoInterface $io): static
     {
         $this->io = $io;
 
@@ -98,7 +99,7 @@ class BaseSeed implements SeedInterface
     /**
      * @inheritDoc
      */
-    public function getIo(): ?ConsoleIo
+    public function getIo(): ?ConsoleIoInterface
     {
         return $this->io;
     }
@@ -205,7 +206,7 @@ class BaseSeed implements SeedInterface
     {
         $io = $this->getIo();
         if (!$io instanceof ConsoleIo) {
-            throw new RuntimeException('ConsoleIo is required for calling other seeders.');
+            throw new RuntimeException('ConsoleIoInterface is required for calling other seeders.');
         }
 
         $io->out('');
@@ -244,7 +245,7 @@ class BaseSeed implements SeedInterface
         ]);
         $io = $this->getIo();
         if (!$io instanceof ConsoleIo) {
-            throw new RuntimeException('ConsoleIo is required for calling other seeders.');
+            throw new RuntimeException('ConsoleIoInterface is required for calling other seeders.');
         }
 
         $manager = $factory->createManager($io);

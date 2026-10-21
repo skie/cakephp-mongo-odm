@@ -67,7 +67,7 @@ class Merge extends Stage
      * @param array<string>|string $on The field(s) to match on
      * @return $this
      */
-    public function on(array|string $on)
+    public function on(array|string $on): static
     {
         $this->on = is_array($on) ? $on : [$on];
 
@@ -80,7 +80,7 @@ class Merge extends Stage
      * @param array<string, mixed>|string $action The action (replace, keepExisting, merge, fail, pipeline)
      * @return $this
      */
-    public function whenMatched(string|array $action)
+    public function whenMatched(string|array $action): static
     {
         $this->whenMatched = $action;
 
@@ -93,7 +93,7 @@ class Merge extends Stage
      * @param array<string, mixed>|string $action The action (insert, discard, fail)
      * @return $this
      */
-    public function whenNotMatched(string|array $action)
+    public function whenNotMatched(string|array $action): static
     {
         $this->whenNotMatched = $action;
 
@@ -106,7 +106,7 @@ class Merge extends Stage
      * @param array<string, mixed> $let The variables
      * @return $this
      */
-    public function let(array $let)
+    public function let(array $let): static
     {
         $this->let = $let;
 

@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Migration\Db\Adapter;
 
-use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleIoInterface;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Schema\SchemaManager;
 use Crustum\Mongo\Migration\MigrationInterface;
@@ -37,9 +37,9 @@ abstract class AdapterWrapper implements WrapperInterface
     /**
      * The console output, when the wrapper reports to it.
      *
-     * @var \Cake\Console\ConsoleIo|null
+     * @var \Cake\Console\ConsoleIoInterface|null
      */
-    protected ?ConsoleIo $io = null;
+    protected ?ConsoleIoInterface $io = null;
 
     /**
      * @inheritDoc
@@ -70,10 +70,10 @@ abstract class AdapterWrapper implements WrapperInterface
     /**
      * Sets the console output.
      *
-     * @param \Cake\Console\ConsoleIo $io The console output
+     * @param \Cake\Console\ConsoleIoInterface $io The console output
      * @return $this
      */
-    public function setIo(ConsoleIo $io): static
+    public function setIo(ConsoleIoInterface $io): static
     {
         $this->io = $io;
 
@@ -83,9 +83,9 @@ abstract class AdapterWrapper implements WrapperInterface
     /**
      * Gets the console output.
      *
-     * @return \Cake\Console\ConsoleIo|null
+     * @return \Cake\Console\ConsoleIoInterface|null
      */
-    public function getIo(): ?ConsoleIo
+    public function getIo(): ?ConsoleIoInterface
     {
         return $this->io;
     }
