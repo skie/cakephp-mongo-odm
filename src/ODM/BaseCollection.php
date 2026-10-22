@@ -575,10 +575,11 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
     /**
      * Derives this collection's schema from a Document class.
      *
-     * Optional sugar: reads repeatable `#[Field]` attributes declared at class
-     * level on the concrete document. The document stays an `EntityInterface`
-     * data bag; this only supplies application field metadata. ODM extension —
-     * no direct cake analog.
+     * Optional sugar: reads `#[Field]` attributes declared at class level
+     * and property declarations (native type, optionally refined by
+     * `#[Field]` on the property — property wins on conflict). The document
+     * stays an `EntityInterface` data bag; this only supplies application
+     * field metadata. ODM extension — no direct cake analog.
      *
      * @param class-string $documentClass The Document class to read.
      * @return $this

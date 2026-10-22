@@ -8,15 +8,21 @@ use Attribute;
 /**
  * Declares a field mapping on a Document or DTO.
  *
- * On a concrete `Document` class this attribute is repeatable at class level:
- * the document stores values through the `EntityInterface` field map, so field
- * metadata is declared on the class rather than on ordinary PHP properties.
+ * On a concrete `Document` class the attribute is repeatable at class level
+ * (the `bake documents` output) and can also refine individual properties:
+ * the property level wins on name conflict, and a bare typed property
+ * without the attribute is inferred from its native type by
+ * `DocumentSchemaReader`:
  *
  * ```php
- * #[Field(name: '_id', type: 'objectId', primaryKey: true)]
+ * #[Document(collection: 'users')]
  * #[Field(name: 'username', type: 'string', nullable: false)]
  * class User extends Document
  * {
+ *     #[Field(type: 'objectId', primaryKey: true)]
+ *     protected ObjectId $_id;
+ *
+ *     protected string $name;
  * }
  * ```
  *

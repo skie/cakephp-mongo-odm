@@ -14,6 +14,7 @@ use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 use MongoDB\Model\BSONArray;
 use MongoDB\Model\BSONDocument;
+use ReflectionProperty;
 
 /**
  * Metadata-free MongoDB document entity.
@@ -34,6 +35,41 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
         has as protected entityHas;
         __isset as protected entityIsset;
         __get as protected entityGetMagic;
+        getReflectionProperty as protected traitGetReflectionProperty;
+    }
+
+    /**
+     * Document infrastructure properties that must never be treated as fields.
+     *
+     * The 6.0 `EntityTrait` routes any declared property into field storage
+     * via `getReflectionProperty()`; without this guard a stored `readOnly`
+     * or `embeddedParent` key would clobber the in-memory back-pointer and
+     * the persistence flag. Declared here (the trait's `restrictedProperties`
+     * cannot be redeclared with a different value) and enforced by the
+     * `getReflectionProperty()` override below.
+     *
+     * @var list<string>
+     */
+    private const array INFRASTRUCTURE_PROPERTIES = ['embeddedParent', 'readOnly'];
+
+    /**
+     * Blocks infrastructure properties from field routing.
+     *
+     * `propertyExists()` consults this method, so the override covers every
+     * trait path at once (`set()`, `isModified()`, `unset()`, reads).
+     * A stored key with the same name lands in `dynamicFields` as ordinary
+     * data while the dedicated accessors keep working on the real property.
+     *
+     * @param string $field The field name.
+     * @return \ReflectionProperty|false
+     */
+    protected static function getReflectionProperty(string $field): ReflectionProperty|false
+    {
+        if (in_array($field, self::INFRASTRUCTURE_PROPERTIES, true)) {
+            return false;
+        }
+
+        return static::traitGetReflectionProperty($field);
     }
 
     /**

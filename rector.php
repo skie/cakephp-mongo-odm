@@ -73,6 +73,11 @@ return RectorConfig::configure()
         AddArrayAnyAllClosureParamTypeRector::class => [
             __DIR__ . '/src/ODM/Behavior/Translate/ShadowCollectionStrategy.php',
         ],
+        // DocumentWithProps pins uninitialized-vs-null `has()` semantics:
+        // nullable props must stay default-less on purpose.
+        \Rector\Php74\Rector\Property\RestoreDefaultNullToNullableTypePropertyRector::class => [
+            __DIR__ . '/tests/test_app/TestApp/Model/Document/DocumentWithProps.php',
+        ],
     ])
     ->withPreparedSets(
         deadCode: true,
