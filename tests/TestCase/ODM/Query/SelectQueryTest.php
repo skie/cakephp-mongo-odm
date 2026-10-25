@@ -2808,10 +2808,6 @@ class SelectQueryTest extends TestCase
     #[DataProvider('strategiesProviderBelongsTo')]
     public function testRepeatedAssociationAliases(string $strategy): void
     {
-        if ($strategy === 'lookup') {
-            $this->markTestSkipped('F-RE: lookup strategy nested BTM Tags.Articles not loaded; see 40-selectquerytest-failure-groups.md.');
-        }
-
         $collection = $this->getCollectionLocator()->get('ArticlesTags');
         $collection->belongsTo('Articles', ['strategy' => $strategy]);
         $collection->belongsTo('Tags', ['strategy' => $strategy]);

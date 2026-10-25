@@ -7,7 +7,7 @@
 
 UUID / BinaryUuid is a separate track at the end (not inside M8/M9).
 
-**Fixable: 9** (8 in M/L/XL + 1 UUID). **Keep skipped: 8.**
+**Fixable: 8** (7 in M/L/XL + 1 UUID). **Keep skipped: 8.**
 
 ---
 
@@ -87,13 +87,17 @@ Also cleaned up phpstan (src passes `phpstan analyse src/` with 0 errors): Mongo
 command docs, EmbedStrategy redundant `is_string`, EagerLoader always-true instanceof + `$parentConfig`
 type, BelongsToMany string-keyed junction conditions and a docblock on the parsed match.
 
-### M10 — repeated association aliases, lookup strategy — 1 test — NEW (2026-10-25)
+### M10 — repeated association aliases, lookup strategy — 1 test — DONE (2026-10-26, no src change)
 
 | Test | Code | Sketch |
 |------|------|--------|
 | `SelectQuery::testRepeatedAssociationAliases#1 ('lookup')` | F-RE | Same-alias contain chain (`ArticlesTags` → `Articles` + `Tags.Articles`); nested BTM `Tags.Articles` not loaded under `lookup` (#0 `select` passes) |
 
 **Files**: `BelongsTo.php` (lookup path), `BelongsToMany.php`, `EagerLoader.php`. See `40-selectquerytest-failure-groups.md`.
+
+Un-skipped with zero additional changes: the lookup path went green as a side
+effect of the parent-scope pipeline work (M8 commit) — full `SelectQueryTest`
+is 155/155 with no skips.
 
 ### Red detectors — parent-column refs at query level (T1/T2/T5 GREEN, 2026-10-26)
 
@@ -174,7 +178,7 @@ Needs pipeline hooks for target `beforeFind`, junction translate, and `_matching
 ```
 M8  LinkConstraint parent column — DONE (2026-10-26)
 M9  matching + contain same BTM — DONE
-M10 repeated association aliases, lookup strategy
+M10 repeated association aliases, lookup strategy — DONE (2026-10-26, no src change)
 L   LinkConstraint F32/F33 pair, then BTM missing-key / composite FK
 XL  Translate BTM (42) — parallel with M/L
 U   BinaryUuid / UUID PK — last
