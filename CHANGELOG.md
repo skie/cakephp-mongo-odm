@@ -121,6 +121,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   all `Model.*` event names, and drops same-namespace base-test imports.
 
 ### Fixed
+- **BTM target translate in contain pipelines** —
+  `BelongsToMany::buildPipeline()` dropped the surrogate's `targetPipeline`
+  (the Translate shadow-collection `$lookup` from `beforeFind`), so embedded
+  tags stayed untranslated while `BelongsTo` worked. The EagerLoader BTM
+  branch now merges the surrogate config (pipeline stages only — merging the
+  whole surrogate filter broke finder conditions, see
+  `testReplaceLinksFinderCondition`) and the target `$lookup` applies them,
+  mirroring `BelongsTo`. Red-green proven by
+  `TranslateBehaviorShadowTableTest::testFindWithBTMAssociations`.
+- **Through-junction translate + reciprocal hydration** — junction `$lookup`
+  rows get the junction surrogate's translation stages
+  (`junctionTargetPipeline()`), so the junction `rowMapper` merges translated
+  fields; `ResultSet` BTM hydration additionally populates the reciprocal
+  `special_tags` list on each tag for explicit-`through` associations (plain
+  junctions keep `_joinData` only, cake parity). Red-green proven by
+  `TranslateBehaviorTestBase::testFindSingleLocaleBelongsToMany`.
+- **Nested matching under externally-loaded parents** —
+  a `matching()` inside a contain builder
+  (`contain(['Articles' => fn($q) => $q->matching('Tags'), ...])`)
+  was attached to the root pipeline with a dangling prefix (the outer
+  `$lookup` was never emitted; `Articles` loads externally), so the main
+  query returned nothing. Nested matching now stays off the root pipeline
+  when the parent lookup is missing (the external parent query owns it via
+  its own `queryBuilder`), the contain child is no longer overwritten by the
+  grafted matching child (`#matching` key), the external loader no longer
+  double-registers the graft, and builder-produced surrogates get
+  `triggerBeforeFind` (their `beforeFind` never fired, so Translate stages
+  were missing). Matching BTM lookups also carry `targetPipeline` now, and
+  matched docs run through target formatters (Translate `_locale`).
+  `ResultSet` selects a single matching junction row (shared helper with the
+  unhydrated path) instead of hydrating the whole junction list as one
+  entity. Red-green proven by
+  `TranslateBehaviorTestBase::testLocalePropertyIsSetInMatchingDataWhenUsingContainedMatching`.
 - **Association subquery `let` vars are collision-free positional names** —
   `Association::subPipelineParentScope()` sanitized nested paths with a regex
   (`a.b` and flat `a_b` both became `parent_a_b`, the second silently

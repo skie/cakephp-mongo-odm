@@ -7,7 +7,7 @@
 
 UUID / BinaryUuid is a separate track at the end (not inside M8/M9).
 
-**Fixable: 8** (7 in M/L/XL + 1 UUID). **Keep skipped: 8.**
+**Fixable: 6** (5 in M/L/XL + 1 UUID). **Keep skipped: 8.**
 
 ---
 
@@ -50,7 +50,8 @@ cake form. Parent refs resolve in the matching pipeline two ways:
 operator keys — field paths inside rewrite to the pipeline document
 (source alias → root bare field, target fields → property-prefixed);
 lookup sub-pipelines (HasOne `$limit: 1`, composite keys) bind parent refs to
-`let` variables (`parent_*`) instead of leaving them dangling. Un-skipped;
+`let` variables (positional `parent_0`, `parent_1`, …) instead of leaving
+them dangling. Un-skipped;
 full suite green (3511 tests, only the 2 Phase-B reds below).
 
 ### M9 — matching + contain same BTM — 1 test — DONE (2026-08-19)
@@ -122,8 +123,32 @@ unbound aliases) — Phase B, with expectException tests written alongside.
 
 | Test | Code | Sketch |
 |------|------|--------|
-| `LinkConstraint::testDisabledForeignKeyAndSubQueryConditionsWithMustNotBeLinkedIsNotLinked` | F32/F33 | Composite FK + subquery-shaped conditions |
-| `LinkConstraint::testDisabledForeignKeyAndSubQueryConditionsWithMustNotBeLinkedIsLinked` | F32/F33 | Same pair, linked case |
+| ~~`LinkConstraint::testDisabledForeignKeyAndSubQueryConditionsWithMustNotBeLinkedIsNotLinked`~~ | F32/F33 | DONE (2026-10-26) — see below |
+| ~~`LinkConstraint::testDisabledForeignKeyAndSubQueryConditionsWithMustNotBeLinkedIsLinked`~~ | F32/F33 | DONE (2026-10-26) — see below |
+
+**Resolution:** the ported tests used cake `id` PK references — rewritten per
+rung 1 of `01_-test-rewriting-guide.md` (`Articles.id` → `Articles._id`,
+`RecentComments.id` → `RecentComments._id`, `Comments.id` → `Comments._id`;
+`article_id`/`created` untouched). The remaining gap was real: association
+subqueries had no evaluation path. `Association::conditionsForDocument()`
+materializes association conditions and evaluates subquery values against the
+source document (parent refs bound, `ObjectId`-cast like pipeline match
+values, first-row scalar extracted); `LinkConstraint::countLinks()` swaps them
+in for the matching count. `Database\Query::from()` accepts the cake alias
+form `['Alias' => 'collection']` (own alias stripped at compile time).
+`QueryBuilder::mapExpressionPaths()`/`matchKeyScope()` moved to the Database
+layer as shared static helpers.
+
+Follow-up hardening (2026-10-26, full suite 3511 green): `let` vars are now
+positional (`parent_0`, `parent_1`, …) — the regex sanitize collided nested
+`a.b` with flat `a_b`; empty subqueries compile to match-nothing
+(`{$in: []}` / `$expr {$eq: [1, 0]}`, never `null` which matches missing
+fields); `countLinks()` restores swapped conditions by flag. Red-green
+proven by `AssociationTest::testSubPipelineParentScopeKeepsCollidingFieldsDistinct`
+and `LinkConstraintTest::testConditionsForDocumentEmptySubqueryMatchesNothing`.
+
+| Test | Code | Sketch |
+|------|------|--------|
 | `BelongsToMany::testReplaceLinksMissingKeyData` | F# | Guard missing junction key data; isolate duplicate-key hangs |
 | `BelongsToMany::testReplaceLinksComplexTypeForeignKey` | F# | Composite FK (`author_id` + `created`): SelectLoader must not cast the key array to string |
 
@@ -137,18 +162,22 @@ Do not mix with M/L. Analysis: `42-translate-btm-matching-gap.md`.
 
 | Test | Issue |
 |------|--------|
-| `TranslateBehaviorShadowTable::testFindWithBTMAssociations` | BTM `$lookup` embeds raw tags; target Translate `beforeFind` never runs |
-| `TranslateBehaviorShadowTable::testFindSingleLocaleBelongsToMany` | Raw junction docs; junction translate + `special_tags` hydration skipped |
-| `TranslateBehaviorShadowTable::testLocalePropertyIsSetInMatchingDataWhenUsingContainedMatching` | Contained matching: FK guard + `_locale` |
+| `TranslateBehaviorShadowTable::testFindWithBTMAssociations` | DONE (2026-10-26) — BTM `$lookup` applies surrogate `targetPipeline` (EagerLoader merges it; `buildPipeline` appends to target `$lookup`, mirroring `BelongsTo`) |
+| `TranslateBehaviorShadowTable::testFindSingleLocaleBelongsToMany` | DONE (2026-10-26) — junction `$lookup` gets `junctionTargetPipeline()` stages; `ResultSet` hydrates reciprocal `special_tags` for explicit-`through` (plain junctions keep `_joinData` only) |
+| `TranslateBehaviorShadowTable::testLocalePropertyIsSetInMatchingDataWhenUsingContainedMatching` | DONE (2026-10-26) — nested matching stays off the root pipeline when the parent loads externally; contain child no longer overwritten (`#matching` key); builder surrogates get `triggerBeforeFind`; matching BTM carries `targetPipeline` + formatters; single junction-row selection shared helper |
 | ~~`testLocalePropertyIsSetInMatchingData`~~ | ✅ PASS (HasMany matching `_locale`) |
 | ~~`testLocalePropertyIsSetInMatchingDataWhenUsingDeepMatching`~~ | ✅ PASS (nested `_matchingData` `_locale`) |
 
 Needs pipeline hooks for target `beforeFind`, junction translate, and `_matchingData._locale`.
 
-**Status (2026-08-19): 2 of 5 pass; 3 BTM cases remain (all un-skipped).**
+**Status (2026-10-26): 5 of 5 pass; XL tier closed.**
+- `testFindWithBTMAssociations`, `testFindSingleLocaleBelongsToMany`,
+  `testLocalePropertyIsSetInMatchingDataWhenUsingContainedMatching` fixed
+  (see CHANGELOG). Full suite 3511 green, no skips left in this tier.
 - HasMany matching `_locale` is now green — the `_locale` stamp path (ResultSet) resolves it.
-- Remaining 3 are BTM-only: target translate in `buildPipeline`, `through`-junction translate +
-  `special_tags` hydration, and the `EagerLoader::loadExternal` FK guard on contained-matching.
+- The 3 BTM cases (target translate in `buildPipeline`, `through`-junction
+  translate + `special_tags` hydration, contained-matching wiring) are all
+  fixed — see status above and CHANGELOG.
 - **Refined finding (2026-08-19):** the "ContainedMatching FK guard" test is deeper than the
   guard — bypassing `EagerLoader`'s FK guard, `Authors->find()->first()` returns **null**: the
   nested matching+contain pipeline drops the outer `articles` `$lookup`, so the main query
@@ -179,7 +208,7 @@ Needs pipeline hooks for target `beforeFind`, junction translate, and `_matching
 M8  LinkConstraint parent column — DONE (2026-10-26)
 M9  matching + contain same BTM — DONE
 M10 repeated association aliases, lookup strategy — DONE (2026-10-26, no src change)
-L   LinkConstraint F32/F33 pair, then BTM missing-key / composite FK
+L   LinkConstraint F32/F33 pair — DONE (2026-10-26), then BTM missing-key / composite FK
 XL  Translate BTM (42) — parallel with M/L
 U   BinaryUuid / UUID PK — last
 ```

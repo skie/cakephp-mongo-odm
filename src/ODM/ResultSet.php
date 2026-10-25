@@ -499,7 +499,15 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
 
                 if ($instance instanceof BelongsToMany && $junctionField !== null && isset($row[$junctionField])) {
                     $junction = $instance->junction();
-                    $matching[$junction->getAlias()] = $this->hydrateRow((array)$row[$junctionField], $junction);
+                    $selected = $this->selectMatchingJunctionRow(
+                        (array)$row[$junctionField],
+                        $instance,
+                        $matching[$assoc['nestKey']] ?? null,
+                    );
+                    if ($selected !== null) {
+                        $matching[$junction->getAlias()] = $this->hydrateRow($selected, $junction);
+                    }
+
                     unset($row[$junctionField]);
                 }
 
@@ -537,7 +545,13 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
 
                 $targetFk = $instance->getTargetForeignKey();
                 $junctionProperty = $instance->getJunctionProperty();
+                $reciprocalProperty = null;
+                if ($instance->getThrough() !== null && $target->hasAssociation($junction->getAlias())) {
+                    $reciprocalProperty = $target->getAssociation($junction->getAlias())->getProperty();
+                }
+
                 $junctionMap = [];
+                $junctionLists = [];
                 foreach ($junctionRows as $junctionRow) {
                     $junctionRow = (array)$junctionRow;
                     $joinKey = (string)($junctionRow[$targetFk] ?? $junctionRow['_id'] ?? '');
@@ -546,15 +560,22 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
                     }
 
                     unset($junctionRow['_id']);
-                    $junctionMap[$joinKey] = $this->hydrateRow($junctionRow, $junction);
+                    $junctionDoc = $this->hydrateRow($junctionRow, $junction);
+                    $junctionMap[$joinKey] = $junctionDoc;
+                    $junctionLists[$joinKey][] = $junctionDoc;
                 }
 
                 $results[$propertyName] = array_map(
-                    function (mixed $item) use ($target, $junctionMap, $junctionProperty): EntityInterface {
+                    function (mixed $item) use ($target, $junctionMap, $junctionLists, $junctionProperty, $reciprocalProperty): EntityInterface {
                         $tag = $this->hydrateRow((array)$item, $target);
                         $joinKey = $tag->get('_id');
-                        if ($joinKey !== null && isset($junctionMap[(string)$joinKey])) {
-                            $tag->set($junctionProperty, $junctionMap[(string)$joinKey], ['guard' => false]);
+                        if ($joinKey === null || !isset($junctionMap[(string)$joinKey])) {
+                            return $tag;
+                        }
+
+                        $tag->set($junctionProperty, $junctionMap[(string)$joinKey], ['guard' => false]);
+                        if ($reciprocalProperty !== null && $reciprocalProperty !== $junctionProperty) {
+                            $tag->set($reciprocalProperty, $junctionLists[(string)$joinKey], ['guard' => false]);
                         }
 
                         return $tag;
@@ -725,26 +746,8 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
 
             if ($instance instanceof BelongsToMany && $junctionField !== null && isset($row[$junctionField])) {
                 $junction = $instance->junction();
-                $junctionRows = (array)$row[$junctionField];
-                $targetFk = $instance->getTargetForeignKey();
-                $matched = (array)$row['_matchingData'][$matchingKey];
-                $matchedId = (string)($matched['_id'] ?? '');
-                $selected = null;
-                foreach ($junctionRows as $junctionRow) {
-                    $junctionRow = (array)$junctionRow;
-                    if ($matchedId !== '' && (string)($junctionRow[$targetFk] ?? '') === $matchedId) {
-                        $selected = $junctionRow;
-                        break;
-                    }
-                }
-
-                if ($selected === null && isset($junctionRows[0])) {
-                    $selected = (array)$junctionRows[0];
-                }
-
-                if (is_array($selected)) {
-                    unset($selected['_id']);
-                }
+                $matched = $row['_matchingData'][$matchingKey];
+                $selected = $this->selectMatchingJunctionRow((array)$row[$junctionField], $instance, $matched);
 
                 $row['_matchingData'][$junction->getAlias()] = $selected;
                 unset($row[$junctionField]);
@@ -752,6 +755,54 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
         }
 
         return $row;
+    }
+
+    /**
+     * Selects the single junction row belonging to a matched target row.
+     *
+     * The matching junction `$lookup` loads every link of the parent, so the
+     * row matching the unwound target (by target foreign key) wins; the first
+     * row is the fallback (cake parity with the unhydrated path). The junction
+     * `_id` is stripped — `_matchingData` carries link values, not identity.
+     *
+     * @param array<array-key, mixed> $junctionRows Raw junction rows.
+     * @param \Crustum\Mongo\ODM\Association\BelongsToMany $association The association.
+     * @param \Cake\Datasource\EntityInterface|array<string, mixed>|null $matched The matched target row.
+     * @return array<string, mixed>|null The selected junction row, if any.
+     */
+    protected function selectMatchingJunctionRow(
+        array $junctionRows,
+        BelongsToMany $association,
+        EntityInterface|array|null $matched,
+    ): ?array {
+        if ($junctionRows === []) {
+            return null;
+        }
+
+        $targetFk = $association->getTargetForeignKey();
+        $matchedId = '';
+        if ($matched instanceof EntityInterface) {
+            $matchedId = (string)($matched->get('_id') ?? '');
+        } elseif (is_array($matched)) {
+            $matchedId = (string)($matched['_id'] ?? '');
+        }
+
+        $selected = null;
+        foreach ($junctionRows as $junctionRow) {
+            $junctionRow = (array)$junctionRow;
+            if ($matchedId !== '' && (string)($junctionRow[$targetFk] ?? '') === $matchedId) {
+                $selected = $junctionRow;
+                break;
+            }
+        }
+
+        if ($selected === null) {
+            $selected = (array)reset($junctionRows);
+        }
+
+        unset($selected['_id']);
+
+        return $selected;
     }
 
     /**

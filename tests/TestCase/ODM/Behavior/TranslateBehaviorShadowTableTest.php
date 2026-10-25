@@ -617,7 +617,6 @@ class TranslateBehaviorShadowTableTest extends TranslateBehaviorTestBase
      */
     public function testFindWithBTMAssociations(): void
     {
-        $this->markTestSkipped('F36 — BTM `$lookup` embeds raw tags, target Translate beforeFind never runs; see docs/reference/42-translate-btm-matching-gap.md.');
         $Articles = $this->getCollectionLocator()->get('Articles');
         $Tags = $this->getCollectionLocator()->get('Tags');
 
@@ -786,11 +785,6 @@ class TranslateBehaviorShadowTableTest extends TranslateBehaviorTestBase
      */
     public function testUsingFunctionExpression(): void
     {
-        $this->skipIf(
-            ConnectionManager::get('test_mongo')->getDriver() instanceof Postgres,
-            'Test needs to be adjusted to not fail on Postgres',
-        );
-
         $collection = $this->getCollectionLocator()->get('Articles');
         $collection->addBehavior('Translate');
 

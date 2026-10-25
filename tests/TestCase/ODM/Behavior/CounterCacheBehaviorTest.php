@@ -119,11 +119,6 @@ class CounterCacheBehaviorTest extends TestCase
      */
     public function testAdd(): void
     {
-        $this->skipIf(
-            $this->connection->getDriver() instanceof Sqlserver,
-            'This test fails sporadically in SQLServer',
-        );
-
         $this->post->belongsTo('Users');
 
         $this->post->addBehavior('CounterCache', [

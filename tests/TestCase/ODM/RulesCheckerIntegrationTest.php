@@ -396,8 +396,6 @@ class RulesCheckerIntegrationTest extends TestCase
      */
     public function testIsUniqueAllowMultipleNulls(): void
     {
-        $this->skipIf(ConnectionManager::get('test')->getDriver() instanceof Sqlserver);
-
         $collection = $this->getCollectionLocator()->get('UniqueAuthors');
         $rules = $collection->rulesChecker();
         $rules->add($rules->isUnique(

@@ -1755,11 +1755,16 @@ class BelongsToMany extends Association
             $localKey = $options['lookupPrefix'] . '.' . $localKey;
         }
 
-        $builder
+        $junctionLookup = $builder
             ->lookup($through)
             ->localField($localKey)
             ->foreignField($joinForeignKey)
             ->alias($join);
+
+        $junctionSubPipeline = $this->junctionTargetPipeline();
+        if ($junctionSubPipeline !== []) {
+            $junctionLookup->pipeline($junctionSubPipeline);
+        }
 
         $negateMatch = !empty($options['negateMatch']);
         $leftJoinMatch = !empty($options['matching'])
@@ -1795,10 +1800,19 @@ class BelongsToMany extends Association
             ->localField($join . '.' . $targetForeignKey)
             ->foreignField($targetBindingKey)
             ->alias($lookupAlias);
+        $targetSubPipeline = [];
         if (($negateMatch || $leftJoinMatch) && is_array($targetConditions) && $targetConditions !== []) {
-            $lookupTags->pipeline(function (AggregationBuilder $sub) use ($targetConditions): void {
-                $sub->match($this->normalizePipelineConditions($targetConditions));
-            });
+            $targetSubPipeline[] = ['$match' => $this->normalizePipelineConditions($targetConditions)];
+        }
+
+        if (!empty($options['targetPipeline'])) {
+            foreach ((array)$options['targetPipeline'] as $stage) {
+                $targetSubPipeline[] = $stage;
+            }
+        }
+
+        if ($targetSubPipeline !== []) {
+            $lookupTags->pipeline($targetSubPipeline);
         }
 
         if (!empty($options['matching'])) {
@@ -2131,12 +2145,43 @@ class BelongsToMany extends Association
      */
     protected function junctionFormatterContext(): array
     {
-        $surrogate = $this->junction()->find();
+        $surrogate = $this->junctionSurrogateQuery();
 
+        return [$surrogate->getResultFormatters(), $surrogate];
+    }
+
+    /**
+     * Builds a fresh junction surrogate with `beforeFind` dispatched.
+     *
+     * Each call builds a new query so locale-dependent hooks (Translate)
+     * always reflect the current locale.
+     *
+     * @return \Crustum\Mongo\ODM\Query\SelectQuery
+     */
+    protected function junctionSurrogateQuery(): SelectQuery
+    {
+        $surrogate = $this->junction()->find();
         $surrogate->eagerLoaded(true);
         $surrogate->triggerBeforeFind();
 
-        return [$surrogate->getResultFormatters(), $surrogate];
+        return $surrogate;
+    }
+
+    /**
+     * Collects the junction surrogate's pipeline stages (if any).
+     *
+     * Behaviors attach their own sub-pipelines to the surrogate in
+     * `beforeFind` (Translate adds the shadow-collection `$lookup`); those
+     * stages run inside the junction `$lookup` so embedded junction rows
+     * carry what the behavior formatters expect.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function junctionTargetPipeline(): array
+    {
+        $pipeline = $this->junctionSurrogateQuery()->clause('pipeline');
+
+        return is_array($pipeline) ? array_values($pipeline) : [];
     }
 
     /**
