@@ -87,6 +87,13 @@ abstract class Query implements Stringable
     protected string $collection;
 
     /**
+     * The target collection alias (`from(['Alias' => 'collection'])`, if any).
+     *
+     * @var string|null
+     */
+    protected ?string $collectionAlias = null;
+
+    /**
      * Whether the query state was modified since the last execution.
      *
      * Used to discard internal caches (compiled query, executed results) and
@@ -202,11 +209,41 @@ abstract class Query implements Stringable
     /**
      * Sets the target collection.
      *
-     * @param string $collection The collection name.
+     * Accepts a plain collection name or a single `alias => collection` pair
+     * (cake parity: `from(['RecentComments' => 'comments'])`). The alias is
+     * stripped from field references at compilation time, so the subquery's
+     * own fields resolve while other aliases stay untouched for the caller.
+     *
+     * @param array<int|string, mixed>|string $collection The collection name or alias pair.
      * @return $this
      */
-    public function from(string $collection): static
+    public function from(string|array $collection): static
     {
+        if (is_array($collection)) {
+            if (count($collection) !== 1) {
+                throw new InvalidArgumentException(
+                    'from() expects a collection name or a single `alias => collection` pair.',
+                );
+            }
+
+            $alias = array_key_first($collection);
+            $table = is_string($alias) ? $collection[$alias] : null;
+            if (!is_string($alias) || $alias === '' || !is_string($table)) {
+                throw new InvalidArgumentException(
+                    'from() expects a collection name or a single `alias => collection` pair.',
+                );
+            }
+
+            $collection = $table;
+            $this->collectionAlias = $alias;
+            $previous = $this->builder->getFieldResolver();
+            $this->builder->setFieldResolver(
+                static fn(string $field): string => str_starts_with($field, $alias . '.')
+                    ? substr($field, strlen($alias) + 1)
+                    : ($previous instanceof Closure ? $previous($field) : $field),
+            );
+        }
+
         $this->collection = $collection;
         $this->applySchemaTypes();
         $this->dirty();
@@ -249,6 +286,16 @@ abstract class Query implements Stringable
     public function getCollection(): string
     {
         return $this->collection;
+    }
+
+    /**
+     * Returns the target collection alias, if `from()` used the alias form.
+     *
+     * @return string|null
+     */
+    public function getCollectionAlias(): ?string
+    {
+        return $this->collectionAlias;
     }
 
     /**

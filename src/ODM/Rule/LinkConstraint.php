@@ -180,17 +180,30 @@ class LinkConstraint
         $source = $association->getSource();
         $this->assertPrimaryKeyValues($source, $document);
 
-        $primaryKey = (array)$source->getPrimaryKey();
-        $aliasedPrimaryKey = $this->aliasFields($primaryKey, $source);
-        $conditions = $this->buildConditions(
-            $aliasedPrimaryKey,
-            $document->extract($primaryKey),
-        );
+        $bound = $association->conditionsForDocument($document);
+        $original = $association->getConditions();
+        $swapped = $bound !== null;
+        if ($swapped) {
+            $association->setConditions($bound);
+        }
 
-        return $source
-            ->find()
-            ->matching($association->getName())
-            ->where($conditions)
-            ->count();
+        try {
+            $primaryKey = (array)$source->getPrimaryKey();
+            $aliasedPrimaryKey = $this->aliasFields($primaryKey, $source);
+            $conditions = $this->buildConditions(
+                $aliasedPrimaryKey,
+                $document->extract($primaryKey),
+            );
+
+            return $source
+                ->find()
+                ->matching($association->getName())
+                ->where($conditions)
+                ->count();
+        } finally {
+            if ($swapped) {
+                $association->setConditions($original);
+            }
+        }
     }
 }

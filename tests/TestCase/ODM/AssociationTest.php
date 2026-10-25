@@ -11,6 +11,7 @@ use Crustum\Mongo\ODM\BaseCollection;
 use InvalidArgumentException;
 use Mockery;
 use PHPUnit\Framework\Attributes\CoversClass;
+use ReflectionMethod;
 use TestApp\Model\Collection\AuthorsCollection;
 use TestApp\Model\Collection\TestCollection;
 use TestPlugin\Model\Collection\CommentsCollection;
@@ -493,5 +494,29 @@ class AssociationTest extends TestCase
             ->byDefault()
             ->andReturn(Association::MANY_TO_ONE);
         $this->assertEquals($locator, $assoc->getCollectionLocator());
+    }
+
+    /**
+     * Parent-column fields that sanitize to the same `let` name must still
+     * bind to distinct variables (nested `a.b` vs flat `a_b`).
+     */
+    public function testSubPipelineParentScopeKeepsCollidingFieldsDistinct(): void
+    {
+        $this->source->setAlias('Articles');
+        $options = [
+            'conditions' => [
+                '$expr' => ['$eq' => ['$Articles.a.b', '$Articles.a_b']],
+            ],
+        ];
+
+        $method = new ReflectionMethod($this->association, 'subPipelineParentScope');
+        [$subOptions, $let] = $method->invoke($this->association, $options);
+
+        $this->assertCount(2, $let);
+        $this->assertSame(['$a.b', '$a_b'], array_values($let));
+        $this->assertSame(
+            ['$expr' => ['$eq' => ['$$parent_0', '$$parent_1']]],
+            $subOptions['conditions'],
+        );
     }
 }

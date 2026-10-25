@@ -90,7 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   carries `items`/`properties`/`enum` into the validator field definition via
   `Db\Plan\Plan::validatorFor()`, so migrations can declare embedded shapes
   without hand-writing `setValidator()`.
-- **Parent-column references in matching pipelines** — `Association::prefixMatchConditions()` no longer prefixes `$expr`/`$nor`/`$not` operator keys with the property path; field paths inside expression positions resolve against the pipeline document (source alias → root bare field, target fields → property-prefixed), and HasOne/BelongsTo lookup sub-pipelines bind parent-column references to `let` variables (`parent_*`) instead of leaving them dangling (missing → null). `LinkConstraint::countLinks()` is back to cake parity (`$source->find()->matching(...)`). Un-skips `LinkConstraint::testConditionsReferencingParentColumnWithMustNotBeLinkedIsNotLinked` (M8) and `SelectQuery::testRepeatedAssociationAliases#1 ('lookup')` (M10, green with no additional changes); new query-level detectors `SelectQueryTest::testMatchingEqualFieldsParentColumn`/`testMatchingNotEqParentColumn`/`testMatchingOrGroupParentColumn` green, `testContainConditionsParentColumn`/`testAssociationFindParentColumnConditions` (no-join scope) removed — cake SQL-errors there, strict mode is Phase B.
+- **Parent-column references in matching pipelines** — `Association::prefixMatchConditions()` no longer prefixes `$expr`/`$nor`/`$not` operator keys with the property path; field paths inside expression positions resolve against the pipeline document (source alias → root bare field, target fields → property-prefixed), and HasOne/BelongsTo lookup sub-pipelines bind parent-column references to `let` variables (`parent_*`) instead of leaving them dangling (missing → null). `LinkConstraint::countLinks()` is back to cake parity (`$source->find()->matching(...)`). `Association::conditionsForDocument()` materializes association conditions and evaluates condition subqueries against the source document (first-row scalar, `ObjectId`-cast like pipeline match values). `Database\Query::from()` accepts the cake alias form. Un-skips `LinkConstraint::testConditionsReferencingParentColumnWithMustNotBeLinkedIsNotLinked` (M8), `LinkConstraint::testDisabledForeignKeyAndSubQueryConditions*` (L F32/F33, tests adapted per rung 1: `id` to `_id`) and `SelectQuery::testRepeatedAssociationAliases#1 ('lookup')` (M10, green with no additional changes); new query-level detectors `SelectQueryTest::testMatchingEqualFieldsParentColumn`/`testMatchingNotEqParentColumn`/`testMatchingOrGroupParentColumn` green.
 
 ### Tests
 - Ported the reference `migrations` tests into `tests/TestCase/Migration/`:
@@ -121,6 +121,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   all `Model.*` event names, and drops same-namespace base-test imports.
 
 ### Fixed
+- **Association subquery `let` vars are collision-free positional names** —
+  `Association::subPipelineParentScope()` sanitized nested paths with a regex
+  (`a.b` and flat `a_b` both became `parent_a_b`, the second silently
+  overwrote the first). Variables are now positional (`parent_0`,
+  `parent_1`, …). Red-green proven by
+  `AssociationTest::testSubPipelineParentScopeKeepsCollidingFieldsDistinct`.
+- **Empty condition subqueries compile to match-nothing** —
+  `Association::conditionsForDocument()` substituted a no-row subquery with
+  `null`, and Mongo `{field: null}` matches documents where the field is
+  missing (SQL `= NULL` matches nothing). Empty results now become
+  `field: {$in: []}` (`InExpression`) or `$expr: {$eq: [1, 0]}` for
+  non-field comparisons. Red-green proven by
+  `LinkConstraintTest::testConditionsForDocumentEmptySubqueryMatchesNothing`.
+  `LinkConstraint::countLinks()` also restores swapped association conditions
+  by explicit flag instead of a `null` check.
 - **`ODM\EagerLoader::loadExternal()` returns early on empty results** — a
   `contain()` on an empty parent set fell through to the foreign-key check and
   threw "Unable to load `X` association. Ensure foreign key in `Y` is

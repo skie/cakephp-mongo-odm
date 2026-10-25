@@ -602,23 +602,22 @@ class LinkConstraintTest extends TestCase
      */
     public function testDisabledForeignKeyAndSubQueryConditionsWithMustNotBeLinkedIsNotLinked(): void
     {
-        $this->markTestSkipped('ODM missing composite conditions + SQL selectQuery subquery: F32/F33');
         $Articles = $this->getCollectionLocator()->get('Articles');
         $Articles->hasOne('Comments', [
             'foreignKey' => false,
             'conditions' => function (QueryExpression $exp, SelectQuery $query): QueryExpression {
                 $connection = $query->getConnection();
                 $subQuery = $connection
-                    ->selectQuery(['RecentComments.id'])
+                    ->selectQuery(['RecentComments._id'])
                     ->from(['RecentComments' => 'comments'])
                     ->where(fn(QueryExpression $exp): QueryExpression => $exp->eq(
-                        new IdentifierExpression('Articles.id'),
+                        new IdentifierExpression('Articles._id'),
                         new IdentifierExpression('RecentComments.article_id'),
                     ))
                     ->orderBy(['RecentComments.created' => 'DESC'])
                     ->limit(1);
 
-                return $exp->add(['Comments.id' => $subQuery]);
+                return $exp->add(['Comments._id' => $subQuery]);
             },
         ]);
 
@@ -637,23 +636,22 @@ class LinkConstraintTest extends TestCase
      */
     public function testDisabledForeignKeyAndSubQueryConditionsWithMustNotBeLinkedIsLinked(): void
     {
-        $this->markTestSkipped('ODM missing composite conditions + SQL selectQuery subquery: F32/F33');
         $Articles = $this->getCollectionLocator()->get('Articles');
         $Articles->hasOne('Comments', [
             'foreignKey' => false,
             'conditions' => function (QueryExpression $exp, SelectQuery $query): QueryExpression {
                 $connection = $query->getConnection();
                 $subQuery = $connection
-                    ->selectQuery(['RecentComments.id'])
+                    ->selectQuery(['RecentComments._id'])
                     ->from(['RecentComments' => 'comments'])
                     ->where(fn(QueryExpression $exp): QueryExpression => $exp->eq(
-                        new IdentifierExpression('Articles.id'),
+                        new IdentifierExpression('Articles._id'),
                         new IdentifierExpression('RecentComments.article_id'),
                     ))
                     ->orderBy(['RecentComments.created' => 'DESC'])
                     ->limit(1);
 
-                return $exp->add(['Comments.id' => $subQuery]);
+                return $exp->add(['Comments._id' => $subQuery]);
             },
         ]);
 
@@ -675,6 +673,34 @@ class LinkConstraintTest extends TestCase
             ],
         ];
         $this->assertEquals($expected, $article->getErrors());
+    }
+
+    /**
+     * An empty condition subquery must compile to a match-nothing filter
+     * (`$in: []`), never to `null` (which matches missing fields in Mongo
+     * while SQL `= NULL` matches nothing).
+     */
+    public function testConditionsForDocumentEmptySubqueryMatchesNothing(): void
+    {
+        $Articles = $this->getCollectionLocator()->get('Articles');
+        $Articles->hasOne('Comments', [
+            'foreignKey' => false,
+            'conditions' => function (QueryExpression $exp, SelectQuery $query): QueryExpression {
+                $subQuery = $query->getConnection()
+                    ->selectQuery(['RecentComments._id'])
+                    ->from(['RecentComments' => 'comments'])
+                    ->where(['RecentComments._id' => '000000000000000000000099']);
+
+                return $exp->add(['Comments._id' => $subQuery]);
+            },
+        ]);
+
+        $association = $Articles->getAssociation('Comments');
+        $document = $Articles->get('000000000000000000000001');
+        $bound = $association->conditionsForDocument($document);
+
+        $this->assertNotNull($bound);
+        $this->assertSame(['$in' => []], $bound['Comments._id']);
     }
 
     /**

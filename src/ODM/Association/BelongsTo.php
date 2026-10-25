@@ -174,6 +174,7 @@ class BelongsTo extends Association
             if ($parentLet !== []) {
                 $lookup->let($parentLet);
             }
+
             $lookup->pipeline(function (AggregationBuilder $sub) use ($subPipelineOptions): void {
                 $this->applyLookupSubPipeline($sub, $subPipelineOptions, true);
             });
