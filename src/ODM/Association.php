@@ -671,11 +671,12 @@ abstract class Association
             return false;
         }
 
-        $let = $this->lookupLet($localFields);
+        [$subPipelineOptions, $parentLet] = $this->subPipelineParentScope($pipelineOptions);
+        $let = $this->lookupLet($localFields) + $parentLet;
         $lookup
             ->let($let)
-            ->pipeline(function (AggregationBuilder $sub) use ($foreignFields, $let, $pipelineOptions, $limitToOne): void {
-                $this->applyJoinLookupSubPipeline($sub, $foreignFields, $let, $pipelineOptions, $limitToOne);
+            ->pipeline(function (AggregationBuilder $sub) use ($foreignFields, $let, $subPipelineOptions, $limitToOne): void {
+                $this->applyJoinLookupSubPipeline($sub, $foreignFields, $let, $subPipelineOptions, $limitToOne);
             });
 
         return true;
@@ -2002,7 +2003,10 @@ abstract class Association
      * Prefixes matching conditions with the loaded property path.
      *
      * After `$unwind` the matched row lives under the association property, so
-     * bare field conditions must point at that path.
+     * bare field conditions must point at that path. Operator keys (`$expr`,
+     * `$nor`, ...) are never prefixed: `$expr` operands are field paths that
+     * resolve against the pipeline document instead (root = source row,
+     * matched rows under `$property`), see {@see rewriteMatchPaths()}.
      *
      * @param array<int|string, mixed> $conditions The conditions.
      * @param string $property The association property.
@@ -2012,7 +2016,19 @@ abstract class Association
     {
         $prefixed = [];
         foreach ($conditions as $field => $value) {
-            if (QueryBuilder::isLogicalKey((string)$field) && is_array($value)) {
+            $field = (string)$field;
+            $scope = $this->matchKeyScope($field);
+            if ($scope === 'expr') {
+                $prefixed[$field] = $this->mapExpressionPaths(
+                    $value,
+                    fn(string $path): string => $this->mapPostUnwindPath($path, $property),
+                    true,
+                );
+
+                continue;
+            }
+
+            if ($scope === 'group' && is_array($value)) {
                 $prefixed[$field] = array_map(
                     fn(mixed $item): mixed => is_array($item) ? $this->prefixMatchConditions($item, $property) : $item,
                     $value,
@@ -2024,6 +2040,166 @@ abstract class Association
         }
 
         return $prefixed;
+    }
+
+    /**
+     * Classifies a condition key: `expr` (operator context), `group`
+     * (recurse with fresh context), `plain` (leave untouched).
+     *
+     * @param string $key The condition key.
+     * @return string
+     */
+    protected function matchKeyScope(string $key): string
+    {
+        if ($key === '$expr') {
+            return 'expr';
+        }
+
+        if (QueryBuilder::isLogicalKey($key) || $key === '$nor' || $key === '$not') {
+            return 'group';
+        }
+
+        if (str_starts_with($key, '$')) {
+            return 'expr';
+        }
+
+        return 'plain';
+    }
+
+    /**
+     * Rewrites `$`-paths in expression positions, leaving plain
+     * field conditions (literals) untouched.
+     *
+     * @param mixed $node The conditions fragment.
+     * @param \Closure $map Maps a bare path to its replacement (with `$`).
+     * @param bool $inExpr Whether the node is in expression context.
+     * @return mixed The rewritten fragment.
+     */
+    protected function mapExpressionPaths(mixed $node, Closure $map, bool $inExpr = false): mixed
+    {
+        if (is_array($node)) {
+            $mapped = [];
+            foreach ($node as $key => $item) {
+                if ($inExpr || is_int($key)) {
+                    $mapped[$key] = $this->mapExpressionPaths($item, $map, $inExpr);
+                } elseif ($this->matchKeyScope((string)$key) !== 'plain') {
+                    $scope = $this->matchKeyScope((string)$key);
+                    $mapped[$key] = $this->mapExpressionPaths($item, $map, $scope === 'expr');
+                } else {
+                    $mapped[$key] = $item;
+                }
+            }
+
+            return $mapped;
+        }
+
+        if ($inExpr && is_string($node) && str_starts_with($node, '$') && !str_starts_with($node, '$$')) {
+            return $map(substr($node, 1));
+        }
+
+        return $node;
+    }
+
+    /**
+     * Maps an expression path to the post-unwind scope.
+     *
+     * @param string $path The bare path (without `$`).
+     * @param string $property The association property.
+     * @return string The replacement (with `$`).
+     */
+    protected function mapPostUnwindPath(string $path, string $property): string
+    {
+        $sourcePrefix = $this->getSource()->getAlias() . '.';
+        $targetPrefix = $this->getTarget()->getAlias() . '.';
+        if (str_starts_with($path, $sourcePrefix)) {
+            return '$' . substr($path, strlen($sourcePrefix));
+        }
+
+        if (str_starts_with($path, $targetPrefix)) {
+            return '$' . $property . '.' . substr($path, strlen($targetPrefix));
+        }
+
+        if ($path === $property || str_starts_with($path, $property . '.')) {
+            return '$' . $path;
+        }
+
+        if (str_contains($path, '.')) {
+            return '$' . $path;
+        }
+
+        return '$' . $property . '.' . $path;
+    }
+
+    /**
+     * Collects source-alias fields referenced in expression positions.
+     *
+     * @param array<int|string, mixed> $conditions The conditions.
+     * @return list<string> Bare source fields.
+     */
+    protected function parentConditionFields(array $conditions): array
+    {
+        $prefix = $this->getSource()->getAlias() . '.';
+        $fields = [];
+        $this->mapExpressionPaths(
+            $conditions,
+            function (string $path) use (&$fields, $prefix): string {
+                if (str_starts_with($path, $prefix)) {
+                    $fields[substr($path, strlen($prefix))] = true;
+                }
+
+                return '$' . $path;
+            },
+        );
+
+        return array_keys($fields);
+    }
+
+    /**
+     * Rewrites source-alias references to `let` variables.
+     *
+     * @param array<int|string, mixed> $conditions The conditions.
+     * @param array<string, string> $varMap Aliased path to `$$` variable.
+     * @return array<int|string, mixed>
+     */
+    protected function bindParentConditionVars(array $conditions, array $varMap): array
+    {
+        return $this->mapExpressionPaths(
+            $conditions,
+            static fn(string $path): string => $varMap[$path] ?? '$' . $path,
+        );
+    }
+
+    /**
+     * Splits pipeline options into a sub-pipeline copy with parent-column
+     * references bound to `let` variables, plus the `let` map itself.
+     *
+     * @param array<string, mixed> $pipelineOptions Containment options.
+     * @return array{0: array<string, mixed>, 1: array<string, string>}
+     */
+    protected function subPipelineParentScope(array $pipelineOptions): array
+    {
+        $conditions = $pipelineOptions['conditions'] ?? null;
+        if (!is_array($conditions) || $conditions === []) {
+            return [$pipelineOptions, []];
+        }
+
+        $fields = $this->parentConditionFields($conditions);
+        if ($fields === []) {
+            return [$pipelineOptions, []];
+        }
+
+        $parentLet = [];
+        $varMap = [];
+        $sourceAlias = $this->getSource()->getAlias() . '.';
+        foreach ($fields as $field) {
+            $var = 'parent_' . (string)preg_replace('/[^A-Za-z0-9_]/', '_', $field);
+            $parentLet[$var] = '$' . $field;
+            $varMap[$sourceAlias . $field] = '$$' . $var;
+        }
+
+        $pipelineOptions['conditions'] = $this->bindParentConditionVars($conditions, $varMap);
+
+        return [$pipelineOptions, $parentLet];
     }
 
     /**
