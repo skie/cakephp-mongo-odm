@@ -1069,9 +1069,12 @@ class BelongsToManyTest extends TestCase
 
     public function testReplaceLinksComplexTypeForeignKey(): void
     {
-        $this->markTestSkipped('Hangs on composite-type foreign key loading — pre-existing (F#); SelectLoader casts array key to string.');
         $articles = $this->fetchCollection('CompositeKeyArticles');
         $tags = $this->fetchCollection('Tags');
+
+        // Mirrors cake60 DDL (`composite_article_pk` on `author_id, created`):
+        // composite junction keys need a composite source binding key.
+        $articles->setPrimaryKey(['author_id', 'created']);
 
         $articles->belongsToMany('Tags', [
             'foreignKey' => ['author_id', 'created'],

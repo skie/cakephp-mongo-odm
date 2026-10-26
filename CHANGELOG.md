@@ -154,6 +154,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unhydrated path) instead of hydrating the whole junction list as one
   entity. Red-green proven by
   `TranslateBehaviorTestBase::testLocalePropertyIsSetInMatchingDataWhenUsingContainedMatching`.
+- **Composite-key BelongsToMany** — `joinForeignKey`/`targetForeignKey` were
+  typed `?string`, so a composite (array) key crashed with a `TypeError`
+  while generating the reciprocal association, and composite `$lookup` joins
+  had no form (Mongo has no multi-field `localField`). Both properties are
+  now `string|array|null` (with a `keyFieldList()` normalizer, so a disabled
+  `false` key can no longer materialize as a numeric column). Single-column
+  pipelines are unchanged; composite junction sides join via `let` + `$expr`
+  `$and` (same shape as `Association::attachLookupKeys()`, behavior stages
+  appended after the join match), composite target sides match by per-column
+  `$in` membership against the link array, and composite junction FK columns
+  inherit their binding column types from the source/target schema
+  (`configureJunctionSchema()`), so `date` keys convert on write and read.
+  `find()` with junction conditions (`appendJunctionJoin()`) handles composite
+  target keys the same way. `ResultSet` BTM hydration keys junction/target
+  rows through the new `BelongsToMany::junctionKey()`/`targetKey()` (tuple
+  keys for composite joins, legacy single-column shape otherwise). Test setup mirrors the cake60 DDL
+  (`composite_article_pk` on `author_id, created`): `schema_mongo.php` gained
+  the `composite_key_articles` entry and the test sets the composite primary
+  key. Red-green proven by
+  `BelongsToManyTest::testReplaceLinksComplexTypeForeignKey`.
 - **Association subquery `let` vars are collision-free positional names** —
   `Association::subPipelineParentScope()` sanitized nested paths with a regex
   (`a.b` and flat `a_b` both became `parent_a_b`, the second silently

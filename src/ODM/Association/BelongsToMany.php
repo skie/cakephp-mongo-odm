@@ -21,6 +21,7 @@ use InvalidArgumentException;
 use MongoDB\BSON\ObjectId;
 use Override;
 use SplObjectStorage;
+use Stringable;
 use Throwable;
 
 /**
@@ -75,13 +76,17 @@ class BelongsToMany extends Association
 
     /**
      * Foreign key from the join collection to the source.
+     *
+     * @var array<string>|string|null
      */
-    protected ?string $joinForeignKey = null;
+    protected string|array|null $joinForeignKey = null;
 
     /**
      * Foreign key from the join collection to the target.
+     *
+     * @var array<string>|string|null
      */
-    protected ?string $targetForeignKey = null;
+    protected string|array|null $targetForeignKey = null;
 
     /**
      * Property name carrying junction data on the source document.
@@ -1003,7 +1008,9 @@ class BelongsToMany extends Association
      *
      * Existing described fields (including extra junction columns such as
      * `foreign_model`) are kept. Only missing `_id` / FK columns are added so
-     * ObjectId conversion still applies on write.
+     * ObjectId conversion still applies on write. Composite FK columns inherit
+     * the matching binding column types from the source/target schema (e.g. a
+     * `date` binding key) so link values convert on write and read.
      *
      * @param \Crustum\Mongo\ODM\BaseCollection $junction The junction collection.
      * @return void
@@ -1018,11 +1025,35 @@ class BelongsToMany extends Association
             $sourceKey = $this->getForeignKey();
             if (is_string($sourceKey)) {
                 $needed[$sourceKey] = 'objectid';
+            } else {
+                $bindingFields = $this->keyFieldList($this->getBindingKey());
+                foreach ($this->keyFieldList($sourceKey) as $i => $fkField) {
+                    $type = $this->bindingColumnType($this->getSource(), $bindingFields, $i);
+                    if ($type !== null) {
+                        $needed[$fkField] = $type;
+                    }
+                }
             }
 
             $targetKey = $this->getTargetForeignKey();
             if (is_string($targetKey)) {
                 $needed[$targetKey] = 'objectid';
+            } else {
+                $junctionTarget = $junction->hasAssociation($this->getTarget()->getAlias())
+                    ? $this->getTarget()
+                    : null;
+                foreach ($this->keyFieldList($targetKey) as $i => $fkField) {
+                    $type = $junctionTarget instanceof BaseCollection
+                        ? $this->bindingColumnType(
+                            $junctionTarget,
+                            $this->keyFieldList($junctionTarget->getPrimaryKey()),
+                            $i,
+                        )
+                        : null;
+                    if ($type !== null) {
+                        $needed[$fkField] = $type;
+                    }
+                }
             }
 
             $missing = [];
@@ -1050,6 +1081,42 @@ class BelongsToMany extends Association
         } catch (Throwable) {
             return;
         }
+    }
+
+    /**
+     * Resolves the schema column type for one composite binding field.
+     *
+     * @param \Crustum\Mongo\ODM\BaseCollection $collection The source or target collection.
+     * @param list<string> $bindingFields Ordered binding fields.
+     * @param int $index Positional index of the FK column.
+     * @return string|null The column type, if the collection schema declares it.
+     */
+    protected function bindingColumnType(BaseCollection $collection, array $bindingFields, int $index): ?string
+    {
+        $bindingField = $bindingFields[$index] ?? null;
+        if (!is_string($bindingField) || $bindingField === '') {
+            return null;
+        }
+
+        try {
+            return $collection->getSchema()->getColumnType($bindingField);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Normalizes a key configuration to an ordered list of string fields.
+     *
+     * `false`/`null`/non-string entries carry no column name and are dropped,
+     * so a disabled key (`false`) never materializes as a numeric column.
+     *
+     * @param array<string>|string|false|null $key Key configuration.
+     * @return list<string>
+     */
+    protected function keyFieldList(array|string|false|null $key): array
+    {
+        return array_values(array_filter((array)$key, is_string(...)));
     }
 
     /**
@@ -1366,13 +1433,28 @@ class BelongsToMany extends Association
             return;
         }
 
+        $targetFkFields = $this->keyFieldList($targetForeignKey);
+        if ($targetFkFields === []) {
+            return;
+        }
+
         $builder = $this->buildAggregation();
         $join = '_junction';
-        $builder
+        $junctionLookup = $builder
             ->lookup($junction->getCollection())
-            ->localField('_id')
-            ->foreignField($targetForeignKey)
             ->alias($join);
+
+        if (count($targetFkFields) > 1) {
+            $let = $this->lookupLet(['_id']);
+            $junctionLookup->let($let);
+            $junctionLookup->pipeline(function (AggregationBuilder $sub) use ($targetFkFields, $let): void {
+                $this->applyJoinLookupSubPipeline($sub, $targetFkFields, $let, [], false);
+            });
+        } else {
+            $junctionLookup
+                ->localField('_id')
+                ->foreignField($targetFkFields[0]);
+        }
 
         $match = [];
         $junctionAlias = $junction->getAlias() . '.';
@@ -1567,9 +1649,9 @@ class BelongsToMany extends Association
     /**
      * Gets the join collection source key.
      *
-     * @return string|null
+     * @return array<string>|string|null
      */
-    public function getJoinForeignKey(): ?string
+    public function getJoinForeignKey(): string|array|null
     {
         return $this->joinForeignKey;
     }
@@ -1577,10 +1659,10 @@ class BelongsToMany extends Association
     /**
      * Sets the join collection source key.
      *
-     * @param string $key Join collection source key.
+     * @param array<string>|string $key Join collection source key.
      * @return $this
      */
-    public function setJoinForeignKey(string $key): static
+    public function setJoinForeignKey(string|array $key): static
     {
         $this->joinForeignKey = $key;
 
@@ -1590,9 +1672,9 @@ class BelongsToMany extends Association
     /**
      * Gets the join collection target key.
      *
-     * @return string|null
+     * @return array<string>|string|null
      */
-    public function getTargetForeignKey(): ?string
+    public function getTargetForeignKey(): string|array|null
     {
         return $this->targetForeignKey ??= $this->_modelKey($this->repositoryAlias($this->getTarget()));
     }
@@ -1600,10 +1682,10 @@ class BelongsToMany extends Association
     /**
      * Sets the join collection target key.
      *
-     * @param string $key Join collection target key.
+     * @param array<string>|string $key Join collection target key.
      * @return $this
      */
-    public function setTargetForeignKey(string $key): static
+    public function setTargetForeignKey(string|array $key): static
     {
         $this->targetForeignKey = $key;
 
@@ -1755,15 +1837,41 @@ class BelongsToMany extends Association
             $localKey = $options['lookupPrefix'] . '.' . $localKey;
         }
 
+        $junctionSubPipeline = $this->junctionTargetPipeline();
+
+        $bindingFields = $this->keyFieldList($this->getBindingKey());
+        $joinFields = $this->keyFieldList($joinForeignKey);
         $junctionLookup = $builder
             ->lookup($through)
-            ->localField($localKey)
-            ->foreignField($joinForeignKey)
             ->alias($join);
 
-        $junctionSubPipeline = $this->junctionTargetPipeline();
-        if ($junctionSubPipeline !== []) {
-            $junctionLookup->pipeline($junctionSubPipeline);
+        if (count($bindingFields) > 1 || count($joinFields) > 1) {
+            // Composite keys have no multi-field `localField` in Mongo, so the
+            // join runs as `let` + `$expr` `$and` (same shape as
+            // `Association::attachLookupKeys()`), with the junction behavior
+            // stages appended after the join match.
+            $localFields = $this->prefixLookupFields($this->fieldNames($bindingFields), $options);
+            $foreignFields = $this->fieldNames($joinFields);
+            $let = $this->lookupLet($localFields);
+            $junctionLookup->let($let);
+            $junctionLookup->pipeline(function (AggregationBuilder $sub) use ($foreignFields, $let, $junctionSubPipeline): void {
+                $this->applyJoinLookupSubPipeline($sub, $foreignFields, $let, [], false);
+                foreach ($junctionSubPipeline as $stage) {
+                    foreach ($stage as $operator => $value) {
+                        if (is_array($value) || is_int($value) || is_string($value)) {
+                            $sub->addStage((string)$operator, $value);
+                        }
+                    }
+                }
+            });
+        } else {
+            $junctionLookup
+                ->localField($localKey)
+                ->foreignField($joinFields[0] ?? '');
+
+            if ($junctionSubPipeline !== []) {
+                $junctionLookup->pipeline($junctionSubPipeline);
+            }
         }
 
         $negateMatch = !empty($options['negateMatch']);
@@ -1797,9 +1905,9 @@ class BelongsToMany extends Association
 
         $lookupTags = $builder
             ->lookup($target->getCollection())
-            ->localField($join . '.' . $targetForeignKey)
-            ->foreignField($targetBindingKey)
             ->alias($lookupAlias);
+        $targetFkFields = $this->keyFieldList($targetForeignKey);
+        $targetBindingFields = $this->keyFieldList($targetBindingKey);
         $targetSubPipeline = [];
         if (($negateMatch || $leftJoinMatch) && is_array($targetConditions) && $targetConditions !== []) {
             $targetSubPipeline[] = ['$match' => $this->normalizePipelineConditions($targetConditions)];
@@ -1811,8 +1919,29 @@ class BelongsToMany extends Association
             }
         }
 
-        if ($targetSubPipeline !== []) {
-            $lookupTags->pipeline($targetSubPipeline);
+        if (count($targetFkFields) > 1 || count($targetBindingFields) > 1) {
+            // The junction side is an array of links, so per-column `$in`
+            // membership replaces the single-field equality `$lookup` (which
+            // has no multi-field form). The join match runs first so behavior
+            // stages only see linked target documents.
+            $targetLocalFields = array_map(
+                static fn(string $field): string => $join . '.' . $field,
+                $targetFkFields,
+            );
+            $let = $this->lookupLet($targetLocalFields);
+            $lookupTags->let($let);
+            $lookupTags->pipeline(array_merge(
+                [$this->compositeTargetJoinMatch($targetLocalFields, $targetBindingFields, $let)],
+                $targetSubPipeline,
+            ));
+        } else {
+            $lookupTags
+                ->localField($join . '.' . ($targetFkFields[0] ?? ''))
+                ->foreignField($targetBindingFields[0] ?? '');
+
+            if ($targetSubPipeline !== []) {
+                $lookupTags->pipeline($targetSubPipeline);
+            }
         }
 
         if (!empty($options['matching'])) {
@@ -2049,15 +2178,15 @@ class BelongsToMany extends Association
      *
      * @param \Crustum\Mongo\ODM\BaseCollection $junction The junction collection.
      * @param \Crustum\Mongo\ODM\BaseCollection $side The source or target collection.
-     * @return string|null
+     * @return array<string>|string|null
      */
-    protected function junctionJoinForeignKey(BaseCollection $junction, BaseCollection $side): ?string
+    protected function junctionJoinForeignKey(BaseCollection $junction, BaseCollection $side): string|array|null
     {
         $association = $junction->getAssociation($side->getAlias());
 
         $key = $association->getForeignKey();
         if (is_array($key)) {
-            return $key[0] ?? null;
+            return $key;
         }
 
         return $key === false ? null : $key;
@@ -2068,17 +2197,134 @@ class BelongsToMany extends Association
      *
      * @param \Crustum\Mongo\ODM\BaseCollection $junction The junction collection.
      * @param \Crustum\Mongo\ODM\BaseCollection $target The target collection.
-     * @return string
+     * @return array<string>|string
      */
-    protected function junctionTargetBindingKey(BaseCollection $junction, BaseCollection $target): string
+    protected function junctionTargetBindingKey(BaseCollection $junction, BaseCollection $target): string|array
     {
         $association = $junction->getAssociation($target->getAlias());
         $key = $association->getBindingKey();
-        if (is_string($key) && $key !== '') {
+        if ((is_string($key) && $key !== '') || (is_array($key) && $key !== [])) {
             return $key;
         }
 
         return '_id';
+    }
+
+    /**
+     * Builds the map key linking a junction row to its target row.
+     *
+     * Single-column joins key on the plain column value (with the legacy
+     * `_id` fallback for rows missing the FK column); composite joins key on
+     * the `;`-joined tuple (same convention as the `SelectLoader` tuple keys).
+     *
+     * @param array<string, mixed> $junctionRow Junction row.
+     * @return string|null The map key, or null when no key resolves.
+     */
+    public function junctionKey(array $junctionRow): ?string
+    {
+        $fields = $this->keyFieldList($this->getTargetForeignKey());
+        $key = self::tupleKey($junctionRow, $fields);
+        if ($key !== null || count($fields) !== 1) {
+            return $key;
+        }
+
+        return self::keyPart($junctionRow['_id'] ?? null);
+    }
+
+    /**
+     * Builds the map key for a target row (the other side of {@see junctionKey()}).
+     *
+     * @param \Cake\Datasource\EntityInterface|array<string, mixed> $target Target row.
+     * @return string|null The map key, or null when no key resolves.
+     */
+    public function targetKey(EntityInterface|array $target): ?string
+    {
+        $binding = $this->keyFieldList(
+            $this->junctionTargetBindingKey($this->junction(), $this->getTarget()),
+        );
+        $row = $target instanceof EntityInterface ? $target->extract($binding) : $target;
+
+        return self::tupleKey($row, $binding);
+    }
+
+    /**
+     * Builds a map key from the given key columns.
+     *
+     * @param array<string, mixed> $row Source row.
+     * @param list<string> $fields Key fields in column order.
+     * @return string|null The key, or null when a part is missing or unusable.
+     */
+    protected static function tupleKey(array $row, array $fields): ?string
+    {
+        if ($fields === []) {
+            return null;
+        }
+
+        $parts = [];
+        foreach ($fields as $field) {
+            $part = self::keyPart($row[$field] ?? null);
+            if ($part === null) {
+                return null;
+            }
+            $parts[] = $part;
+        }
+
+        return implode(';', $parts);
+    }
+
+    /**
+     * Stringifies one key column value.
+     *
+     * Empty values resolve to null (legacy shape skipped empty keys); values
+     * without a string form (arrays, dates) resolve to null instead of
+     * crashing on the cast.
+     *
+     * @param mixed $value Column value.
+     * @return string|null The string form, or null when unusable.
+     */
+    protected static function keyPart(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if ($value instanceof ObjectId) {
+            return (string)$value;
+        }
+
+        if (!is_scalar($value) && !$value instanceof Stringable) {
+            return null;
+        }
+
+        $string = (string)$value;
+
+        return $string === '' ? null : $string;
+    }
+
+    /**
+     * Builds the `$match` stage joining target documents to junction link arrays.
+     *
+     * The local side is an array of links (`$lookup.as`), so each column
+     * matches by `$in` membership instead of `$eq`: a target document joins
+     * when every one of its binding values appears in the matching junction
+     * column. Null guards mirror {@see Association::applyJoinLookupSubPipeline()}.
+     *
+     * @param list<string> $localFields Local junction-column paths (dotted).
+     * @param list<string> $foreignFields Target join fields, in column order.
+     * @param array<string, string> $let Lookup `let` variables, in column order.
+     * @return array<string, mixed> The `$match` stage.
+     */
+    protected function compositeTargetJoinMatch(array $localFields, array $foreignFields, array $let): array
+    {
+        $and = [];
+        $letNames = array_keys($let);
+        foreach ($foreignFields as $i => $foreignField) {
+            $var = '$$' . ($letNames[$i] ?? $localFields[$i] ?? '');
+            $and[] = ['$ne' => [$var, null]];
+            $and[] = ['$in' => ['$' . $foreignField, $var]];
+        }
+
+        return ['$match' => ['$expr' => ['$and' => $and]]];
     }
 
     /**
@@ -2180,8 +2426,18 @@ class BelongsToMany extends Association
     protected function junctionTargetPipeline(): array
     {
         $pipeline = $this->junctionSurrogateQuery()->clause('pipeline');
+        if (!is_array($pipeline)) {
+            return [];
+        }
 
-        return is_array($pipeline) ? array_values($pipeline) : [];
+        $stages = [];
+        foreach (array_values($pipeline) as $stage) {
+            if (is_array($stage)) {
+                $stages[] = $stage;
+            }
+        }
+
+        return $stages;
     }
 
     /**

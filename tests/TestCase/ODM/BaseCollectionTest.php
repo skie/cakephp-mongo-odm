@@ -6483,7 +6483,6 @@ class BaseCollectionTest extends TestCase
      */
     public function testLoadBelongsToDoubleJoin(): void
     {
-        $this->markTestSkipped('// SQL innerJoinWith() double-join + contain on the same association has no ODM $lookup analog; see 18-orm-tests-port-plan.md.');
         $collection = $this->getCollectionLocator()->get('Comments');
         $collection->belongsTo('Articles');
 

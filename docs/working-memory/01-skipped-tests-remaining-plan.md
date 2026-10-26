@@ -150,7 +150,7 @@ and `LinkConstraintTest::testConditionsForDocumentEmptySubqueryMatchesNothing`.
 | Test | Code | Sketch |
 |------|------|--------|
 | `BelongsToMany::testReplaceLinksMissingKeyData` | F# | Guard missing junction key data; isolate duplicate-key hangs |
-| `BelongsToMany::testReplaceLinksComplexTypeForeignKey` | F# | Composite FK (`author_id` + `created`): SelectLoader must not cast the key array to string |
+| ~~`BelongsToMany::testReplaceLinksComplexTypeForeignKey`~~ | DONE (2026-10-26) | Widened `joinForeignKey`/`targetForeignKey` to `string|array|null` + `keyFieldList()`; composite junction `$lookup` via `let`+`$expr` `$and`, composite target side via per-column `$in`, junction FK columns inherit binding types (`configureJunctionSchema`); `schema_mongo` gained `composite_key_articles` (`created: date`), test sets composite PK `(author_id, created)` mirroring cake60 DDL |
 
 The F32/F33 pair is one feature. Composite-key BTM shares SelectLoader work.
 
@@ -198,7 +198,7 @@ Needs pipeline hooks for target `beforeFind`, junction translate, and `_matching
 | `Connection::testDebugKitStyleWrapPreservesExistingLogger` | DebugKit not installed |
 | `ResultSetFactory::testFetchMissingDefaultAlias` | SQL select-clause default alias (F19) |
 | `BelongsToMany::testEagerLoadingRequiresPrimaryKey` | `dropConstraint('primary')` — no Mongo constraints (F19) |
-| `BaseCollection::testLoadBelongsToDoubleJoin` | SQL `innerJoinWith` double-join + contain — no `$lookup` analog unless built on purpose |
+| ~~`BaseCollection::testLoadBelongsToDoubleJoin`~~ | DONE (2026-10-26) — un-skipped, passes as-is (`innerJoinWith` has an ODM `$lookup` analog; the "no analog" claim was stale) |
 
 ---
 
