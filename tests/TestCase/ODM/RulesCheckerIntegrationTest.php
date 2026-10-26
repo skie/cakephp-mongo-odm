@@ -4,9 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\ODM;
 
 use ArrayObject;
-use Cake\Database\Driver\Sqlserver;
 use Cake\Database\Exception\DatabaseException;
-use Cake\Datasource\ConnectionManager;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
 use Cake\I18n\I18n;
@@ -396,8 +394,6 @@ class RulesCheckerIntegrationTest extends TestCase
      */
     public function testIsUniqueAllowMultipleNulls(): void
     {
-        $this->skipIf(ConnectionManager::get('test')->getDriver() instanceof Sqlserver);
-
         $collection = $this->getCollectionLocator()->get('UniqueAuthors');
         $rules = $collection->rulesChecker();
         $rules->add($rules->isUnique(

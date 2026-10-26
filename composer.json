@@ -25,6 +25,9 @@
         "boundwize/structarmed": "^0.14",
         "cakedc/cakephp-phpstan": "5.next-cake6-dev",
         "cakephp/cakephp-codesniffer": "6.x-dev",
+        "crustum/explorator": "2.x-dev",
+        "crustum/debug-bar": "2.x-dev",
+        "crustum/plugin-manifest": "2.x-dev",
         "mockery/mockery": "^1.6.12",
         "phpstan/phpstan": "^2.3",
         "phpunit/phpunit": "^10.5 || ^11.1 || ^12.5",
@@ -89,6 +92,12 @@
             "php-http/discovery": false
         }
     },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "git@github.com:skie/cakephp-queue.git"
+        }
+    ],
     "minimum-stability": "dev",
     "prefer-stable": true
 }

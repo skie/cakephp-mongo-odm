@@ -17,6 +17,12 @@ use Cake\Utility\Inflector;
 use Closure;
 use Crustum\Mongo\Database\Aggregation\AggregationBuilder;
 use Crustum\Mongo\Database\Aggregation\Stage\Lookup;
+use Crustum\Mongo\Database\Expression\ComparisonExpression;
+use Crustum\Mongo\Database\Expression\IdentifierExpression;
+use Crustum\Mongo\Database\Expression\InExpression;
+use Crustum\Mongo\Database\Expression\MongoExpressionInterface;
+use Crustum\Mongo\Database\Expression\QueryExpression;
+use Crustum\Mongo\Database\Query\SelectQuery as DatabaseSelectQuery;
 use Crustum\Mongo\Database\QueryBuilder;
 use Crustum\Mongo\Database\Type\ObjectIdType;
 use Crustum\Mongo\ODM\Locator\LocatorAwareTrait;
@@ -671,11 +677,12 @@ abstract class Association
             return false;
         }
 
-        $let = $this->lookupLet($localFields);
+        [$subPipelineOptions, $parentLet] = $this->subPipelineParentScope($pipelineOptions);
+        $let = $this->lookupLet($localFields) + $parentLet;
         $lookup
             ->let($let)
-            ->pipeline(function (AggregationBuilder $sub) use ($foreignFields, $let, $pipelineOptions, $limitToOne): void {
-                $this->applyJoinLookupSubPipeline($sub, $foreignFields, $let, $pipelineOptions, $limitToOne);
+            ->pipeline(function (AggregationBuilder $sub) use ($foreignFields, $let, $subPipelineOptions, $limitToOne): void {
+                $this->applyJoinLookupSubPipeline($sub, $foreignFields, $let, $subPipelineOptions, $limitToOne);
             });
 
         return true;
@@ -2002,7 +2009,10 @@ abstract class Association
      * Prefixes matching conditions with the loaded property path.
      *
      * After `$unwind` the matched row lives under the association property, so
-     * bare field conditions must point at that path.
+     * bare field conditions must point at that path. Operator keys (`$expr`,
+     * `$nor`, ...) are never prefixed: `$expr` operands are field paths that
+     * resolve against the pipeline document instead (root = source row,
+     * matched rows under `$property`), see {@see rewriteMatchPaths()}.
      *
      * @param array<int|string, mixed> $conditions The conditions.
      * @param string $property The association property.
@@ -2012,7 +2022,19 @@ abstract class Association
     {
         $prefixed = [];
         foreach ($conditions as $field => $value) {
-            if (QueryBuilder::isLogicalKey((string)$field) && is_array($value)) {
+            $field = (string)$field;
+            $scope = QueryBuilder::matchKeyScope($field);
+            if ($scope === 'expr') {
+                $prefixed[$field] = QueryBuilder::mapExpressionPaths(
+                    $value,
+                    fn(string $path): string => $this->mapPostUnwindPath($path, $property),
+                    true,
+                );
+
+                continue;
+            }
+
+            if ($scope === 'group' && is_array($value)) {
                 $prefixed[$field] = array_map(
                     fn(mixed $item): mixed => is_array($item) ? $this->prefixMatchConditions($item, $property) : $item,
                     $value,
@@ -2024,6 +2046,320 @@ abstract class Association
         }
 
         return $prefixed;
+    }
+
+    /**
+     * Maps an expression path to the post-unwind scope.
+     *
+     * @param string $path The bare path (without `$`).
+     * @param string $property The association property.
+     * @return string The replacement (with `$`).
+     */
+    protected function mapPostUnwindPath(string $path, string $property): string
+    {
+        $sourcePrefix = $this->getSource()->getAlias() . '.';
+        $targetPrefix = $this->getTarget()->getAlias() . '.';
+        if (str_starts_with($path, $sourcePrefix)) {
+            return '$' . substr($path, strlen($sourcePrefix));
+        }
+
+        if (str_starts_with($path, $targetPrefix)) {
+            return '$' . $property . '.' . substr($path, strlen($targetPrefix));
+        }
+
+        if ($path === $property || str_starts_with($path, $property . '.')) {
+            return '$' . $path;
+        }
+
+        if (str_contains($path, '.')) {
+            return '$' . $path;
+        }
+
+        return '$' . $property . '.' . $path;
+    }
+
+    /**
+     * Collects source-alias fields referenced in expression positions.
+     *
+     * @param array<int|string, mixed> $conditions The conditions.
+     * @return list<string> Bare source fields.
+     */
+    protected function parentConditionFields(array $conditions): array
+    {
+        $prefix = $this->getSource()->getAlias() . '.';
+        $fields = [];
+        QueryBuilder::mapExpressionPaths(
+            $conditions,
+            function (string $path) use (&$fields, $prefix): string {
+                if (str_starts_with($path, $prefix)) {
+                    $fields[substr($path, strlen($prefix))] = true;
+                }
+
+                return '$' . $path;
+            },
+        );
+
+        return array_keys($fields);
+    }
+
+    /**
+     * Rewrites source-alias references to `let` variables.
+     *
+     * @param array<int|string, mixed> $conditions The conditions.
+     * @param array<string, string> $varMap Aliased path to `$$` variable.
+     * @return array<int|string, mixed>
+     */
+    protected function bindParentConditionVars(array $conditions, array $varMap): array
+    {
+        return QueryBuilder::mapExpressionPaths(
+            $conditions,
+            static fn(string $path): string => $varMap[$path] ?? '$' . $path,
+        );
+    }
+
+    /**
+     * Splits pipeline options into a sub-pipeline copy with parent-column
+     * references bound to `let` variables, plus the `let` map itself.
+     *
+     * @param array<string, mixed> $pipelineOptions Containment options.
+     * @return array{0: array<string, mixed>, 1: array<string, string>}
+     */
+    protected function subPipelineParentScope(array $pipelineOptions): array
+    {
+        $conditions = $pipelineOptions['conditions'] ?? null;
+        if (!is_array($conditions) || $conditions === []) {
+            return [$pipelineOptions, []];
+        }
+
+        $fields = $this->parentConditionFields($conditions);
+        if ($fields === []) {
+            return [$pipelineOptions, []];
+        }
+
+        $parentLet = [];
+        $varMap = [];
+        $sourceAlias = $this->getSource()->getAlias() . '.';
+        foreach ($fields as $i => $field) {
+            $var = 'parent_' . $i;
+            $parentLet[$var] = '$' . $field;
+            $varMap[$sourceAlias . $field] = '$$' . $var;
+        }
+
+        $pipelineOptions['conditions'] = $this->bindParentConditionVars($conditions, $varMap);
+
+        return [$pipelineOptions, $parentLet];
+    }
+
+    /**
+     * Materializes association conditions with subqueries evaluated.
+     *
+     * Returns null when conditions hold no subquery (caller keeps originals).
+     * Otherwise returns a compiled conditions array with every subquery
+     * replaced by its scalar value for the given document.
+     *
+     * @param \Cake\Datasource\EntityInterface $document The entity involved.
+     * @return array<string, mixed>|null
+     */
+    public function conditionsForDocument(EntityInterface $document): ?array
+    {
+        $conditions = $this->getConditions();
+        if ($conditions instanceof Closure) {
+            $exp = new QueryExpression();
+            $built = $conditions($exp, $this->getTarget()->find()) ?? $exp;
+            if (is_array($built)) {
+                $built = new QueryExpression($built);
+            }
+
+            if (!$built instanceof QueryExpression) {
+                return null;
+            }
+        } else {
+            $built = new QueryExpression($conditions);
+        }
+
+        [$tree, $found] = $this->substituteSubqueries($built, $document);
+        if (!$found) {
+            return null;
+        }
+
+        return $tree->getConditions();
+    }
+
+    /**
+     * Replaces subquery values with their scalar results for the document.
+     *
+     * @param \Crustum\Mongo\Database\Expression\QueryExpression $node The conditions tree.
+     * @param \Cake\Datasource\EntityInterface $document The entity involved.
+     * @return array{0: \Crustum\Mongo\Database\Expression\QueryExpression, 1: bool} The tree and whether a subquery was found.
+     */
+    protected function substituteSubqueries(QueryExpression $node, EntityInterface $document): array
+    {
+        $found = false;
+        $node->iterateParts(function (mixed $part) use (&$found, $document): mixed {
+            if ($part instanceof ComparisonExpression) {
+                $value = $part->getValue();
+                if ($value instanceof DatabaseSelectQuery) {
+                    $evaluated = $this->evaluateSubquery($value, $document);
+                    $found = true;
+                    if ($evaluated === null) {
+                        return $this->noMatchExpression($part->getField());
+                    }
+
+                    $part->setValue($evaluated);
+                }
+
+                return $part;
+            }
+
+            if ($part instanceof QueryExpression) {
+                [$nested, $nestedFound] = $this->substituteSubqueries($part, $document);
+                $found = $found || $nestedFound;
+
+                return $nested;
+            }
+
+            if (is_array($part)) {
+                [$rebuilt, $partFound] = $this->substituteSubqueryArray($part, $document);
+                $found = $found || $partFound;
+
+                return $rebuilt;
+            }
+
+            return $part;
+        });
+
+        return [$node, $found];
+    }
+
+    /**
+     * Replaces subquery values inside a plain conditions array.
+     *
+     * @param array<int|string, mixed> $node The conditions array.
+     * @param \Cake\Datasource\EntityInterface $document The entity involved.
+     * @return array{0: array<int|string, mixed>, 1: bool} The rewritten array and whether a subquery was found.
+     */
+    protected function substituteSubqueryArray(array $node, EntityInterface $document): array
+    {
+        $found = false;
+        $out = [];
+        foreach ($node as $key => $item) {
+            if ($item instanceof DatabaseSelectQuery) {
+                $evaluated = $this->evaluateSubquery($item, $document);
+                $found = true;
+                if ($evaluated === null) {
+                    if (is_string($key)) {
+                        [$field] = QueryBuilder::splitConditionKey($key);
+                        $out[$field] = ['$in' => []];
+                    } else {
+                        $out[$key] = ['$expr' => ['$eq' => [1, 0]]];
+                    }
+
+                    continue;
+                }
+
+                $out[$key] = $evaluated;
+                continue;
+            }
+
+            if ($item instanceof QueryExpression) {
+                [$nested, $nestedFound] = $this->substituteSubqueries($item, $document);
+                $out[$key] = $nested;
+                $found = $found || $nestedFound;
+                continue;
+            }
+
+            if (is_array($item)) {
+                [$rebuilt, $itemFound] = $this->substituteSubqueryArray($item, $document);
+                $out[$key] = $rebuilt;
+                $found = $found || $itemFound;
+                continue;
+            }
+
+            $out[$key] = $item;
+        }
+
+        return [$out, $found];
+    }
+
+    /**
+     * Builds a match-nothing condition for an empty subquery result.
+     *
+     * SQL `field = (empty subquery)` matches no rows; the Mongo equivalent is
+     * `field: {$in: []}`. A `null` scalar must not be used instead: Mongo
+     * `{field: null}` matches documents where the field is missing.
+     *
+     * @param mixed $field The compared field.
+     * @return \Crustum\Mongo\Database\Expression\MongoExpressionInterface|array<string, mixed>
+     */
+    protected function noMatchExpression(mixed $field): MongoExpressionInterface|array
+    {
+        if ($field instanceof IdentifierExpression) {
+            return new InExpression($field->getIdentifier(), []);
+        }
+
+        if (is_string($field)) {
+            return new InExpression($field, []);
+        }
+
+        return ['$expr' => ['$eq' => [1, 0]]];
+    }
+
+    /**
+     * Executes a condition subquery for the given document.
+     *
+     * Parent-column references bind to document values (ObjectId-cast like
+     * pipeline match values); the subquery's own alias was stripped at
+     * compile time by `from(['Alias' => ...])`.
+     *
+     * @param \Crustum\Mongo\Database\Query\SelectQuery $subquery The subquery.
+     * @param \Cake\Datasource\EntityInterface $document The entity involved.
+     * @return mixed The selected scalar value, or null when no row matches
+     *  (callers map null to a match-nothing filter, see {@see noMatchExpression()}).
+     */
+    protected function evaluateSubquery(DatabaseSelectQuery $subquery, EntityInterface $document): mixed
+    {
+        $compiled = $subquery->compile();
+        $sourceAlias = $this->getSource()->getAlias() . '.';
+        $bound = QueryBuilder::mapExpressionPaths(
+            $compiled['filter'] ?? [],
+            function (string $path) use ($document, $sourceAlias): mixed {
+                if (!str_starts_with($path, $sourceAlias)) {
+                    return '$' . $path;
+                }
+
+                $value = $document->has(substr($path, strlen($sourceAlias)))
+                    ? $document->get(substr($path, strlen($sourceAlias)))
+                    : null;
+                if (is_string($value)) {
+                    return ObjectIdType::tryFrom($value);
+                }
+
+                return $value;
+            },
+        );
+
+        $eval = clone $subquery;
+        $eval->where($bound, [], true);
+
+        $row = $eval->all()->first();
+        if (!is_array($row)) {
+            return null;
+        }
+
+        $projection = $compiled['options']['projection'] ?? [];
+        $fromAlias = $subquery->getCollectionAlias();
+        foreach (array_keys($projection) as $selected) {
+            $bare = (string)$selected;
+            if ($fromAlias !== null && $fromAlias !== '' && str_starts_with($bare, $fromAlias . '.')) {
+                $bare = substr($bare, strlen($fromAlias) + 1);
+            }
+
+            if (array_key_exists($bare, $row)) {
+                return $row[$bare];
+            }
+        }
+
+        return null;
     }
 
     /**

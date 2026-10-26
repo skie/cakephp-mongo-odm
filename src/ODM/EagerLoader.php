@@ -848,8 +848,19 @@ class EagerLoader
         foreach ($nestedMatching as $nestedAlias => $nestedOptions) {
             $nestedOptions = is_array($nestedOptions) ? $nestedOptions : [];
             $nestedOptions['matching'] = true;
+            // A nested `matching()` may share its name with a contained
+            // association (`contain(['Articles' => fn($q) => $q->matching('Tags'),
+            // 'Articles.Tags'])`). Both nodes must survive: the contain loads
+            // the property, the matching filters it. Keys are iteration-only
+            // (downstream code keys off aliasPath), so the matching node gets
+            // a distinct internal key instead of overwriting the contain node.
+            $key = $nestedAlias;
+            if (array_key_exists($key, $loadable->associations())) {
+                $key .= '#matching';
+            }
+
             $loadable->addAssociation(
-                $nestedAlias,
+                $key,
                 $this->normalize($target, $nestedAlias, $nestedOptions, $aliasPath . '.' . $nestedAlias, $propertyPath, $config),
             );
         }
@@ -1259,6 +1270,15 @@ class EagerLoader
         if ($association instanceof BelongsToMany) {
             $path = $loadable->aliasPath();
             $config = $loadable->getConfig();
+            if ($parentProperty !== null && $parentLookupMissing) {
+                // Nested under an externally-loaded parent: the parent rows
+                // do not exist in this pipeline (matching belongs to the
+                // external parent query via its own queryBuilder, contain
+                // loads through it). Attaching here would scope lookups to a
+                // dangling prefix.
+                return;
+            }
+
             if ($parentProperty !== null) {
                 $config['lookupPrefix'] = $parentProperty;
             }
@@ -1278,6 +1298,24 @@ class EagerLoader
             }
 
             if (!isset($this->attachedLookupPaths[$path]) || $matching) {
+                $surrogate = $config['_surrogateQuery'] ?? null;
+                if (!$surrogate instanceof SelectQuery) {
+                    $surrogate = $association->buildAttachSurrogateQuery($config);
+                } else {
+                    // Builder-produced queries never dispatched `beforeFind`;
+                    // behavior hooks (Translate rowMapper, translation
+                    // sub-pipeline) attach there. Idempotent when fired.
+                    $surrogate->triggerBeforeFind();
+                }
+
+                $surrogatePipeline = $surrogate->clause('pipeline');
+                if (is_array($surrogatePipeline) && $surrogatePipeline !== []) {
+                    $config['targetPipeline'] = array_merge(
+                        (array)($config['targetPipeline'] ?? []),
+                        $surrogatePipeline,
+                    );
+                }
+
                 $stages = $association->buildPipeline($config);
                 if ($stages !== []) {
                     $query->pipeline($stages);
@@ -1286,16 +1324,11 @@ class EagerLoader
 
                 $this->attachedLookupPaths[$path] = true;
 
+                $association->formatAssociationResults($query, $surrogate, [
+                    'propertyPath' => $loadable->propertyPath(),
+                    'formatterQuery' => $surrogate,
+                ]);
                 if (!$matching) {
-                    $surrogate = $config['_surrogateQuery'] ?? null;
-                    if (!$surrogate instanceof SelectQuery) {
-                        $surrogate = $association->buildAttachSurrogateQuery($config);
-                    }
-
-                    $association->formatAssociationResults($query, $surrogate, [
-                        'propertyPath' => $loadable->propertyPath(),
-                        'formatterQuery' => $surrogate,
-                    ]);
                     $association->bindNewAssociations($query, $surrogate, [
                         'aliasPath' => $loadable->aliasPath(),
                     ]);

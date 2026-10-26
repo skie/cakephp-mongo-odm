@@ -193,7 +193,6 @@ class ResultSetTest extends TestCase
      */
     public function testGroupBy(): void
     {
-        // $this->markTestSkipped('Hydrated Documents keep canonical `_id` internally — cake `id`-only field shape diverges (F3).');
         $query = $this->collection->find('all');
         $results = $query->all()->groupBy('author_id')->toArray();
         $options = [

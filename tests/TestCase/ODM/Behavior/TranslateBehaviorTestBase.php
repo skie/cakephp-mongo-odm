@@ -702,7 +702,6 @@ abstract class TranslateBehaviorTestBase extends TestCase
      */
     public function testFindSingleLocaleBelongsToMany(): void
     {
-        $this->markTestSkipped('F36 — BTM through-junction `$lookup` embeds raw junction docs, junction translate + `special_tags` hydration never run; see docs/reference/42-translate-btm-matching-gap.md.');
         $collection = $this->getCollectionLocator()->get('Articles');
         /** @var \Crustum\Mongo\ODM\BaseCollection|\Cake\ORM\Behavior\TranslateBehavior $specialTags */
         $specialTags = $this->getCollectionLocator()->get('SpecialTags');
@@ -1563,7 +1562,6 @@ abstract class TranslateBehaviorTestBase extends TestCase
      */
     public function testLocalePropertyIsSetInMatchingDataWhenUsingContainedMatching(): void
     {
-        $this->markTestSkipped('F36 — contained matching `$lookup` pipeline (FK-presence guard error + `_locale` never set); see docs/reference/42-translate-btm-matching-gap.md.');
         $collection = $this->getCollectionLocator()->get('Authors');
         $collection->hasMany('Articles');
         $collection->Articles->belongsToMany('Tags');

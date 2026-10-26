@@ -16,6 +16,7 @@ use Cake\Event\EventInterface;
 use Cake\I18n\DateTime;
 use Cake\ORM\Association\BelongsTo;
 use Closure;
+use Crustum\Mongo\Database\Expression\IdentifierExpression as MongoIdentifierExpression;
 use Crustum\Mongo\Database\Expression\QueryExpression;
 use Crustum\Mongo\Database\Query\Window;
 use Crustum\Mongo\ODM\Document;
@@ -2807,10 +2808,6 @@ class SelectQueryTest extends TestCase
     #[DataProvider('strategiesProviderBelongsTo')]
     public function testRepeatedAssociationAliases(string $strategy): void
     {
-        if ($strategy === 'lookup') {
-            $this->markTestSkipped('F-RE: lookup strategy nested BTM Tags.Articles not loaded; see 40-selectquerytest-failure-groups.md.');
-        }
-
         $collection = $this->getCollectionLocator()->get('ArticlesTags');
         $collection->belongsTo('Articles', ['strategy' => $strategy]);
         $collection->belongsTo('Tags', ['strategy' => $strategy]);
@@ -4189,5 +4186,161 @@ class SelectQueryTest extends TestCase
             ->matching('Articles', fn(SelectQuery $q): SelectQuery => $q->leftJoinWith('Authors'))
             ->where(['Comments._id' => '000000000000000000000001'])
             ->all();
+    }
+
+    /**
+     * Field-to-field comparison on the same collection compiles to `$expr`
+     * with the repository alias stripped (`$published` vs `$published`).
+     */
+    public function testWhereEqualFieldsSameCollection(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+
+        $result = $collection->find()
+            ->where(fn(QueryExpression $exp): QueryExpression => $exp->equalFields(
+                'Articles.published',
+                'Articles.published',
+            ))
+            ->count();
+
+        $this->assertSame(3, $result);
+    }
+
+    /**
+     * Same-field `notEq` via identifiers matches nothing.
+     */
+    public function testWhereNotEqSameField(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+
+        $result = $collection->find()
+            ->where(fn(QueryExpression $exp): QueryExpression => $exp->notEq(
+                new MongoIdentifierExpression('Articles.published'),
+                new MongoIdentifierExpression('Articles.published'),
+            ))
+            ->count();
+
+        $this->assertSame(0, $result);
+    }
+
+    /**
+     * Negated same-collection field-to-field comparison matches nothing.
+     */
+    public function testWhereNotEqualFieldsSameCollection(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+
+        $result = $collection->find()
+            ->where(fn(QueryExpression $exp): QueryExpression => $exp->not(
+                fn(QueryExpression $inner): QueryExpression => $inner->equalFields(
+                    'Articles.published',
+                    'Articles.published',
+                ),
+            ))
+            ->count();
+
+        $this->assertSame(0, $result);
+    }
+
+    /**
+     * `or()` group mixing a plain condition with a field-to-field comparison.
+     */
+    public function testWhereOrGroupWithFieldToField(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+
+        $result = $collection->find()
+            ->where(fn(QueryExpression $exp): QueryExpression => $exp->add(
+                $exp->or(
+                    fn(QueryExpression $inner): QueryExpression => $inner
+                        ->eq('Articles.published', 'Y')
+                        ->notEq(
+                            new MongoIdentifierExpression('Articles.published'),
+                            new MongoIdentifierExpression('Articles.published'),
+                        ),
+                ),
+            ))
+            ->count();
+
+        $this->assertSame(3, $result);
+    }
+
+    /**
+     * `and()` group mixing a plain condition with a field-to-field comparison.
+     */
+    public function testWhereAndGroupWithFieldToField(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+
+        $result = $collection->find()
+            ->where(fn(QueryExpression $exp): QueryExpression => $exp->add(
+                $exp->and(
+                    fn(QueryExpression $inner): QueryExpression => $inner
+                        ->eq('Articles.published', 'Y')
+                        ->equalFields('Articles.published', 'Articles.published'),
+                ),
+            ))
+            ->count();
+
+        $this->assertSame(3, $result);
+    }
+
+    public function testMatchingEqualFieldsParentColumn(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->hasMany('Comments');
+
+        $results = $collection->find()
+            ->matching('Comments', fn($q) => $q->where(
+                fn(QueryExpression $exp): QueryExpression => $exp->equalFields(
+                    'Comments.published',
+                    'Articles.published',
+                ),
+            ))
+            ->hydrate(false)
+            ->toArray();
+
+        $this->assertCount(5, $results);
+    }
+
+    public function testMatchingNotEqParentColumn(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->hasMany('Comments');
+
+        $results = $collection->find()
+            ->matching('Comments', fn($q) => $q->where(
+                fn(QueryExpression $exp): QueryExpression => $exp->notEq(
+                    new MongoIdentifierExpression('Comments.published'),
+                    new MongoIdentifierExpression('Articles.published'),
+                ),
+            ))
+            ->hydrate(false)
+            ->toArray();
+
+        $this->assertCount(1, $results);
+        $this->assertSame('000000000000000000000004', $results[0]['_matchingData']['Comments']['_id']);
+    }
+
+    public function testMatchingOrGroupParentColumn(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->hasMany('Comments');
+
+        $results = $collection->find()
+            ->matching('Comments', fn($q) => $q->where(
+                fn(QueryExpression $exp): QueryExpression => $exp->add(
+                    $exp->or(
+                        fn(QueryExpression $inner): QueryExpression => $inner->notEq(
+                            new MongoIdentifierExpression('Comments.published'),
+                            new MongoIdentifierExpression('Articles.published'),
+                        ),
+                    ),
+                ),
+            ))
+            ->hydrate(false)
+            ->toArray();
+
+        $this->assertCount(1, $results);
     }
 }

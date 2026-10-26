@@ -170,8 +170,13 @@ class BelongsTo extends Association
         $lookup = $builder->lookup($this->getTarget()->getCollection())->alias($lookupAlias);
 
         if ($disableForeignKey) {
-            $lookup->pipeline(function (AggregationBuilder $sub) use ($pipelineOptions): void {
-                $this->applyLookupSubPipeline($sub, $pipelineOptions, true);
+            [$subPipelineOptions, $parentLet] = $this->subPipelineParentScope($pipelineOptions);
+            if ($parentLet !== []) {
+                $lookup->let($parentLet);
+            }
+
+            $lookup->pipeline(function (AggregationBuilder $sub) use ($subPipelineOptions): void {
+                $this->applyLookupSubPipeline($sub, $subPipelineOptions, true);
             });
         } else {
             $foreignKey = $options['foreignKey'] ?? $this->getForeignKey();

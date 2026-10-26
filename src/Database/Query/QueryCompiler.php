@@ -155,6 +155,16 @@ class QueryCompiler
     }
 
     /**
+     * Returns the field resolver applied to condition field names.
+     *
+     * @return \Closure|null The resolver, if any.
+     */
+    public function getFieldResolver(): ?Closure
+    {
+        return $this->expressionBuilder->getFieldResolver();
+    }
+
+    /**
      * Sets the collection schema type map used to cast condition values.
      *
      * Fields with a `objectid` type have their 24-hex string values (scalar or

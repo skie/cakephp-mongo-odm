@@ -3,10 +3,8 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\ODM\Behavior;
 
-use Cake\Database\Driver\Postgres;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Database\ExpressionInterface;
-use Cake\Datasource\ConnectionManager;
 use Cake\I18n\I18n;
 use Cake\Utility\Hash;
 use Crustum\Mongo\ODM\Behavior\Translate\ShadowCollectionStrategy;
@@ -617,7 +615,6 @@ class TranslateBehaviorShadowTableTest extends TranslateBehaviorTestBase
      */
     public function testFindWithBTMAssociations(): void
     {
-        $this->markTestSkipped('F36 — BTM `$lookup` embeds raw tags, target Translate beforeFind never runs; see docs/reference/42-translate-btm-matching-gap.md.');
         $Articles = $this->getCollectionLocator()->get('Articles');
         $Tags = $this->getCollectionLocator()->get('Tags');
 
@@ -786,11 +783,6 @@ class TranslateBehaviorShadowTableTest extends TranslateBehaviorTestBase
      */
     public function testUsingFunctionExpression(): void
     {
-        $this->skipIf(
-            ConnectionManager::get('test_mongo')->getDriver() instanceof Postgres,
-            'Test needs to be adjusted to not fail on Postgres',
-        );
-
         $collection = $this->getCollectionLocator()->get('Articles');
         $collection->addBehavior('Translate');
 

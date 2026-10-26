@@ -83,6 +83,29 @@ class ComparisonExpression extends AbstractExpression
     }
 
     /**
+     * Gets the compared value.
+     *
+     * @return mixed
+     */
+    public function getValue(): mixed
+    {
+        return $this->value;
+    }
+
+    /**
+     * Sets the compared value.
+     *
+     * @param mixed $value The value to compare against.
+     * @return $this
+     */
+    public function setValue(mixed $value): static
+    {
+        $this->value = $value;
+
+        return $this;
+    }
+
+    /**
      * Traverse the expression tree
      *
      * @param \Closure $callback Callback function

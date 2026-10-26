@@ -603,4 +603,14 @@ return [
             'cake_increment_ids_key' => ['key' => ['_id' => 1], 'options' => ['unique' => true]],
         ],
     ],
+    'composite_key_articles' => [
+        'fields' => [
+            'author_id' => ['bsonType' => 'string'],
+            'body' => ['bsonType' => ['string', 'null']],
+            'created' => ['bsonType' => 'date'],
+        ],
+        'indexes' => [
+            'composite_key_articles_author_id' => ['key' => ['author_id' => 1]],
+        ],
+    ],
 ];

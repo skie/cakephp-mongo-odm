@@ -91,6 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   carries `items`/`properties`/`enum` into the validator field definition via
   `Db\Plan\Plan::validatorFor()`, so migrations can declare embedded shapes
   without hand-writing `setValidator()`.
+- **Parent-column references in matching pipelines** — `Association::prefixMatchConditions()` no longer prefixes `$expr`/`$nor`/`$not` operator keys with the property path; field paths inside expression positions resolve against the pipeline document (source alias → root bare field, target fields → property-prefixed), and HasOne/BelongsTo lookup sub-pipelines bind parent-column references to `let` variables (`parent_*`) instead of leaving them dangling (missing → null). `LinkConstraint::countLinks()` is back to cake parity (`$source->find()->matching(...)`). `Association::conditionsForDocument()` materializes association conditions and evaluates condition subqueries against the source document (first-row scalar, `ObjectId`-cast like pipeline match values). `Database\Query::from()` accepts the cake alias form. Un-skips `LinkConstraint::testConditionsReferencingParentColumnWithMustNotBeLinkedIsNotLinked` (M8), `LinkConstraint::testDisabledForeignKeyAndSubQueryConditions*` (L F32/F33, tests adapted per rung 1: `id` to `_id`) and `SelectQuery::testRepeatedAssociationAliases#1 ('lookup')` (M10, green with no additional changes); new query-level detectors `SelectQueryTest::testMatchingEqualFieldsParentColumn`/`testMatchingNotEqParentColumn`/`testMatchingOrGroupParentColumn` green.
 
 ### Tests
 - Ported the reference `migrations` tests into `tests/TestCase/Migration/`:
@@ -121,6 +122,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   all `Model.*` event names, and drops same-namespace base-test imports.
 
 ### Fixed
+- **BTM target translate in contain pipelines** —
+  `BelongsToMany::buildPipeline()` dropped the surrogate's `targetPipeline`
+  (the Translate shadow-collection `$lookup` from `beforeFind`), so embedded
+  tags stayed untranslated while `BelongsTo` worked. The EagerLoader BTM
+  branch now merges the surrogate config (pipeline stages only — merging the
+  whole surrogate filter broke finder conditions, see
+  `testReplaceLinksFinderCondition`) and the target `$lookup` applies them,
+  mirroring `BelongsTo`. Red-green proven by
+  `TranslateBehaviorShadowTableTest::testFindWithBTMAssociations`.
+- **Through-junction translate + reciprocal hydration** — junction `$lookup`
+  rows get the junction surrogate's translation stages
+  (`junctionTargetPipeline()`), so the junction `rowMapper` merges translated
+  fields; `ResultSet` BTM hydration additionally populates the reciprocal
+  `special_tags` list on each tag for explicit-`through` associations (plain
+  junctions keep `_joinData` only, cake parity). Red-green proven by
+  `TranslateBehaviorTestBase::testFindSingleLocaleBelongsToMany`.
+- **Nested matching under externally-loaded parents** —
+  a `matching()` inside a contain builder
+  (`contain(['Articles' => fn($q) => $q->matching('Tags'), ...])`)
+  was attached to the root pipeline with a dangling prefix (the outer
+  `$lookup` was never emitted; `Articles` loads externally), so the main
+  query returned nothing. Nested matching now stays off the root pipeline
+  when the parent lookup is missing (the external parent query owns it via
+  its own `queryBuilder`), the contain child is no longer overwritten by the
+  grafted matching child (`#matching` key), the external loader no longer
+  double-registers the graft, and builder-produced surrogates get
+  `triggerBeforeFind` (their `beforeFind` never fired, so Translate stages
+  were missing). Matching BTM lookups also carry `targetPipeline` now, and
+  matched docs run through target formatters (Translate `_locale`).
+  `ResultSet` selects a single matching junction row (shared helper with the
+  unhydrated path) instead of hydrating the whole junction list as one
+  entity. Red-green proven by
+  `TranslateBehaviorTestBase::testLocalePropertyIsSetInMatchingDataWhenUsingContainedMatching`.
+- **Composite-key BelongsToMany** — `joinForeignKey`/`targetForeignKey` were
+  typed `?string`, so a composite (array) key crashed with a `TypeError`
+  while generating the reciprocal association, and composite `$lookup` joins
+  had no form (Mongo has no multi-field `localField`). Both properties are
+  now `string|array|null` (with a `keyFieldList()` normalizer, so a disabled
+  `false` key can no longer materialize as a numeric column). Single-column
+  pipelines are unchanged; composite junction sides join via `let` + `$expr`
+  `$and` (same shape as `Association::attachLookupKeys()`, behavior stages
+  appended after the join match), composite target sides match by per-column
+  `$in` membership against the link array, and composite junction FK columns
+  inherit their binding column types from the source/target schema
+  (`configureJunctionSchema()`), so `date` keys convert on write and read.
+  `find()` with junction conditions (`appendJunctionJoin()`) handles composite
+  target keys the same way. `ResultSet` BTM hydration keys junction/target
+  rows through the new `BelongsToMany::junctionKey()`/`targetKey()` (tuple
+  keys for composite joins, legacy single-column shape otherwise). Test setup mirrors the cake60 DDL
+  (`composite_article_pk` on `author_id, created`): `schema_mongo.php` gained
+  the `composite_key_articles` entry and the test sets the composite primary
+  key. Red-green proven by
+  `BelongsToManyTest::testReplaceLinksComplexTypeForeignKey`.
+- **Junction FK columns inherit binding column types** — `configureJunctionSchema()` hardcoded `objectid` for single-column junction FKs, so string-UUID keys (and any non-ObjectId PK) converted on write and never joined back on contain. Single FK columns now inherit the binding column type from the source/target schema (unknown schemas keep the legacy `objectid` default); composite columns already did via the composite-key work above. Red-green proven by `BelongsToManyTest::testReplaceLinkBinaryUuid` (debugging note: a stale `binData` validator left on the local test database's junction collection poisoned `describe()` and masked the fix until the collection was dropped — validators persist across runs and only `schema_mongo.php`-declared collections are rebuilt).
+- **Association subquery `let` vars are collision-free positional names** —
+  `Association::subPipelineParentScope()` sanitized nested paths with a regex
+  (`a.b` and flat `a_b` both became `parent_a_b`, the second silently
+  overwrote the first). Variables are now positional (`parent_0`,
+  `parent_1`, …). Red-green proven by
+  `AssociationTest::testSubPipelineParentScopeKeepsCollidingFieldsDistinct`.
+- **Empty condition subqueries compile to match-nothing** —
+  `Association::conditionsForDocument()` substituted a no-row subquery with
+  `null`, and Mongo `{field: null}` matches documents where the field is
+  missing (SQL `= NULL` matches nothing). Empty results now become
+  `field: {$in: []}` (`InExpression`) or `$expr: {$eq: [1, 0]}` for
+  non-field comparisons. Red-green proven by
+  `LinkConstraintTest::testConditionsForDocumentEmptySubqueryMatchesNothing`.
+  `LinkConstraint::countLinks()` also restores swapped association conditions
+  by explicit flag instead of a `null` check.
 - **`ODM\EagerLoader::loadExternal()` returns early on empty results** — a
   `contain()` on an empty parent set fell through to the foreign-key check and
   threw "Unable to load `X` association. Ensure foreign key in `Y` is

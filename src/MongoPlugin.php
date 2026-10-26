@@ -36,6 +36,7 @@ use Crustum\Mongo\Migration\Command\UpgradeCommand;
 use Crustum\Mongo\ODM\Document;
 use Crustum\Mongo\ODM\Locator\CollectionLocator;
 use Crustum\Mongo\View\Form\DocumentContext;
+use Crustum\PluginManifest\Manifest\ManifestTrait;
 use Override;
 
 /**
@@ -45,7 +46,7 @@ use Override;
  */
 class MongoPlugin extends BasePlugin
 {
-    // use ManifestTrait;
+    use ManifestTrait;
 
     /**
      * @inheritDoc

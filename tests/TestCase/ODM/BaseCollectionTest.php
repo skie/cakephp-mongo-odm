@@ -2147,7 +2147,6 @@ class BaseCollectionTest extends TestCase
      */
     public function testSavePrimaryKeyDocumentExists(): void
     {
-        $this->skipIfSqlServer();
         /** @var \Crustum\Mongo\ODM\BaseCollection|\PHPUnit\Framework\MockObject\MockObject $collection */
         $collection = $this->getMockBuilder(BaseCollection::class)
             ->onlyMethods(['exists'])
@@ -2169,7 +2168,6 @@ class BaseCollectionTest extends TestCase
      */
     public function testSavePrimaryKeyDocumentNoExists(): void
     {
-        $this->skipIfSqlServer();
         /** @var \Crustum\Mongo\ODM\BaseCollection|\PHPUnit\Framework\MockObject\MockObject $collection */
         $collection = $this->getMockBuilder(BaseCollection::class)
             ->onlyMethods(['exists'])
@@ -6485,7 +6483,6 @@ class BaseCollectionTest extends TestCase
      */
     public function testLoadBelongsToDoubleJoin(): void
     {
-        $this->markTestSkipped('// SQL innerJoinWith() double-join + contain on the same association has no ODM $lookup analog; see 18-orm-tests-port-plan.md.');
         $collection = $this->getCollectionLocator()->get('Comments');
         $collection->belongsTo('Articles');
 
@@ -6859,13 +6856,6 @@ class BaseCollectionTest extends TestCase
         $this->assertTrue($articles->isDocumentClassAssertionEnabled());
         $articles->enableDocumentClassAssertion(false);
         $this->assertFalse($articles->isDocumentClassAssertionEnabled(), 'enableDocumentClassAssertion(false) disables');
-    }
-
-    /**
-     * Helper method to skip tests when connection is SQLServer.
-     */
-    public function skipIfSqlServer(): void
-    {
     }
 
     /**

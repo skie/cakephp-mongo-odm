@@ -11,6 +11,7 @@ use Closure;
 use Crustum\Mongo\Database\Expression\TupleInExpression;
 use Crustum\Mongo\Database\Query\Query;
 use Crustum\Mongo\Database\QueryBuilder;
+use Crustum\Mongo\ODM\EagerLoadable;
 use Crustum\Mongo\ODM\Query\SelectQuery;
 use Traversable;
 
@@ -210,7 +211,21 @@ class SelectLoader implements LoaderInterface
             }
 
             if (!empty($options['contain']) && $query instanceof SelectQuery) {
-                $query->contain($options['contain']);
+                $contain = $options['contain'];
+                if (is_array($contain)) {
+                    // Nested `matching()` grafts ride along in the parent's
+                    // associations, but matching itself travels via the parent
+                    // `queryBuilder` applied above. Containing them again would
+                    // register the same match twice (and re-apply the leaf
+                    // builder to the wrong query level).
+                    foreach ($contain as $key => $entry) {
+                        if ($entry instanceof EagerLoadable && !empty($entry->getConfig()['matching'])) {
+                            unset($contain[$key]);
+                        }
+                    }
+                }
+
+                $query->contain($contain);
             }
 
             $rows = $query->all();

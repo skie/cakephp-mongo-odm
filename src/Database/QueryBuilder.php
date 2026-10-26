@@ -461,6 +461,82 @@ class QueryBuilder
     }
 
     /**
+     * Returns the field resolver applied to condition field names.
+     *
+     * @return \Closure|null The resolver, if any.
+     */
+    public function getFieldResolver(): ?Closure
+    {
+        return $this->fieldResolver;
+    }
+
+    /**
+     * Classifies a condition key: `expr` (operator context), `group`
+     * (recurse with fresh context), `plain` (leave untouched).
+     *
+     * @param string $key The condition key.
+     * @return string
+     */
+    public static function matchKeyScope(string $key): string
+    {
+        if ($key === '$expr') {
+            return 'expr';
+        }
+
+        if (self::isLogicalKey($key) || $key === '$nor' || $key === '$not') {
+            return 'group';
+        }
+
+        if (str_starts_with($key, '$')) {
+            return 'expr';
+        }
+
+        return 'plain';
+    }
+
+    /**
+     * Rewrites `$`-paths in expression positions, leaving plain
+     * field conditions (literals) untouched.
+     *
+     * The mapper receives the bare path and returns its replacement: usually
+     * the rewritten `$path`, but value-binding callers may return a bound
+     * document value instead.
+     *
+     * @param mixed $node The conditions fragment.
+     * @param \Closure $map Maps a bare path to its replacement.
+     * @param bool $inExpr Whether the node is in expression context.
+     * @return mixed The rewritten fragment.
+     */
+    public static function mapExpressionPaths(mixed $node, Closure $map, bool $inExpr = false): mixed
+    {
+        if (is_array($node)) {
+            $mapped = [];
+            foreach ($node as $key => $item) {
+                if ($inExpr || is_int($key)) {
+                    $mapped[$key] = self::mapExpressionPaths($item, $map, $inExpr);
+                    continue;
+                }
+
+                $scope = self::matchKeyScope($key);
+                if ($scope === 'plain') {
+                    $mapped[$key] = $item;
+                    continue;
+                }
+
+                $mapped[$key] = self::mapExpressionPaths($item, $map, $scope === 'expr');
+            }
+
+            return $mapped;
+        }
+
+        if ($inExpr && is_string($node) && str_starts_with($node, '$') && !str_starts_with($node, '$$')) {
+            return $map(substr($node, 1));
+        }
+
+        return $node;
+    }
+
+    /**
      * Creates a NOT expression
      *
      * @param \Crustum\Mongo\Database\Expression\MongoExpressionInterface|array<string, mixed> $expression The expression to negate

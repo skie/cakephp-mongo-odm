@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\ODM\Association;
 
-use Cake\Database\Exception\DatabaseException;
 use Cake\Database\Expression\OrderClauseExpression;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Datasource\ConnectionManager;
@@ -1037,7 +1036,6 @@ class BelongsToManyTest extends TestCase
      */
     public function testReplaceLinkBinaryUuid(): void
     {
-        $this->markTestSkipped('BinaryUuid fixtures/schema use string _id; junction FK type must match bin_uuid PK — rewrite fixtures + schema_mongo (F29).');
         $items = $this->getCollectionLocator()->get('BinaryUuidItems');
         $tags = $this->getCollectionLocator()->get('BinaryUuidTags');
 
@@ -1069,9 +1067,12 @@ class BelongsToManyTest extends TestCase
 
     public function testReplaceLinksComplexTypeForeignKey(): void
     {
-        $this->markTestSkipped('Hangs on composite-type foreign key loading — pre-existing (F#); SelectLoader casts array key to string.');
         $articles = $this->fetchCollection('CompositeKeyArticles');
         $tags = $this->fetchCollection('Tags');
+
+        // Mirrors cake60 DDL (`composite_article_pk` on `author_id, created`):
+        // composite junction keys need a composite source binding key.
+        $articles->setPrimaryKey(['author_id', 'created']);
 
         $articles->belongsToMany('Tags', [
             'foreignKey' => ['author_id', 'created'],
@@ -1124,7 +1125,6 @@ class BelongsToManyTest extends TestCase
 
     public function testReplaceLinksMissingKeyData(): void
     {
-        $this->markTestSkipped('Hangs intermittently on missing-key link data — pre-existing (F#); duplicate-key state after prior tests.');
         $articles = $this->fetchCollection('Articles');
         $tags = $this->fetchCollection('Tags');
 
@@ -1393,22 +1393,6 @@ class BelongsToManyTest extends TestCase
         $this->assertNotEmpty($jointAssoc, 'has many to junction should exist');
         $this->assertInstanceOf(HasMany::class, $jointAssoc);
         $this->assertSame('target_foreign_key', $jointAssoc->getForeignKey());
-    }
-
-    /**
-     * Tests that eager loading requires association keys
-     */
-    public function testEagerLoadingRequiresPrimaryKey(): void
-    {
-        $this->markTestSkipped('SQL-only: CollectionSchema has no dropConstraint(\'primary\') — Mongo has no constraints (F19).');
-        $this->expectException(DatabaseException::class);
-        $this->expectExceptionMessage('The `tags` table does not define a primary key');
-        $collection = $this->getCollectionLocator()->get('Articles');
-        $tags = $this->getCollectionLocator()->get('Tags');
-        $tags->getSchema()->dropConstraint('primary');
-
-        $collection->belongsToMany('Tags');
-        $collection->find()->contain('Tags')->first();
     }
 
     /**

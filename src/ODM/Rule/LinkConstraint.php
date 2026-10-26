@@ -6,8 +6,6 @@ namespace Crustum\Mongo\ODM\Rule;
 use Cake\Database\Exception\DatabaseException;
 use Cake\Datasource\EntityInterface;
 use Crustum\Mongo\ODM\Association;
-use Crustum\Mongo\ODM\Association\BelongsTo;
-use Crustum\Mongo\ODM\Association\BelongsToMany;
 use Crustum\Mongo\ODM\BaseCollection;
 use InvalidArgumentException;
 
@@ -163,20 +161,10 @@ class LinkConstraint
     /**
      * Count links.
      *
-     * The number of related target documents is counted on the owning side of
-     * the relationship:
-     *
-     * - `belongsTo`: targets whose binding key equals the source document's
-     *   foreign key values.
-     * - `hasOne`/`hasMany`: targets whose foreign key equals the source
-     *   document's binding key values.
-     * - `belongsToMany`: junction links resolved through the join collection.
-     *
-     * `belongsToMany` uses a source `matching()` query keyed by the source
-     * primary key (cake parity). Other association types count on the
-     * association query so configured conditions and finders are honoured —
-     * for example a `hasOne` whose conditions reference parent columns only
-     * counts targets that satisfy those filters.
+     * The count runs on the source collection through a `matching()` join to
+     * the association target (cake parity), so conditions referencing either
+     * side — including parent columns — resolve in the pipeline scope instead
+     * of dangling in a target-only filter.
      *
      * Composite keys are supported: source/target key lists are aliased and
      * combined through {@see buildConditions()}. Missing source primary key
@@ -185,14 +173,21 @@ class LinkConstraint
      * @param \Crustum\Mongo\ODM\Association $association The association for which to count links.
      * @param \Cake\Datasource\EntityInterface $document The entity involved in the operation.
      * @return int The number of links.
-     * @see cake60/src/ORM/Rule/LinkConstraint.php::_countLinks()
+     * @see cake60/src/ORM/Rule/LinkConstraint.php::countLinks()
      */
     protected function countLinks(Association $association, EntityInterface $document): int
     {
         $source = $association->getSource();
         $this->assertPrimaryKeyValues($source, $document);
 
-        if ($association instanceof BelongsToMany) {
+        $bound = $association->conditionsForDocument($document);
+        $original = $association->getConditions();
+        $swapped = $bound !== null;
+        if ($swapped) {
+            $association->setConditions($bound);
+        }
+
+        try {
             $primaryKey = (array)$source->getPrimaryKey();
             $aliasedPrimaryKey = $this->aliasFields($primaryKey, $source);
             $conditions = $this->buildConditions(
@@ -205,26 +200,10 @@ class LinkConstraint
                 ->matching($association->getName())
                 ->where($conditions)
                 ->count();
+        } finally {
+            if ($swapped) {
+                $association->setConditions($original);
+            }
         }
-
-        if ($association instanceof BelongsTo) {
-            $sourceKeys = array_values(array_filter((array)$association->getForeignKey(), is_string(...)));
-            $targetKeys = (array)$association->getBindingKey();
-            $target = $association->getTarget();
-        } else {
-            $sourceKeys = (array)$association->getBindingKey();
-            $targetKeys = array_values(array_filter((array)$association->getForeignKey(), is_string(...)));
-            $target = $association->getTarget();
-        }
-
-        $sourceValues = $document->extract($sourceKeys);
-        if (count(array_filter($sourceValues, static fn(mixed $value): bool => $value !== null)) !== count($sourceKeys)) {
-            return 0;
-        }
-
-        $aliasedTargetKeys = $this->aliasFields($targetKeys, $target);
-        $conditions = $this->buildConditions($aliasedTargetKeys, $sourceValues);
-
-        return $association->find()->where($conditions)->count();
     }
 }
