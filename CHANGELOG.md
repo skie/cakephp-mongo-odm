@@ -174,6 +174,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the `composite_key_articles` entry and the test sets the composite primary
   key. Red-green proven by
   `BelongsToManyTest::testReplaceLinksComplexTypeForeignKey`.
+- **Junction FK columns inherit binding column types** — `configureJunctionSchema()` hardcoded `objectid` for single-column junction FKs, so string-UUID keys (and any non-ObjectId PK) converted on write and never joined back on contain. Single FK columns now inherit the binding column type from the source/target schema (unknown schemas keep the legacy `objectid` default); composite columns already did via the composite-key work above. Red-green proven by `BelongsToManyTest::testReplaceLinkBinaryUuid` (debugging note: a stale `binData` validator left on the local test database's junction collection poisoned `describe()` and masked the fix until the collection was dropped — validators persist across runs and only `schema_mongo.php`-declared collections are rebuilt).
 - **Association subquery `let` vars are collision-free positional names** —
   `Association::subPipelineParentScope()` sanitized nested paths with a regex
   (`a.b` and flat `a_b` both became `parent_a_b`, the second silently

@@ -1037,7 +1037,6 @@ class BelongsToManyTest extends TestCase
      */
     public function testReplaceLinkBinaryUuid(): void
     {
-        $this->markTestSkipped('BinaryUuid fixtures/schema use string _id; junction FK type must match bin_uuid PK — rewrite fixtures + schema_mongo (F29).');
         $items = $this->getCollectionLocator()->get('BinaryUuidItems');
         $tags = $this->getCollectionLocator()->get('BinaryUuidTags');
 
@@ -1127,7 +1126,6 @@ class BelongsToManyTest extends TestCase
 
     public function testReplaceLinksMissingKeyData(): void
     {
-        $this->markTestSkipped('Hangs intermittently on missing-key link data — pre-existing (F#); duplicate-key state after prior tests.');
         $articles = $this->fetchCollection('Articles');
         $tags = $this->fetchCollection('Tags');
 

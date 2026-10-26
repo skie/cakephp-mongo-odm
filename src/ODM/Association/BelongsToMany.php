@@ -1024,7 +1024,14 @@ class BelongsToMany extends Association
             $needed = ['_id' => 'objectid'];
             $sourceKey = $this->getForeignKey();
             if (is_string($sourceKey)) {
-                $needed[$sourceKey] = 'objectid';
+                // String UUID / natural keys must keep their binding column
+                // type (schema-driven); only unknown schemas keep the legacy
+                // `objectid` default.
+                $needed[$sourceKey] = $this->bindingColumnType(
+                    $this->getSource(),
+                    $this->keyFieldList($this->getBindingKey()),
+                    0,
+                ) ?? 'objectid';
             } else {
                 $bindingFields = $this->keyFieldList($this->getBindingKey());
                 foreach ($this->keyFieldList($sourceKey) as $i => $fkField) {
@@ -1037,7 +1044,11 @@ class BelongsToMany extends Association
 
             $targetKey = $this->getTargetForeignKey();
             if (is_string($targetKey)) {
-                $needed[$targetKey] = 'objectid';
+                $needed[$targetKey] = $this->bindingColumnType(
+                    $this->getTarget(),
+                    $this->keyFieldList($this->getTarget()->getPrimaryKey()),
+                    0,
+                ) ?? 'objectid';
             } else {
                 $junctionTarget = $junction->hasAssociation($this->getTarget()->getAlias())
                     ? $this->getTarget()

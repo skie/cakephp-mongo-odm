@@ -149,7 +149,7 @@ and `LinkConstraintTest::testConditionsForDocumentEmptySubqueryMatchesNothing`.
 
 | Test | Code | Sketch |
 |------|------|--------|
-| `BelongsToMany::testReplaceLinksMissingKeyData` | F# | Guard missing junction key data; isolate duplicate-key hangs |
+| ~~`BelongsToMany::testReplaceLinksMissingKeyData`~~ | DONE (2026-10-26) | Un-skipped, green in isolation (5/5 stable ~90ms), file run, and full paratest — no hang. The "intermittent hang / duplicate-key state" claim is stale; the `_joinData`-without-PK re-fetch path (`collectJointEntities`) and save hardening from recent commits resolved it. |
 | ~~`BelongsToMany::testReplaceLinksComplexTypeForeignKey`~~ | DONE (2026-10-26) | Widened `joinForeignKey`/`targetForeignKey` to `string|array|null` + `keyFieldList()`; composite junction `$lookup` via `let`+`$expr` `$and`, composite target side via per-column `$in`, junction FK columns inherit binding types (`configureJunctionSchema`); `schema_mongo` gained `composite_key_articles` (`created: date`), test sets composite PK `(author_id, created)` mirroring cake60 DDL |
 
 The F32/F33 pair is one feature. Composite-key BTM shares SelectLoader work.
@@ -221,7 +221,7 @@ Do not mix with M8/M9 or L composite DateTime FKs. Fixture/schema types must mat
 
 | Test | Code | Sketch |
 |------|------|--------|
-| `BelongsToMany::testReplaceLinkBinaryUuid` | F29 | Rewrite `BinaryUuid*Fixture` + `schema_mongo.php` so `_id` and junction FKs use matching `bin_uuid` (or `uuid`); align collection `primaryKey` |
+| ~~`BelongsToMany::testReplaceLinkBinaryUuid`~~ | DONE (2026-10-26) | Un-skipped, green. Root cause was not the fixtures: `configureJunctionSchema()` hardcoded `objectid` for single junction FK columns, so string-UUID keys broke the join. Single FK columns now inherit the binding column type (unknown schemas keep `objectid`). String fixtures + `schema_mongo` (`_id: string`) stay as-is — no binary rewrite needed. Debugging trap: a stale `binData` validator on the local test DB's junction collection poisoned `describe()`; dropping the collection fixed the environment. |
 
 **Files**: `tests/Fixture/BinaryUuid*.php`, `tests/schema_mongo.php`, `BelongsToMany.php`.
 
