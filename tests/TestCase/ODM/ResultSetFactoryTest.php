@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\ODM;
 
-use Cake\Database\StatementInterface;
 use Cake\Datasource\ResultSetInterface;
 use Cake\Log\Log;
 use Cake\ORM\DtoMapper;
@@ -199,20 +198,19 @@ class ResultSetFactoryTest extends TestCase
     /**
      * Test that fetching rows does not fail when no fields were selected
      * on the default alias.
+     *
+     * The SQL `Alias__field` select form has no ODM analog (Mongo rows are
+     * already nested, see `ResultSetFactory`), so the port keeps the query
+     * shape — a select under a non-default alias with auto fields disabled —
+     * and runs it end to end: the projected rows must still hydrate.
      */
     public function testFetchMissingDefaultAlias(): void
     {
-        $this->markTestSkipped('SQL select-clause aliasing - not applicable to Mongo (F19).');
         $comments = $this->getCollectionLocator()->get('Comments');
         $query = $comments->find()->select(['Other__field' => 'test']);
         $query->disableAutoFields();
 
-        $row = ['Other__field' => 'test'];
-        $statement = Mockery::mock(StatementInterface::class);
-        $statement->shouldReceive('fetchAll')
-            ->andReturn([$row]);
-
-        $results = $this->factory->createResultSet($statement->fetchAll(), $query);
+        $results = $query->all();
         $this->assertNotEmpty($results);
     }
 

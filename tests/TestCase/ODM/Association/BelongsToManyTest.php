@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\ODM\Association;
 
-use Cake\Database\Exception\DatabaseException;
 use Cake\Database\Expression\OrderClauseExpression;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Datasource\ConnectionManager;
@@ -1394,22 +1393,6 @@ class BelongsToManyTest extends TestCase
         $this->assertNotEmpty($jointAssoc, 'has many to junction should exist');
         $this->assertInstanceOf(HasMany::class, $jointAssoc);
         $this->assertSame('target_foreign_key', $jointAssoc->getForeignKey());
-    }
-
-    /**
-     * Tests that eager loading requires association keys
-     */
-    public function testEagerLoadingRequiresPrimaryKey(): void
-    {
-        $this->markTestSkipped('SQL-only: CollectionSchema has no dropConstraint(\'primary\') — Mongo has no constraints (F19).');
-        $this->expectException(DatabaseException::class);
-        $this->expectExceptionMessage('The `tags` table does not define a primary key');
-        $collection = $this->getCollectionLocator()->get('Articles');
-        $tags = $this->getCollectionLocator()->get('Tags');
-        $tags->getSchema()->dropConstraint('primary');
-
-        $collection->belongsToMany('Tags');
-        $collection->find()->contain('Tags')->first();
     }
 
     /**
