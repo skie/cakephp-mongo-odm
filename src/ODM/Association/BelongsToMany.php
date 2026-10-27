@@ -84,9 +84,13 @@ class BelongsToMany extends Association
     /**
      * Foreign key from the join collection to the target.
      *
-     * @var array<string>|string|null
+     * `false` disables the foreign key (cake60 semantics, mirrors
+     * `Association::$foreignKey`); the mirrored junction association
+     * propagates a disabled source key through `getForeignKey()`.
+     *
+     * @var array<string>|string|false|null
      */
-    protected string|array|null $targetForeignKey = null;
+    protected string|array|false|null $targetForeignKey = null;
 
     /**
      * Property name carrying junction data on the source document.
@@ -1234,7 +1238,6 @@ class BelongsToMany extends Association
 
         if (!$target->hasAssociation($sAlias)) {
             $target->belongsToMany($sAlias, [
-                'source' => $target,
                 'target' => $source,
                 'foreignKey' => $this->getTargetForeignKey(),
                 'targetForeignKey' => $this->getForeignKey(),
@@ -1683,9 +1686,9 @@ class BelongsToMany extends Association
     /**
      * Gets the join collection target key.
      *
-     * @return array<string>|string|null
+     * @return array<string>|string|false|null
      */
-    public function getTargetForeignKey(): string|array|null
+    public function getTargetForeignKey(): string|array|false|null
     {
         return $this->targetForeignKey ??= $this->_modelKey($this->repositoryAlias($this->getTarget()));
     }
@@ -1693,10 +1696,10 @@ class BelongsToMany extends Association
     /**
      * Sets the join collection target key.
      *
-     * @param array<string>|string $key Join collection target key.
+     * @param array<string>|string|false $key Join collection target key.
      * @return $this
      */
-    public function setTargetForeignKey(string|array $key): static
+    public function setTargetForeignKey(string|array|false $key): static
     {
         $this->targetForeignKey = $key;
 

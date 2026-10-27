@@ -1,0 +1,48 @@
+includes:
+	- rules.neon
+services:
+	-
+		class: Crustum\Mongo\PHPStan\Method\AssociationCollectionMixinClassReflectionExtension
+		tags:
+			- phpstan.broker.methodsClassReflectionExtension
+			- phpstan.broker.propertiesClassReflectionExtension
+	-
+		factory: Crustum\Mongo\PHPStan\Type\CollectionLocatorDynamicReturnTypeExtension(Crustum\Mongo\ODM\Locator\LocatorAwareTrait, fetchCollection)
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
+		factory: Crustum\Mongo\PHPStan\Type\CollectionLocatorDynamicReturnTypeExtension(Crustum\Mongo\ODM\Locator\CollectionLocator, get)
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
+		factory: Crustum\Mongo\PHPStan\Type\CollectionEntityDynamicReturnTypeExtension(Crustum\Mongo\ODM\BaseCollection)
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
+		factory: Crustum\Mongo\PHPStan\Type\CollectionEntityDynamicReturnTypeExtension(Crustum\Mongo\ODM\Association)
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
+		factory: Crustum\Mongo\PHPStan\Type\CollectionFirstArgIsTheReturnTypeExtension(Crustum\Mongo\ODM\BaseCollection)
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
+		factory: Crustum\Mongo\PHPStan\Type\CollectionFirstArgIsTheReturnTypeExtension(Crustum\Mongo\ODM\Association)
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
+		class: Crustum\Mongo\PHPStan\Type\AssociationFindDynamicReturnTypeExtension
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
+		class: Crustum\Mongo\PHPStan\Type\SelectQueryFindListReturnTypeExtension
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
+		class: Crustum\Mongo\PHPStan\PhpDoc\CollectionAssociationTypeNodeResolverExtension
+		tags:
+			- phpstan.phpDoc.typeNodeResolverExtension
+	-
+		class: Crustum\Mongo\PHPStan\Utility\MongoNameRegistry
+		arguments:
+			appNamespace: %crustum.appNamespace%

@@ -1,0 +1,45 @@
+parameters:
+	crustum:
+	 	appNamespace: Crustum\Mongo
+	 	addAssociationExistsCollectionClassRule: true
+	 	addAssociationMatchOptionsTypesRule: true
+	 	addBehaviorExistsClassRule: true
+	 	collectionGetMatchOptionsTypesRule: true
+	 	odmSelectQueryFindMatchOptionsTypesRule: true
+parametersSchema:
+	crustum: structure([
+		appNamespace: string()
+		addAssociationExistsCollectionClassRule: anyOf(bool(), arrayOf(bool()))
+		addAssociationMatchOptionsTypesRule: anyOf(bool(), arrayOf(bool()))
+		addBehaviorExistsClassRule: anyOf(bool(), arrayOf(bool()))
+		collectionGetMatchOptionsTypesRule: anyOf(bool(), arrayOf(bool()))
+		odmSelectQueryFindMatchOptionsTypesRule: anyOf(bool(), arrayOf(bool()))
+	])
+
+conditionalTags:
+	Crustum\Mongo\PHPStan\Visitor\AddAssociationSetClassNameVisitor:
+		phpstan.parser.richParserNodeVisitor: %crustum.addAssociationExistsCollectionClassRule%
+	Crustum\Mongo\PHPStan\Rule\Model\AddAssociationExistsCollectionClassRule:
+		phpstan.rules.rule: %crustum.addAssociationExistsCollectionClassRule%
+	Crustum\Mongo\PHPStan\Rule\Model\AddAssociationMatchOptionsTypesRule:
+		phpstan.rules.rule: %crustum.addAssociationMatchOptionsTypesRule%
+	Crustum\Mongo\PHPStan\Rule\Model\AddBehaviorExistsClassRule:
+		phpstan.rules.rule: %crustum.addBehaviorExistsClassRule%
+	Crustum\Mongo\PHPStan\Rule\Model\CollectionGetMatchOptionsTypesRule:
+		phpstan.rules.rule: %crustum.collectionGetMatchOptionsTypesRule%
+	Crustum\Mongo\PHPStan\Rule\Model\OdmSelectQueryFindMatchOptionsTypesRule:
+		phpstan.rules.rule: %crustum.odmSelectQueryFindMatchOptionsTypesRule%
+
+services:
+	-
+		class: Crustum\Mongo\PHPStan\Visitor\AddAssociationSetClassNameVisitor
+	-
+		class: Crustum\Mongo\PHPStan\Rule\Model\AddAssociationExistsCollectionClassRule
+	-
+		class: Crustum\Mongo\PHPStan\Rule\Model\AddAssociationMatchOptionsTypesRule
+	-
+		class: Crustum\Mongo\PHPStan\Rule\Model\AddBehaviorExistsClassRule
+	-
+		class: Crustum\Mongo\PHPStan\Rule\Model\CollectionGetMatchOptionsTypesRule
+	-
+		class: Crustum\Mongo\PHPStan\Rule\Model\OdmSelectQueryFindMatchOptionsTypesRule
