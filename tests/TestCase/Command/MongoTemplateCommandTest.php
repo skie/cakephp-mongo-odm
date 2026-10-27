@@ -3,12 +3,14 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\Command;
 
+use Bake\BakePlugin;
 use Cake\Console\Arguments;
 use Cake\Console\CommandInterface;
 use Cake\Console\ConsoleIo;
 use Cake\Console\Exception\StopException;
 use Cake\Console\TestSuite\StubConsoleInput;
 use Cake\Console\TestSuite\StubConsoleOutput;
+use Cake\Core\Plugin;
 use Crustum\Mongo\Command\Bake\MongoTemplateCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -192,6 +194,9 @@ class MongoTemplateCommandTest extends TestCase
      */
     public function testGetContent(): void
     {
+        if (!Plugin::isLoaded('Bake')) {
+            Plugin::getCollection()->add(new BakePlugin());
+        }
         $command = new MongoTemplateCommand();
         $io = new ConsoleIo(
             new StubConsoleOutput(),
@@ -202,6 +207,7 @@ class MongoTemplateCommandTest extends TestCase
 
         $command->setArgs($args);
         $command->setIo($io);
+        $command->connection = 'mongo';
         $command->controller($args, 'Products');
         $command->model('Products');
 

@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\Migration\Command;
 
+use Bake\BakePlugin;
 use Cake\Console\ConsoleIo;
 use Cake\Console\TestSuite\StubConsoleInput;
 use Cake\Console\TestSuite\StubConsoleOutput;
+use Cake\Core\Plugin;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Migration\Command\BakeSimpleMigrationCommand;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -26,6 +28,9 @@ class BakeSimpleMigrationCommandTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        if (!Plugin::isLoaded('Bake')) {
+            Plugin::getCollection()->add(new BakePlugin());
+        }
         mongoTestCleanMigrationDir();
     }
 

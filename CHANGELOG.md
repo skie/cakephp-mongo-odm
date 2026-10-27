@@ -127,6 +127,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   all `Model.*` event names, and drops same-namespace base-test imports.
 
 ### Fixed
+- **Cake 6 bake-test isolation** — two suites passed on 5.x only via leaked
+  process state (Cake 6 `TestCase` snapshots/restores the plugin collection,
+  and Bake 4 made `$connection` typed): `BakeSimpleMigrationCommandTest`
+  now loads the `Bake` plugin in `setUp()` (its `Plugin::isLoaded('Bake')`
+  guard is real), and `MongoTemplateCommandTest::testGetContent` sets
+  `$command->connection = 'mongo'` (established suite pattern) plus loads
+  `Bake` for the `Bake.default` layout render. Both green in isolation.
 - **BTM target translate in contain pipelines** —
   `BelongsToMany::buildPipeline()` dropped the surrogate's `targetPipeline`
   (the Translate shadow-collection `$lookup` from `beforeFind`), so embedded
