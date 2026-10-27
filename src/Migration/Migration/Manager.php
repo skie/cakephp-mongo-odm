@@ -753,6 +753,7 @@ class Manager
         $environment = new Environment('default', $envOptions ?? []);
         $environment->setIo($this->getIo());
         $environment->setConfig($config);
+
         $this->environment = $environment;
 
         return $environment;

@@ -1,5 +1,6 @@
 includes:
     - vendor/cakedc/cakephp-phpstan/extension.neon
+    - extension.neon
 
 parameters:
     level: 8
@@ -8,6 +9,8 @@ parameters:
     bootstrapFiles:
         - tests/bootstrap.php
     cakeDC:
+        appNamespace: Crustum\Mongo
+    crustum:
         appNamespace: Crustum\Mongo
     tmpDir: build/phpstan
     ignoreErrors:
@@ -72,5 +75,3 @@ parameters:
             identifier: trait.unused
             path: src/ODM/Behavior/Translate/TranslateTrait.php
             reportUnmatched: false
-
-services:

@@ -39,6 +39,7 @@ use function Cake\Core\triggerWarning;
  * associations provide the relationship type, eager loader, and MongoDB
  * aggregation pipeline.
  *
+ * @template T of \Crustum\Mongo\ODM\BaseCollection = \Crustum\Mongo\ODM\BaseCollection
  * @inspired-by \Cake\ORM\Association
  */
 abstract class Association
