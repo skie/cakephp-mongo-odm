@@ -44,7 +44,7 @@ class DocumentClassFromCollectionClassTraitTest extends TestCase
      */
     public function testResolvesDocumentClass(): void
     {
-        static::assertSame(Article::class, $this->subject->resolve(ArticlesCollection::class));
+        self::assertSame(Article::class, $this->subject->resolve(ArticlesCollection::class));
     }
 
     /**
@@ -54,7 +54,7 @@ class DocumentClassFromCollectionClassTraitTest extends TestCase
      */
     public function testReturnsNullForNonCollection(): void
     {
-        static::assertNull($this->subject->resolve(Article::class));
-        static::assertNull($this->subject->resolve('App\\Model\\Table\\ArticlesTable'));
+        self::assertNull($this->subject->resolve(Article::class));
+        self::assertNull($this->subject->resolve('App\\Model\\Table\\ArticlesTable'));
     }
 }

@@ -11,6 +11,7 @@ use Cake\ORM\Locator\TableLocator;
 use Cake\ORM\Table;
 use Cake\TestSuite\TestCase;
 use Crustum\Explorator\Builder;
+use Crustum\Explorator\Engine\Engine;
 use Crustum\Explorator\EngineManager;
 use Crustum\Explorator\Support\RemoveableExploratorCollection;
 use Crustum\Mongo\Database\Connection;
@@ -45,7 +46,7 @@ class AtlasSearchEngineTest extends TestCase
 {
     public static function setUpBeforeClass(): void
     {
-        if (!class_exists('Crustum\Explorator\Engine\Engine')) {
+        if (!class_exists(Engine::class)) {
             self::markTestSkipped('crustum/explorator not installed');
         }
     }

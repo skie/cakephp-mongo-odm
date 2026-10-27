@@ -13,7 +13,9 @@ use Crustum\Mongo\ODM\AssociationCollection;
 use Crustum\Mongo\PHPStan\Rule\Traits\ParseClassNameFromArgTrait;
 use PhpParser\Node;
 use PhpParser\Node\ArrayItem;
+use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
@@ -70,29 +72,34 @@ class AddAssociationMatchOptionsTypesRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         $args = $node->getArgs();
-        if (!$node->name instanceof Node\Identifier) {
+        if (!$node->name instanceof Identifier) {
             return [];
         }
+
         $reference = $scope->getType($node->var)->getReferencedClasses()[0] ?? null;
         if ($reference === null) {
             return [];
         }
+
         $details = $this->getDetails($reference, $node->name->name, $args);
         if ($details === null || $details['type'] === null) {
             return [];
         }
+
         if (
             $details['options'] === null
-            || !$details['options']->value instanceof Node\Expr\Array_
+            || !$details['options']->value instanceof Array_
         ) {
             return [];
         }
+
         $properties = $this->getPropertiesTypeCheck($details['type']);
         $errors = [];
         foreach ($details['options']->value->items as $item) {
             if (!$item->key instanceof String_) {
                 continue;
             }
+
             if (!array_key_exists($item->key->value, $properties)) {
                 $errors[] = RuleErrorBuilder::message(sprintf(
                     'Call to %s::%s with unknown option "%s".',
@@ -104,17 +111,19 @@ class AddAssociationMatchOptionsTypesRule implements Rule
                     ->build();
                 continue;
             }
+
             $property = $properties[$item->key->value];
             if ($property === null) {
                 continue;
             }
+
             $error = $this->processPropertyTypeCheck(
                 $details,
                 $property,
                 $item,
                 $scope,
             );
-            if ($error !== null) {
+            if ($error instanceof IdentifierRuleError) {
                 $errors[] = $error;
             }
         }
@@ -143,6 +152,7 @@ class AddAssociationMatchOptionsTypesRule implements Rule
                 'methodName' => $methodName,
             ];
         }
+
         if (str_ends_with($reference, 'Collection')) {
             return [
                 'alias' => isset($args[0]) ? $this->parseClassNameFromExprTrait($args[0]->value) : null,
@@ -176,6 +186,7 @@ class AddAssociationMatchOptionsTypesRule implements Rule
         if (!$classReflection->hasNativeProperty($property)) {
             return null;
         }
+
         $propertyType = $classReflection
             ->getNativeProperty($property)
             ->getWritableType();
@@ -184,6 +195,7 @@ class AddAssociationMatchOptionsTypesRule implements Rule
         if ($accepts->result) {
             return null;
         }
+
         assert($item->key instanceof String_);
         $propertyDescription = sprintf(
             'Call to %s::%s with option "%s"',
@@ -240,10 +252,12 @@ class AddAssociationMatchOptionsTypesRule implements Rule
             $properties['saveStrategy'] = 'saveStrategy';
             $properties['sort'] = null;
         }
+
         if ($type === HasMany::class) {
             $properties['saveStrategy'] = 'saveStrategy';
             $properties['sort'] = null;
         }
+
         if ($type === EmbedOne::class || $type === EmbedMany::class) {
             $properties['localKey'] = 'localKey';
             $properties['idField'] = 'idField';

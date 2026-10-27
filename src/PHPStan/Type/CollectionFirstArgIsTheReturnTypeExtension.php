@@ -103,10 +103,12 @@ class CollectionFirstArgIsTheReturnTypeExtension implements DynamicMethodReturnT
 
             return new UnionType($types);
         }
+
         if (in_array($name, ['patchDocuments', 'patchEntities'], true)) {
             if (!$type->isIterable()->yes()) {
                 return null;
             }
+
             $valueType = $type->getIterableValueType();
             if ($valueType->isObject()->yes()) {
                 return new ArrayType(new IntegerType(), $valueType);

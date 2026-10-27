@@ -31,6 +31,7 @@ class BakeSimpleMigrationCommandTest extends TestCase
         if (!Plugin::isLoaded('Bake')) {
             Plugin::getCollection()->add(new BakePlugin());
         }
+
         mongoTestCleanMigrationDir();
     }
 

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\PHPStan\Utility;
 
+use PHPStan\Reflection\ReflectionProvider;
 use function Cake\Core\pluginSplit;
 
 /**
@@ -19,8 +20,10 @@ class MongoNameRegistry
     /**
      * @param string $appNamespace The application's namespace.
      */
-    public function __construct(private readonly string $appNamespace)
-    {
+    public function __construct(
+        private readonly string $appNamespace,
+        private readonly ?ReflectionProvider $reflectionProvider = null,
+    ) {
     }
 
     /**
@@ -47,7 +50,7 @@ class MongoNameRegistry
     public function getClassName(string $baseName, string|array $namespaceFormat): ?string
     {
         if (str_contains($baseName, '\\')) {
-            return class_exists($baseName) ? $baseName : null;
+            return $this->hasClass($baseName) ? $baseName : null;
         }
 
         [$plugin, $name] = static::pluginSplit($baseName);
@@ -57,13 +60,21 @@ class MongoNameRegistry
             foreach ($prefixes as $prefix) {
                 $namespace = str_replace('/', '\\', $prefix);
                 $className = sprintf($format, $namespace, $name);
-                if (class_exists($className)) {
+                if ($this->hasClass($className)) {
                     return $className;
                 }
             }
         }
 
         return null;
+    }
+
+    /**
+     * @param string $className
+     */
+    private function hasClass(string $className): bool
+    {
+        return $this->reflectionProvider?->hasClass($className) ?? class_exists($className);
     }
 
     /**
@@ -95,7 +106,7 @@ class MongoNameRegistry
 
         $candidate = 'Crustum\\Mongo\\ODM\\Behavior\\' . $name . 'Behavior';
 
-        return class_exists($candidate) ? $candidate : null;
+        return $this->hasClass($candidate) ? $candidate : null;
     }
 
     /**

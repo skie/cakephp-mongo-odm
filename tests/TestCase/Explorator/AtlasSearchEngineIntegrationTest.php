@@ -6,6 +6,7 @@ namespace Crustum\Mongo\Test\TestCase\Explorator;
 use Cake\ORM\Entity;
 use Cake\ORM\Locator\TableLocator;
 use Crustum\Explorator\Builder;
+use Crustum\Explorator\Engine\Engine;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Driver\MongoDriver;
 use Crustum\Mongo\Explorator\AtlasSearchEngine;
@@ -88,7 +89,7 @@ class AtlasSearchEngineIntegrationTest extends TestCase
     {
         parent::setUpBeforeClass();
 
-        if (!class_exists('Crustum\Explorator\Engine\Engine')) {
+        if (!class_exists(Engine::class)) {
             self::markTestSkipped('crustum/explorator not installed');
         }
 

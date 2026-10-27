@@ -48,17 +48,21 @@ class AssociationCollectionMixinClassReflectionExtension implements
             if ($classReflection->hasNativeMethod($methodName)) {
                 return false; // Let the native method be used
             }
+
             // magic findBy* and findAllBy* methods - available on ALL collection classes
             if (preg_match('/^find(All)?By/', $methodName) === 1) {
                 return true;
             }
         }
+
         if (!$classReflection->is(Association::class)) {
             return false;
         }
+
         if (preg_match('/^find(All)?By/', $methodName) !== 1) {
             return false;
         }
+
         $classReflection = $this->getAssociationTargetClassReflection($classReflection);
 
         return !$classReflection->hasNativeMethod($methodName);
@@ -75,6 +79,7 @@ class AssociationCollectionMixinClassReflectionExtension implements
             if ($classReflection->hasNativeMethod($methodName)) {
                 return $classReflection->getNativeMethod($methodName);
             }
+
             // magic findBy* and findAllBy* methods
             if (preg_match('/^find(All)?By/', $methodName) === 1) {
                 return new CollectionFindByPropertyMethodReflection($methodName, $classReflection);
@@ -120,6 +125,7 @@ class AssociationCollectionMixinClassReflectionExtension implements
         if ($subType === null || !$subType->isObject()->yes()) {
             return $this->getCollectionReflection();
         }
+
         $collectionClass = $subType->getObjectClassReflections()[0] ?? null;
         if ($collectionClass !== null) {
             return $collectionClass;

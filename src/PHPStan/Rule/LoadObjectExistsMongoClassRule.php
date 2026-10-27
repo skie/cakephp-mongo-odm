@@ -6,8 +6,10 @@ namespace Crustum\Mongo\PHPStan\Rule;
 use Crustum\Mongo\PHPStan\Rule\Traits\ParseClassNameFromArgTrait;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
@@ -42,13 +44,15 @@ abstract class LoadObjectExistsMongoClassRule implements Rule
     {
         assert($node instanceof MethodCall);
         $args = $node->getArgs();
-        if (!$node->name instanceof Node\Identifier) {
+        if (!$node->name instanceof Identifier) {
             return [];
         }
+
         $reference = $scope->getType($node->var)->getReferencedClasses()[0] ?? null;
         if ($reference === null) {
             return [];
         }
+
         $details = $this->getDetails($reference, $args);
 
         if (
@@ -61,12 +65,11 @@ abstract class LoadObjectExistsMongoClassRule implements Rule
         }
 
         $inputClassName = $this->getInputClassNameFromNode($node);
-        if ($inputClassName === null) {
-            $inputClassName = $this->getInputClassName(
-                $details['alias']->value,
-                $details['options'],
-            );
-        }
+        $inputClassName ??= $this->getInputClassName(
+            $details['alias']->value,
+            $details['options'],
+        );
+
         if ($inputClassName === null || $this->getTargetClassName($inputClassName) !== null) {
             return [];
         }
@@ -91,11 +94,12 @@ abstract class LoadObjectExistsMongoClassRule implements Rule
     {
         $className = $nameArg->value;
         if (
-            $options === null
-            || !$options->value instanceof Node\Expr\Array_
+            !$options instanceof Arg
+            || !$options->value instanceof Array_
         ) {
             return $className;
         }
+
         foreach ($options->value->items as $item) {
             if (
                 !$item->key instanceof String_
@@ -103,6 +107,7 @@ abstract class LoadObjectExistsMongoClassRule implements Rule
             ) {
                 continue;
             }
+
             if ($item->value instanceof ConstFetch && $item->value->name->toString() === 'null') {
                 return $className;
             }

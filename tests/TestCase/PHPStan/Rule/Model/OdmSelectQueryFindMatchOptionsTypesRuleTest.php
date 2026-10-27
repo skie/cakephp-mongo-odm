@@ -8,6 +8,7 @@ use Crustum\Mongo\PHPStan\Rule\Model\OdmSelectQueryFindMatchOptionsTypesRule;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleLevelHelper;
 use PHPStan\Testing\RuleTestCase;
+use TestApp\Model\Collection\ArticlesCollection;
 
 class OdmSelectQueryFindMatchOptionsTypesRuleTest extends RuleTestCase
 {
@@ -30,7 +31,7 @@ class OdmSelectQueryFindMatchOptionsTypesRuleTest extends RuleTestCase
     {
         $this->analyseCheckLineStartsWith([__DIR__ . '/Fake/FailingCollectionFind.php'], [
             [
-                'Call to TestApp\Model\Collection\ArticlesCollection::find with option "limit"',
+                'Call to ' . ArticlesCollection::class . '::find with option "limit"',
                 17,
             ],
         ]);

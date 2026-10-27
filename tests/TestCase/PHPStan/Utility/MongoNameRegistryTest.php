@@ -4,9 +4,14 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\PHPStan\Utility;
 
 use Cake\TestSuite\TestCase;
+use Company\TestPluginThree\Model\Collection\TestPluginThreeCommentsCollection;
+use Crustum\Mongo\ODM\Behavior\TimestampBehavior;
 use Crustum\Mongo\PHPStan\Utility\MongoNameRegistry;
+use PHPStan\Reflection\ReflectionProvider;
 use TestApp\Model\Collection\ArticlesCollection;
 use TestApp\Model\Document\Article;
+use TestApp\Model\MongoBehavior\TestBehavior;
+use TestPluginTwo\Model\Collection\CommentsCollection;
 
 /**
  * Covers short/plugin/FQCN name resolution for collections, documents and
@@ -35,11 +40,11 @@ class MongoNameRegistryTest extends TestCase
      */
     public function testGetCollectionClassName(): void
     {
-        static::assertSame(
+        self::assertSame(
             ArticlesCollection::class,
             $this->registry->getCollectionClassName('Articles'),
         );
-        static::assertNull($this->registry->getCollectionClassName('Missing'));
+        self::assertNull($this->registry->getCollectionClassName('Missing'));
     }
 
     /**
@@ -49,15 +54,15 @@ class MongoNameRegistryTest extends TestCase
      */
     public function testGetCollectionClassNamePlugin(): void
     {
-        static::assertSame(
-            'TestPluginTwo\\Model\\Collection\\CommentsCollection',
+        self::assertSame(
+            CommentsCollection::class,
             $this->registry->getCollectionClassName('TestPluginTwo.Comments'),
         );
-        static::assertSame(
-            'Company\\TestPluginThree\\Model\\Collection\\TestPluginThreeCommentsCollection',
+        self::assertSame(
+            TestPluginThreeCommentsCollection::class,
             $this->registry->getCollectionClassName('Company/TestPluginThree.TestPluginThreeComments'),
         );
-        static::assertNull($this->registry->getCollectionClassName('TestPluginTwo.Missing'));
+        self::assertNull($this->registry->getCollectionClassName('TestPluginTwo.Missing'));
     }
 
     /**
@@ -67,11 +72,11 @@ class MongoNameRegistryTest extends TestCase
      */
     public function testGetClassNameFullyQualified(): void
     {
-        static::assertSame(
+        self::assertSame(
             ArticlesCollection::class,
             $this->registry->getClassName(ArticlesCollection::class, '%s\\Model\\Collection\\%sCollection'),
         );
-        static::assertNull(
+        self::assertNull(
             $this->registry->getClassName('Crustum\\Mongo\\Missing', '%s\\Model\\Collection\\%sCollection'),
         );
     }
@@ -83,15 +88,31 @@ class MongoNameRegistryTest extends TestCase
      */
     public function testGetBehaviorClassName(): void
     {
-        static::assertSame(
-            'Crustum\\Mongo\\ODM\\Behavior\\TimestampBehavior',
+        self::assertSame(
+            TimestampBehavior::class,
             $this->registry->getBehaviorClassName('Timestamp'),
         );
-        static::assertSame(
-            'TestApp\\Model\\MongoBehavior\\TestBehavior',
+        self::assertSame(
+            TestBehavior::class,
             $this->registry->getBehaviorClassName('Test'),
         );
-        static::assertNull($this->registry->getBehaviorClassName('Missing'));
+        self::assertNull($this->registry->getBehaviorClassName('Missing'));
+    }
+
+    /**
+     * A provided ReflectionProvider replaces runtime `class_exists()`.
+     *
+     * @return void
+     */
+    public function testReflectionProviderReplacesClassExists(): void
+    {
+        $provider = $this->createStub(ReflectionProvider::class);
+        $provider->method('hasClass')->willReturn(true);
+        $registry = new MongoNameRegistry('TestApp', $provider);
+        self::assertSame(
+            'TestApp\\Model\\Collection\\GhostCollection',
+            $registry->getCollectionClassName('Ghost'),
+        );
     }
 
     /**
@@ -101,6 +122,6 @@ class MongoNameRegistryTest extends TestCase
      */
     public function testTestAppDocumentExists(): void
     {
-        static::assertTrue(class_exists(Article::class));
+        self::assertTrue(class_exists(Article::class));
     }
 }

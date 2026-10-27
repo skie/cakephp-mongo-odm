@@ -16,8 +16,10 @@ use Crustum\Mongo\ODM\Query\SelectQuery;
 use Crustum\Mongo\PHPStan\Rule\Traits\ParseClassNameFromArgTrait;
 use InvalidArgumentException;
 use PhpParser\Node;
+use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ExtendedMethodReflection;
@@ -106,40 +108,46 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         $args = $node->getArgs();
-        if (!$node->name instanceof Node\Identifier || !in_array($node->name->name, $this->targetMethods, true)) {
+        if (!$node->name instanceof Identifier || !in_array($node->name->name, $this->targetMethods, true)) {
             return [];
         }
+
         $referenceClasses = $scope->getType($node->var)->getReferencedClasses();
         if ($referenceClasses === []) {
             return [];
         }
+
         try {
             $details = $this->getDetails($referenceClasses, $node->name->name, $args);
         } catch (InvalidArgumentException) {
             return [];
         }
+
         if ($details === null) {
             return [];
         }
+
         $specificFinderOptions = $this->getSpecificFinderOptions($details, $scope);
         if ($details['options'] === []) {
             return $this->checkMissingRequiredOptions($specificFinderOptions, $details, []);
         }
+
         $paramNamesIgnore = $this->getParamNamesIgnore($scope, $node);
         $errors = [];
         foreach ($details['options'] as $name => $item) {
             if (in_array($name, $paramNamesIgnore, true)) {
                 continue;
             }
+
             $parameterType = $this->getExpectedType($name, $scope, $specificFinderOptions);
-            $error = $parameterType !== null ? $this->processPropertyTypeCheck(
+            $error = $parameterType instanceof Type ? $this->processPropertyTypeCheck(
                 $parameterType,
                 $scope->getType($item),
                 $details,
                 $name,
             ) : null;
 
-            if ($error !== null) {
+            if ($error instanceof RuleError) {
                 if (!$error instanceof IdentifierRuleError) {
                     throw new ShouldNotHappenException(sprintf(
                         'Expected error message to be instance of "%s", but got instance of "%s" instead.',
@@ -147,6 +155,7 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
                         $error::class,
                     ));
                 }
+
                 $errors[] = $error;
             }
         }
@@ -176,6 +185,7 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
             if (isset($args[0]) && $args[0]->value instanceof String_) {
                 $finder = $args[0]->value->value;
             }
+
             $options = $this->getOptions($args, $lastOptionPosition);
 
             return [
@@ -207,6 +217,7 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
         if ($accepts->result) {
             return null;
         }
+
         $propertyDescription = sprintf(
             'Call to %s::%s with option "%s"',
             $details['reference'],
@@ -246,7 +257,7 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
      * @param array<\PhpParser\Node\Expr> $options
      * @return array<\PhpParser\Node\Expr>
      */
-    protected function extractOptionsUnpackedArray(Node\Arg $arg, array $options): array
+    protected function extractOptionsUnpackedArray(Arg $arg, array $options): array
     {
         if ($arg->value instanceof Array_ && $arg->unpack) {
             $options = $this->getOptionsFromArray($arg->value, $options);
@@ -272,10 +283,12 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
         ) {
             return $this->getOptionsFromArray($args[$lastArgPos]->value, $options);
         }
+
         foreach ($args as $arg) {
             if ($arg->name !== null) {
                 $options[$arg->name->name] = $arg->value;
             }
+
             $options = $this->extractOptionsUnpackedArray($arg, $options);
         }
 
@@ -307,9 +320,9 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
      */
     protected function getParamNamesIgnore(Scope $scope, MethodCall $node): array
     {
-        assert($node->name instanceof Node\Identifier);
+        assert($node->name instanceof Identifier);
         $methodReflection = $scope->getMethodReflection($scope->getType($node->var), $node->name->toString());
-        if ($methodReflection === null) {
+        if (!$methodReflection instanceof ExtendedMethodReflection) {
             return [];
         }
 
@@ -351,21 +364,25 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
         if ($finder === null || $finder === 'all') {
             return [];
         }
+
         $collectionClass = $details['reference'];
         if (!str_ends_with($details['reference'], 'Collection')) {
             $collectionClass = BaseCollection::class;
         }
+
         $object = new ObjectType($collectionClass);
         $finderMethod = 'find' . $finder;
         if (!$object->hasMethod($finderMethod)->yes()) {
             return [];
         }
+
         $method = $object->getMethod($finderMethod, $scope);
         $parameters = $method->getVariants()[0]->getParameters();
 
         if (!isset($parameters[1])) {
             return [];
         }
+
         if (count($parameters) === 2) {
             //Backward compatibility with CakePHP 4 finder structure, findSomething($query, array $options)
             $secondParam = $parameters[1];
@@ -378,6 +395,7 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
                 return [];
             }
         }
+
         foreach ($parameters as $key => $param) {
             if ($key === 0 || $param->isVariadic()) {
                 continue;
@@ -399,9 +417,10 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
     {
         if (isset($this->queryOptionsMap[$name])) {
             $methodReflection = $this->getTargetMethod($scope, $this->queryOptionsMap[$name]);
-            if ($methodReflection === null) {
+            if (!$methodReflection instanceof ExtendedMethodReflection) {
                 return null;
             }
+
             $parameter = $methodReflection->getVariants()[0]->getParameters()[0];
 
             return $parameter->getType();

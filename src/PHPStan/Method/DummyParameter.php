@@ -32,7 +32,7 @@ class DummyParameter implements ParameterReflection
     /**
      * @var ?\PHPStan\Type\Type
      */
-    private ?Type $defaultValue = null;
+    private ?Type $defaultValue;
 
     /**
      * @var \PHPStan\Reflection\PassedByReference

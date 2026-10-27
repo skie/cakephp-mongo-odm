@@ -26,6 +26,7 @@ trait DocumentClassFromCollectionClassTrait
         if ($count < 3 || $parts[$folderIndex] !== 'Collection') {
             return null;
         }
+
         $name = str_replace('Collection', '', $parts[$nameIndex]);
         $name = Inflector::singularize($name);
         $parts[$folderIndex] = 'Document';

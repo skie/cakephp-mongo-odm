@@ -54,6 +54,7 @@ class AddBehaviorExistsClassRule extends LoadObjectExistsMongoClassRule
                 'sourceMethods' => $this->collectionSourceMethods,
             ];
         }
+
         if ($reference === BehaviorRegistry::class) {
             return [
                 'alias' => $args[0] ?? null,

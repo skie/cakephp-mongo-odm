@@ -64,6 +64,7 @@ class AddAssociationExistsCollectionClassRule extends LoadObjectExistsMongoClass
                 'sourceMethods' => $this->associationCollectionMethods,
             ];
         }
+
         if (str_ends_with($reference, 'Collection')) {
             return [
                 'alias' => $args[0] ?? null,
