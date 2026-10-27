@@ -558,6 +558,7 @@ class Connection implements ConnectionInterface
 
         $session = $this->getClient()->startSession();
         $session->startTransaction();
+
         $this->session = $session;
     }
 

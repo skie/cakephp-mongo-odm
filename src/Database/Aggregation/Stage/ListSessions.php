@@ -8,8 +8,11 @@ use Crustum\Mongo\Database\Aggregation\AggregationBuilder;
 /**
  * $listSessions aggregation stage
  *
- * Lists all sessions. Prefer `$listLocalSessions` for sessions cached in
- * memory; this stage is retained for compatibility.
+ * Lists all sessions that have been active long enough to propagate to the
+ * `config.system.sessions` collection. Must be run on that collection.
+ *
+ * Not to be confused with `$listLocalSessions`, which lists the sessions
+ * cached in memory by the current instance.
  */
 class ListSessions extends Stage
 {

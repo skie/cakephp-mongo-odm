@@ -6,7 +6,6 @@ use Rector\CodeQuality\Rector\Isset_\IssetOnPropertyObjectToPropertyExistsRector
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\For_\RemoveDeadIfForeachForRector;
 use Rector\DeadCode\Rector\For_\RemoveDeadLoopRector;
-use Rector\DeadCode\Rector\ClassMethod\RemoveDuplicatedReturnSelfDocblockRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveMixedDocblockOverruledByNativeTypeRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodParameterRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPublicMethodParameterRector;
@@ -45,7 +44,6 @@ return RectorConfig::configure()
         RemoveUselessParamTagRector::class,
         RemoveUselessVarTagRector::class,
         RemoveUselessUnionReturnDocblockRector::class,
-        RemoveDuplicatedReturnSelfDocblockRector::class,
         RemoveMixedDocblockOverruledByNativeTypeRector::class,
         RemoveReturnTagIncompatibleWithNativeTypeRector::class,
         // ODM method parameters are part of frozen Cake-style contracts and test doubles.
@@ -58,9 +56,6 @@ return RectorConfig::configure()
         IfIssetToCoalescingRector::class,
         // Event listener closures are deliberately untyped (cake6 parity): the
         // Marshaller dispatches `ArrayObject` for `$data`/`$options`, not `array`.
-        \Rector\TypeDeclaration\Rector\ClassMethod\ParamTypeByMethodCallTypeRector::class => [
-            __DIR__ . '/tests/TestCase/ODM/MarshallerTest.php',
-        ],
         \Rector\TypeDeclaration\Rector\ClassMethod\StrictArrayParamDimFetchRector::class => [
             __DIR__ . '/tests/TestCase/ODM/MarshallerTest.php',
         ],

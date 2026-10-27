@@ -7,6 +7,7 @@ use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Expression\FunctionExpression;
 use Crustum\Mongo\Database\Expression\IdentifierExpression;
 use Crustum\Mongo\Database\FunctionsBuilder;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -204,7 +205,109 @@ class FunctionsBuilderTest extends TestCase
     }
 
     /**
-     * Test jsonValue reads a document field.
+     * Test the public $shift primitive follows the server sign convention.
+     *
+     * @return void
+     */
+    public function testShift(): void
+    {
+        $this->assertSame(
+            ['$shift' => ['output' => '$amount', 'by' => -1]],
+            $this->functions->shift('$amount', -1)->getConditions(),
+        );
+        $this->assertSame(
+            ['$shift' => ['output' => '$amount', 'by' => 1, 'default' => 0]],
+            $this->functions->shift('$amount', 1, 0)->getConditions(),
+        );
+    }
+
+    /**
+     * Test rank/denseRank/documentNumber render empty operator documents.
+     *
+     * @return void
+     */
+    public function testWindowRankOperators(): void
+    {
+        $this->assertEquals(['$rank' => (object)[]], $this->functions->rank()->getConditions());
+        $this->assertEquals(['$denseRank' => (object)[]], $this->functions->denseRank()->getConditions());
+        $this->assertEquals(
+            ['$documentNumber' => (object)[]],
+            $this->functions->documentNumber()->getConditions(),
+        );
+        $this->assertEquals(
+            ['$documentNumber' => (object)[]],
+            $this->functions->rowNumber()->getConditions(),
+        );
+    }
+
+    /**
+     * Test derivative/integral render input with an optional unit.
+     *
+     * @return void
+     */
+    public function testDerivativeIntegral(): void
+    {
+        $this->assertSame(
+            ['$derivative' => ['input' => '$x']],
+            $this->functions->derivative('$x')->getConditions(),
+        );
+        $this->assertSame(
+            ['$derivative' => ['input' => '$x', 'unit' => 'hour']],
+            $this->functions->derivative('$x', 'hour')->getConditions(),
+        );
+        $this->assertSame(
+            ['$integral' => ['input' => '$x', 'unit' => 'day']],
+            $this->functions->integral('$x', 'day')->getConditions(),
+        );
+    }
+
+    /**
+     * Test expMovingAvg renders periods (N) or alpha weighting.
+     *
+     * @return void
+     */
+    public function testExpMovingAvg(): void
+    {
+        $this->assertSame(
+            ['$expMovingAvg' => ['input' => '$x', 'N' => 3]],
+            $this->functions->expMovingAvg('$x', ['periods' => 3])->getConditions(),
+        );
+        $this->assertSame(
+            ['$expMovingAvg' => ['input' => '$x', 'alpha' => 0.75]],
+            $this->functions->expMovingAvg('$x', ['alpha' => 0.75])->getConditions(),
+        );
+    }
+
+    /**
+     * Test expMovingAvg rejects a weighting without periods or alpha.
+     *
+     * @return void
+     */
+    public function testExpMovingAvgRejectsEmptyWeighting(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->functions->expMovingAvg('$x', []);
+    }
+
+    /**
+     * Test linearFill/locf render the fill expression.
+     *
+     * @return void
+     */
+    public function testLinearFillLocf(): void
+    {
+        $this->assertSame(
+            ['$linearFill' => '$x'],
+            $this->functions->linearFill('$x')->getConditions(),
+        );
+        $this->assertSame(
+            ['$locf' => '$x'],
+            $this->functions->locf('$x')->getConditions(),
+        );
+    }
+
+    /**
+     * Test jsonValue renders the bare $getField shorthand without input.
      *
      * @return void
      */
@@ -215,7 +318,7 @@ class FunctionsBuilderTest extends TestCase
             $this->functions->jsonValue('meta', '$doc')->getConditions(),
         );
         $this->assertSame(
-            ['$getField' => ['field' => 'meta']],
+            ['$getField' => 'meta'],
             $this->functions->jsonValue('meta')->getConditions(),
         );
     }
@@ -784,6 +887,22 @@ class FunctionsBuilderTest extends TestCase
         $this->assertSame(['$addToSet' => '$x'], $func->addToSet('$x')->getConditions());
         $this->assertSame(['$first' => '$x'], $func->first('$x')->getConditions());
         $this->assertSame(['$last' => '$x'], $func->last('$x')->getConditions());
+        $this->assertSame(
+            ['$firstN' => ['input' => '$x', 'n' => 2]],
+            $func->firstN('$x', 2)->getConditions(),
+        );
+        $this->assertSame(
+            ['$lastN' => ['input' => '$x', 'n' => 2]],
+            $func->lastN('$x', 2)->getConditions(),
+        );
+        $this->assertSame(
+            ['$maxN' => ['input' => '$x', 'n' => 2]],
+            $func->maxN('$x', 2)->getConditions(),
+        );
+        $this->assertSame(
+            ['$minN' => ['input' => '$x', 'n' => 2]],
+            $func->minN('$x', 2)->getConditions(),
+        );
         $this->assertSame(['$stdDevPop' => '$x'], $func->stdDevPop('$x')->getConditions());
         $this->assertSame(['$stdDevSamp' => '$x'], $func->stdDevSamp('$x')->getConditions());
         $this->assertSame(
@@ -855,12 +974,39 @@ class FunctionsBuilderTest extends TestCase
         );
         $this->assertSame(['$meta' => 'textScore'], $func->meta('textScore')->getConditions());
         $this->assertSame(
-            ['$setField' => ['field' => 'f', 'value' => '$v']],
+            ['$setField' => ['field' => 'f', 'input' => '$$ROOT', 'value' => '$v']],
             $func->setField('f', '$v')->getConditions(),
         );
         $this->assertSame(
-            ['$setField' => ['field' => 'f', 'value' => '$v', 'input' => '$doc']],
+            ['$setField' => ['field' => 'f', 'input' => '$doc', 'value' => '$v']],
             $func->setField('f', '$v', '$doc')->getConditions(),
+        );
+        $this->assertSame(
+            ['$unsetField' => ['field' => 'f', 'input' => '$$ROOT']],
+            $func->unsetField('f')->getConditions(),
+        );
+        $this->assertSame(
+            ['$unsetField' => ['field' => 'f', 'input' => '$doc']],
+            $func->unsetField('f', '$doc')->getConditions(),
+        );
+    }
+
+    /**
+     * Test timestamp operators render their BSON timestamp reads.
+     *
+     * @return void
+     */
+    public function testTimestampOperators(): void
+    {
+        $func = $this->functions;
+
+        $this->assertSame(
+            ['$tsSecond' => '$ts'],
+            $func->tsSecond('$ts')->getConditions(),
+        );
+        $this->assertSame(
+            ['$tsIncrement' => '$ts'],
+            $func->tsIncrement('$ts')->getConditions(),
         );
     }
 
@@ -1455,7 +1601,7 @@ class FunctionsBuilderTest extends TestCase
         $func = $this->functions;
 
         $this->assertSame(
-            ['$getField' => ['field' => 'meta']],
+            ['$getField' => 'meta'],
             $func->getField('meta')->getConditions(),
         );
         $this->assertSame(

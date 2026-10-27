@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Database;
 
 use Crustum\Mongo\Database\Expression\FunctionExpression;
 use Crustum\Mongo\Database\Expression\IdentifierExpression;
+use InvalidArgumentException;
 
 /**
  * MongoDB aggregation "functions" builder.
@@ -445,7 +446,10 @@ class FunctionsBuilder
     /**
      * Returns the row number within a `$setWindowFields` window.
      *
+     * Alias of {@see documentNumber()}.
+     *
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
      */
     public function rowNumber(): FunctionExpression
     {
@@ -453,12 +457,16 @@ class FunctionsBuilder
     }
 
     /**
-     * Returns the value from a preceding row (window `$shift`).
+     * Returns the value from a row at an offset (window `$shift`).
+     *
+     * Sugar over {@see shift()}: `$by` is passed through as-is, following
+     * the `$shift` sign convention (negative = preceding document).
      *
      * @param mixed $output The output expression
-     * @param int $by The positive offset
+     * @param int $by The row offset
      * @param mixed|null $default The default value
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
      */
     public function lag(mixed $output, int $by, mixed $default = null): FunctionExpression
     {
@@ -466,12 +474,16 @@ class FunctionsBuilder
     }
 
     /**
-     * Returns the value from a following row (window `$shift`).
+     * Returns the value from a row at a negated offset (window `$shift`).
+     *
+     * Sugar over {@see shift()}: `$by` is negated before passing through,
+     * following the `$shift` sign convention (positive = following document).
      *
      * @param mixed $output The output expression
-     * @param int $by The positive offset
+     * @param int $by The row offset, negated before passing to `$shift`
      * @param mixed|null $default The default value
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
      */
     public function lead(mixed $output, int $by, mixed $default = null): FunctionExpression
     {
@@ -479,37 +491,212 @@ class FunctionsBuilder
     }
 
     /**
+     * Returns the rank of a document within a `$setWindowFields` partition (`$rank`).
+     *
+     * Ties share a rank and the next rank skips the tied positions
+     * (e.g. 1, 2, 2, 4). Requires `sortBy`.
+     *
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
+     */
+    public function rank(): FunctionExpression
+    {
+        return new FunctionExpression('$rank');
+    }
+
+    /**
+     * Returns the dense rank of a document within a `$setWindowFields` partition (`$denseRank`).
+     *
+     * Ties share a rank without skipping the next position (e.g. 1, 2, 2, 3).
+     * Requires `sortBy`.
+     *
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
+     */
+    public function denseRank(): FunctionExpression
+    {
+        return new FunctionExpression('$denseRank');
+    }
+
+    /**
+     * Returns the 1-based position of a document within a `$setWindowFields` partition (`$documentNumber`).
+     *
+     * Unlike {@see rank()}, ties get consecutive numbers. Requires `sortBy`.
+     *
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
+     */
+    public function documentNumber(): FunctionExpression
+    {
+        return new FunctionExpression('$documentNumber');
+    }
+
+    /**
+     * Renders a window `$shift`.
+     *
+     * `$by` follows the server convention: negative addresses a preceding
+     * document, positive a following document, `0` the current one. Requires
+     * `sortBy` and no `window` may be specified.
+     *
+     * @param mixed $output The output expression evaluated on the target document
+     * @param int $by The position of the target document relative to the current one
+     * @param mixed|null $default The value when the target document is outside the partition
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
+     */
+    public function shift(mixed $output, int $by, mixed $default = null): FunctionExpression
+    {
+        $args = ['output' => $output, 'by' => $by];
+        if ($default !== null) {
+            $args['default'] = $default;
+        }
+
+        return new FunctionExpression('$shift', [$args]);
+    }
+
+    /**
+     * Returns the average rate of change within a window (`$derivative`).
+     *
+     * Requires `sortBy` and a `window` must be specified. When the `sortBy`
+     * field is a date, `$unit` is required.
+     *
+     * @param mixed $input The numeric input expression
+     * @param string|null $unit The date time unit (`week`/`day`/`hour`/`minute`/`second`/`millisecond`)
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
+     */
+    public function derivative(mixed $input, ?string $unit = null): FunctionExpression
+    {
+        $spec = ['input' => $input];
+        if ($unit !== null) {
+            $spec['unit'] = $unit;
+        }
+
+        return new FunctionExpression('$derivative', [$spec]);
+    }
+
+    /**
+     * Returns the trapezoidal approximation of the area under a curve (`$integral`).
+     *
+     * Requires `sortBy`. When the `sortBy` field is a date, `$unit` is required.
+     *
+     * @param mixed $input The numeric input expression
+     * @param string|null $unit The date time unit (`week`/`day`/`hour`/`minute`/`second`/`millisecond`)
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
+     */
+    public function integral(mixed $input, ?string $unit = null): FunctionExpression
+    {
+        $spec = ['input' => $input];
+        if ($unit !== null) {
+            $spec['unit'] = $unit;
+        }
+
+        return new FunctionExpression('$integral', [$spec]);
+    }
+
+    /**
+     * Returns the exponential moving average over a partition (`$expMovingAvg`).
+     *
+     * Weighting is either `['periods' => N]` (documents with significant
+     * weight) or `['alpha' => x]` (exponential decay, 0 to 1). Requires
+     * `sortBy` and no `window` may be specified.
+     *
+     * @param mixed $input The numeric input expression
+     * @param array{periods?: int, alpha?: float} $weighting The weighting (`periods` or `alpha`)
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
+     */
+    public function expMovingAvg(mixed $input, array $weighting): FunctionExpression
+    {
+        if (array_key_exists('periods', $weighting)) {
+            $spec = ['input' => $input, 'N' => $weighting['periods']];
+        } elseif (array_key_exists('alpha', $weighting)) {
+            $spec = ['input' => $input, 'alpha' => $weighting['alpha']];
+        } else {
+            throw new InvalidArgumentException(
+                "expMovingAvg() weighting must be `['periods' => int]` or `['alpha' => float]`.",
+            );
+        }
+
+        return new FunctionExpression('$expMovingAvg', [$spec]);
+    }
+
+    /**
+     * Fills null and missing window values by linear interpolation (`$linearFill`).
+     *
+     * Requires `sortBy` and no `window` may be specified.
+     *
+     * @param mixed $expression The expression to fill
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.3
+     */
+    public function linearFill(mixed $expression): FunctionExpression
+    {
+        return new FunctionExpression('$linearFill', [$expression]);
+    }
+
+    /**
+     * Fills null and missing window values with the last non-null value (`$locf`).
+     *
+     * Last Observation Carried Forward. Requires `sortBy` and no `window` may
+     * be specified.
+     *
+     * @param mixed $expression The expression to fill
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.2
+     */
+    public function locf(mixed $expression): FunctionExpression
+    {
+        return new FunctionExpression('$locf', [$expression]);
+    }
+
+    /**
      * Reads a field of a document (`$getField`).
+     *
+     * Without `$input` renders the bare `{ $getField: field }` shorthand
+     * (implicit `$$CURRENT`); the `{ field }`-without-`input` document is
+     * rejected by the server.
      *
      * @param mixed $field The field name
      * @param mixed|null $input The input document expression
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
      */
     public function jsonValue(mixed $field, mixed $input = null): FunctionExpression
     {
-        $args = ['field' => $field];
-        if ($input !== null) {
-            $args['input'] = $input;
+        if ($input === null) {
+            return new FunctionExpression('$getField', [$field]);
         }
 
-        return new FunctionExpression('$getField', [$args]);
+        return new FunctionExpression('$getField', [[
+            'field' => $field,
+            'input' => $input,
+        ]]);
     }
 
     /**
      * Reads a document field by name (`$getField`).
      *
+     * Without `$input` renders the bare `{ $getField: field }` shorthand
+     * (implicit `$$CURRENT`); the `{ field }`-without-`input` document is
+     * rejected by the server.
+     *
      * @param string $field The field name
      * @param mixed|null $input The input document expression
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
      */
     public function getField(string $field, mixed $input = null): FunctionExpression
     {
-        $args = ['field' => $field];
-        if ($input !== null) {
-            $args['input'] = $input;
+        if ($input === null) {
+            return new FunctionExpression('$getField', [$field]);
         }
 
-        return new FunctionExpression('$getField', [$args]);
+        return new FunctionExpression('$getField', [[
+            'field' => $field,
+            'input' => $input,
+        ]]);
     }
 
     /**
@@ -2128,6 +2315,32 @@ class FunctionsBuilder
     }
 
     /**
+     * Returns the seconds from a timestamp (`$tsSecond`).
+     *
+     * @param mixed $timestamp Any expression resolving to a timestamp.
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.1
+     */
+    public function tsSecond(mixed $timestamp): FunctionExpression
+    {
+        return new FunctionExpression('$tsSecond', [$timestamp]);
+    }
+
+    /**
+     * Returns the incrementing ordinal from a timestamp (`$tsIncrement`).
+     *
+     * The ordinal distinguishes operations that happened in the same second.
+     *
+     * @param mixed $timestamp Any expression resolving to a timestamp.
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.1
+     */
+    public function tsIncrement(mixed $timestamp): FunctionExpression
+    {
+        return new FunctionExpression('$tsIncrement', [$timestamp]);
+    }
+
+    /**
      * Evaluates case branches in order and returns the first match (`$switch`).
      *
      * Named `switchExpr` because `switch` is a reserved word.
@@ -2277,6 +2490,82 @@ class FunctionsBuilder
     public function last(mixed $expression): FunctionExpression
     {
         return new FunctionExpression('$last', [$expression]);
+    }
+
+    /**
+     * Returns the first `n` elements within a group (`$firstN`).
+     *
+     * Also available as an array operator returning the first `n` elements
+     * of an array. Meaningful only under an explicit sort order.
+     *
+     * @param mixed $input The grouped values (or the array) to take from
+     * @param mixed $n The number of elements, a positive integral expression
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.2
+     */
+    public function firstN(mixed $input, mixed $n): FunctionExpression
+    {
+        return new FunctionExpression('$firstN', [[
+            'input' => $input,
+            'n' => $n,
+        ]]);
+    }
+
+    /**
+     * Returns the last `n` elements within a group (`$lastN`).
+     *
+     * Also available as an array operator returning the last `n` elements
+     * of an array. Meaningful only under an explicit sort order.
+     *
+     * @param mixed $input The grouped values (or the array) to take from
+     * @param mixed $n The number of elements, a positive integral expression
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.2
+     */
+    public function lastN(mixed $input, mixed $n): FunctionExpression
+    {
+        return new FunctionExpression('$lastN', [[
+            'input' => $input,
+            'n' => $n,
+        ]]);
+    }
+
+    /**
+     * Returns the `n` largest elements within a group (`$maxN`).
+     *
+     * Null and missing values are ignored. Also available as an array
+     * operator returning the `n` largest values of an array.
+     *
+     * @param mixed $input The grouped values (or the array) to take from
+     * @param mixed $n The number of elements, a positive integral expression
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.2
+     */
+    public function maxN(mixed $input, mixed $n): FunctionExpression
+    {
+        return new FunctionExpression('$maxN', [[
+            'input' => $input,
+            'n' => $n,
+        ]]);
+    }
+
+    /**
+     * Returns the `n` smallest elements within a group (`$minN`).
+     *
+     * Null and missing values are ignored. Also available as an array
+     * operator returning the `n` smallest values of an array.
+     *
+     * @param mixed $input The grouped values (or the array) to take from
+     * @param mixed $n The number of elements, a positive integral expression
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.2
+     */
+    public function minN(mixed $input, mixed $n): FunctionExpression
+    {
+        return new FunctionExpression('$minN', [[
+            'input' => $input,
+            'n' => $n,
+        ]]);
     }
 
     /**
@@ -2541,12 +2830,30 @@ class FunctionsBuilder
      */
     public function setField(mixed $field, mixed $value, mixed $input = null): FunctionExpression
     {
-        $spec = ['field' => $field, 'value' => $value];
-        if ($input !== null) {
-            $spec['input'] = $input;
-        }
+        return new FunctionExpression('$setField', [[
+            'field' => $field,
+            'input' => $input ?? '$$ROOT',
+            'value' => $value,
+        ]]);
+    }
 
-        return new FunctionExpression('$setField', [$spec]);
+    /**
+     * Removes a field of a document (`$unsetField`).
+     *
+     * An alias for `$setField` with `$$REMOVE`. Useful for field names that
+     * contain periods (`.`) or start with a dollar sign (`$`).
+     *
+     * @param mixed $field The field path expression.
+     * @param mixed|null $input The optional input document (defaults to `$$ROOT`).
+     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
+     * @since MongoDB 5.0
+     */
+    public function unsetField(mixed $field, mixed $input = null): FunctionExpression
+    {
+        return new FunctionExpression('$unsetField', [[
+            'field' => $field,
+            'input' => $input ?? '$$ROOT',
+        ]]);
     }
 
     /**
@@ -2571,24 +2878,6 @@ class FunctionsBuilder
     public function __call(string $name, array $args): FunctionExpression
     {
         return new FunctionExpression($name, $args);
-    }
-
-    /**
-     * Renders a window `$shift`.
-     *
-     * @param mixed $output The output expression
-     * @param int $by The offset (negative for following rows)
-     * @param mixed|null $default The default value
-     * @return \Crustum\Mongo\Database\Expression\FunctionExpression
-     */
-    protected function shift(mixed $output, int $by, mixed $default = null): FunctionExpression
-    {
-        $args = ['output' => $output, 'by' => $by];
-        if ($default !== null) {
-            $args['default'] = $default;
-        }
-
-        return new FunctionExpression('$shift', [$args]);
     }
 
     /**

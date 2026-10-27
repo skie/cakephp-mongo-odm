@@ -2277,6 +2277,7 @@ class BelongsToMany extends Association
             if ($part === null) {
                 return null;
             }
+
             $parts[] = $part;
         }
 
