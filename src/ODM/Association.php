@@ -1671,6 +1671,8 @@ abstract class Association
      *
      * Nested contain under an already-unwound parent uses a prefixed alias so
      * a second `author` lookup does not overwrite the root `author` document.
+     * Matching uses the short property name unless a contain on the same path
+     * claimed it, then the loader assigns a distinct `lookupAlias`.
      *
      * @param string $property The association property name.
      * @param array<string, mixed> $options Pipeline options.
@@ -1679,6 +1681,11 @@ abstract class Association
     protected function containedLookupAlias(string $property, array $options): string
     {
         if (!empty($options['matching'])) {
+            $alias = $options['lookupAlias'] ?? '';
+            if (is_string($alias) && $alias !== '') {
+                return $alias;
+            }
+
             return $property;
         }
 

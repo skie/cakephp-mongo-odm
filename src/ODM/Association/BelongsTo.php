@@ -210,11 +210,11 @@ class BelongsTo extends Association
         $this->nestContainedLookup($builder, $property, $options, $lookupAlias);
 
         if ($negateMatch && empty($options['deferNegateMatch'])) {
-            $builder->match([$property => null]);
+            $builder->match([$lookupAlias => null]);
         } elseif ($matching) {
             $postOptions = $pipelineOptions;
             if (!empty($pipelineOptions['conditions'])) {
-                $postOptions['conditions'] = $this->prefixMatchConditions($pipelineOptions['conditions'], $property);
+                $postOptions['conditions'] = $this->prefixMatchConditions($pipelineOptions['conditions'], $lookupAlias);
             }
 
             $postOptions['matching'] = true;

@@ -1995,10 +1995,9 @@ class BelongsToMany extends Association
             }
 
             if (!empty($options['matching']) && !empty($pipelineOptions['conditions']) && !$leftJoinMatch) {
-                $property = $this->getProperty();
                 $pipelineOptions['conditions'] = $this->prefixMatchConditions(
                     $pipelineOptions['conditions'],
-                    $property,
+                    $lookupAlias,
                 );
             }
 

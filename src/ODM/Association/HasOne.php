@@ -183,14 +183,14 @@ class HasOne extends Association
 
         $postOptions = $options;
         if (!empty($options['matching']) && !empty($options['conditions'])) {
-            $postOptions['conditions'] = $this->prefixMatchConditions($options['conditions'], $property);
+            $postOptions['conditions'] = $this->prefixMatchConditions($options['conditions'], $lookupAlias);
             $this->applyPipelineOptions($builder, $postOptions);
         } elseif (!empty($options['matching'])) {
             $this->applyPipelineOptions($builder, $postOptions);
         }
 
         if (!empty($options['negateMatch']) && empty($options['deferNegateMatch'])) {
-            $builder->match([$property => null]);
+            $builder->match([$lookupAlias => null]);
         }
 
         return $builder->getPipeline();

@@ -93,6 +93,17 @@ class EagerLoader
     private array $dispatchedExternalPaths = [];
 
     /**
+     * Alias paths of non-matching containments (nested included).
+     *
+     * A matching lookup on one of these paths must use a distinct
+     * `$lookup.as` (`__matching_<property>`) so it never overwrites the
+     * contained property or fights over the row key in hydration.
+     *
+     * @var array<string, true>
+     */
+    private array $containAliasPaths = [];
+
+    /**
      * Options accepted by association containment configuration.
      *
      * @var array<string, true>
@@ -249,6 +260,10 @@ class EagerLoader
         $this->external = [];
         $this->attachedLookupPaths = [];
         $this->dispatchedExternalPaths = [];
+        $this->containAliasPaths = [];
+        foreach ($this->normalized($repository) as $loadable) {
+            $this->collectContainAliasPaths($loadable);
+        }
         $this->assertMatchingJoinAliases($repository);
 
         do {
@@ -660,6 +675,7 @@ class EagerLoader
         $this->containments = [];
         $this->normalized = null;
         $this->external = [];
+        $this->containAliasPaths = [];
     }
 
     /**
@@ -673,6 +689,7 @@ class EagerLoader
     {
         $this->normalized = null;
         $this->external = [];
+        $this->containAliasPaths = [];
         $this->matching = $this->matching instanceof EagerLoader ? clone $this->matching : null;
     }
 
@@ -997,15 +1014,17 @@ class EagerLoader
     }
 
     /**
-     * Distinct `$lookup.as` used when a matching BTM collides with a contain on
-     * the same alias. The contain keeps the short property name; matching gets a
-     * prefixed alias so both in-pipeline lookups coexist.
+     * Distinct `$lookup.as` for a matching association on a contained path.
      *
-     * @param \Crustum\Mongo\ODM\Association\BelongsToMany $association The BTM association.
-     * @param string $part `target` or `junction`.
+     * Mirrors the BTM `__matching_<property>` / `__matching_join_<property>`
+     * convention for every association type. Junction aliases only exist for
+     * `BelongsToMany`; other types only use the target part.
+     *
+     * @param \Crustum\Mongo\ODM\Association $association The matching association.
+     * @param string $part Either `target` or `junction`.
      * @return string
      */
-    private function matchingLookupAlias(BelongsToMany $association, string $part): string
+    private function matchingLookupAlias(Association $association, string $part): string
     {
         $property = $association->getProperty();
 
@@ -1291,7 +1310,7 @@ class EagerLoader
             // `$lookup.as`. When the contain already claimed the path, matching
             // must use distinct junction/target aliases so both lookups coexist
             // in the pipeline instead of one silently overwriting the other.
-            if ($matching && isset($this->attachedLookupPaths[$path]) && !isset($config['lookupAlias'])) {
+            if ($matching && !isset($config['lookupAlias']) && (isset($this->attachedLookupPaths[$path]) || isset($this->containAliasPaths[$path]))) {
                 $config['lookupAlias'] = $this->matchingLookupAlias($association, 'target');
                 $config['lookupJoinAlias'] = $this->matchingLookupAlias($association, 'junction');
                 $loadable->setConfig($config);
@@ -1364,6 +1383,11 @@ class EagerLoader
                 $config['lookupPrefix'] = $parentProperty;
             }
 
+            if ($matching && !isset($config['lookupAlias']) && isset($this->containAliasPaths[$path])) {
+                $config['lookupAlias'] = $this->matchingLookupAlias($association, 'target');
+                $loadable->setConfig($config);
+            }
+
             if ($matching && $this->hasMatchingChildren($loadable)) {
                 $config['deferNegateMatch'] = true;
             }
@@ -1404,8 +1428,9 @@ class EagerLoader
      * Prefix for a nested `$lookup.localField` (and contain nesting).
      *
      * Matching unwinds onto the document root, so the prefix is the parent
-     * property name. Nested contain keeps the parent document, so the prefix
-     * is the full property path (`client.order`).
+     * property name, or its distinct matching alias when a contain on the
+     * same path claimed the short name. Nested contain keeps the parent
+     * document, so the prefix is the full property path (`client.order`).
      *
      * @param \Crustum\Mongo\ODM\EagerLoadable $loadable The parent loadable.
      * @param \Crustum\Mongo\ODM\Association $association The parent association.
@@ -1414,6 +1439,11 @@ class EagerLoader
     private function nestedLookupPrefix(EagerLoadable $loadable, Association $association): string
     {
         if (!empty($loadable->getConfig()['matching'])) {
+            $alias = $loadable->getConfig()['lookupAlias'] ?? '';
+            if (is_string($alias) && $alias !== '') {
+                return $alias;
+            }
+
             return $association->getProperty();
         }
 
@@ -1429,6 +1459,26 @@ class EagerLoader
     private function hasMatchingChildren(EagerLoadable $loadable): bool
     {
         return array_any($loadable->associations(), fn(EagerLoadable $child): bool => !empty($child->getConfig()['matching']));
+    }
+
+    /**
+     * Records alias paths of non-matching containments (nested included).
+     *
+     * Matching lookups on a recorded path use a distinct `$lookup.as` so the
+     * contained property keeps its shape regardless of strategy.
+     *
+     * @param \Crustum\Mongo\ODM\EagerLoadable $loadable The contain node.
+     * @return void
+     */
+    private function collectContainAliasPaths(EagerLoadable $loadable): void
+    {
+        if (empty($loadable->getConfig()['matching'])) {
+            $this->containAliasPaths[$loadable->aliasPath()] = true;
+        }
+
+        foreach ($loadable->associations() as $nested) {
+            $this->collectContainAliasPaths($nested);
+        }
     }
 
     /**
