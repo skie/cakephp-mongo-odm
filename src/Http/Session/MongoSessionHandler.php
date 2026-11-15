@@ -129,8 +129,8 @@ class MongoSessionHandler implements SessionHandlerInterface
      *
      * Expired documents are filtered server-side (`expires >= time()`),
      * so a session past its timeout reads as empty without waiting for
-     * `gc()` — the only deliberate deviation from core, which relies on
-     * `gc()` alone.
+     * `gc()`. That is the only deliberate deviation from core, which relies
+     * on `gc()` alone.
      *
      * @param string $id ID that uniquely identifies session in database.
      * @return string|false Session data or false if it does not exist.

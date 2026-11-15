@@ -326,7 +326,7 @@ class EagerLoader
      * loading. Mirroring cake's auto-fields behaviour, the foreign key is
      * appended for `belongsTo` associations. HasMany/HasOne read their key
      * from the source primary key (`_id`), which cake requires to be selected
-     * explicitly — omitting it is a real "Unable to load" error.
+     * explicitly, so omitting it is a real "Unable to load" error.
      *
      * @param \Crustum\Mongo\ODM\Query\SelectQuery $query The source query.
      * @param \Crustum\Mongo\ODM\BaseCollection $repository The source collection.
@@ -420,7 +420,7 @@ class EagerLoader
      *
      * Aggregation compiles `$project` after `$lookup`/`$unwind`, so an explicit
      * `select()` that omits contained properties would strip them from the raw
-     * row before hydration — mirroring cake JOIN fields surviving a select list.
+     * row before hydration, mirroring cake JOIN fields surviving a select list.
      *
      * @param \Crustum\Mongo\ODM\Query\SelectQuery $query The source query.
      * @param \Crustum\Mongo\ODM\BaseCollection $repository The source collection.

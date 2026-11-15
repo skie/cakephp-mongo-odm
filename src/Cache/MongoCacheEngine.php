@@ -78,8 +78,8 @@ class MongoCacheEngine extends CacheEngine
      * Condition value types for key filters.
      *
      * Cache keys are arbitrary strings, while undescribed collections
-     * resolve `_id` to `objectid` by decision — explicit types win over the
-     * compiler type map, so `_id` is pinned to `string` on every filter.
+     * resolve `_id` to `objectid` by decision. Explicit types therefore win
+     * over the compiler type map: `_id` is pinned to `string` on every filter.
      *
      * @var array<string, string>
      */

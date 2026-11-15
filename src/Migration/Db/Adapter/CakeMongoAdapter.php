@@ -423,7 +423,7 @@ class CakeMongoAdapter implements AdapterInterface
      *
      * Seed classes are not namespaced, so the seed's config (set from the
      * manager config) is preferred, falling back to the adapter's own plugin
-     * context — matching the reference `resolveSeedPlugin()`.
+     * context.
      *
      * @param \Crustum\Mongo\Migration\SeedInterface $seed The seed
      * @return string|null
@@ -485,7 +485,7 @@ class CakeMongoAdapter implements AdapterInterface
      * Returns the journal query filter for the current plugin context.
      *
      * `null` matches entries written without a plugin (app migrations) as well
-     * as legacy entries missing the field — the Mongo equivalent of `IS NULL`.
+     * as legacy entries missing the field (the Mongo equivalent of `IS NULL`).
      *
      * @return array<string, mixed>
      */

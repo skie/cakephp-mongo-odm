@@ -57,7 +57,7 @@ class UpdateQuery extends DatabaseUpdateQuery
      *
      * Accepts a `Document`/`EntityInterface` whose fields become the `$set` map.
      * `SelectQuery` / expression values (cake subquery-in-SET) are materialized to
-     * BSON before type casting — classic Mongo `$set` cannot embed a query object.
+     * BSON before type casting, since classic Mongo `$set` cannot embed a query object.
      *
      * @param \Cake\Datasource\EntityInterface|array<string, mixed>|string $field Field name, map, or document.
      * @param mixed $value The value (when `$field` is a single name).
@@ -123,7 +123,7 @@ class UpdateQuery extends DatabaseUpdateQuery
      * Turns cake-style SET expressions into values Mongo `$set` can store.
      *
      * A `SelectQuery` used as an update value (CounterCache subquery) must select a
-     * single constant / `$literal` expression — there is no SQL subquery-in-SET.
+     * single constant / `$literal` expression, as there is no SQL subquery-in-SET.
      *
      * @param mixed $value The SET right-hand side.
      * @return mixed

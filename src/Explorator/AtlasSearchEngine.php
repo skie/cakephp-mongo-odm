@@ -37,7 +37,7 @@ use Traversable;
  * index (default name `explorator`); indexed documents live in a **separate**
  * collection from the model collection.
  *
- * Explorator-idiomatic engine (Explorator itself links to the ORM — its
+ * Explorator-idiomatic engine (Explorator itself links to the ORM, its
  * `Builder` carries a Cake table): index names, keys and hydration come from
  * the standard Explorator hooks (`searchableAs` / `indexableAs` /
  * `getExploratorKeyName` / `getExploratorModelsByIds`), resolved by
@@ -48,7 +48,7 @@ use Traversable;
  * the write/index-management calls (`bulkWrite`, `deleteMany`,
  * `createSearchIndex`, …) go to the driver collection directly, as the
  * Database layer exposes no bulk or search-index DDL API. No ODM linkage
- * (`BaseCollection` / `Document` / `CollectionLocator`) in this phase —
+ * (`BaseCollection` / `Document` / `CollectionLocator`) in this phase:
  * that is a follow-up phase (see the `ModelInterface` pitch, plan `41-b`).
  *
  * Wiring (host application, Explorator itself is dev-only here):
@@ -806,7 +806,7 @@ class AtlasSearchEngine extends Engine
      *
      * Materializes the cursor into a doc list: search pages are small and
      * every caller consumes the full list. Driver boundary seam (overridden
-     * in tests — the driver `Cursor` is final and cannot be doubled).
+     * in tests: the driver `Cursor` is final and cannot be doubled).
      *
      * @param \MongoDB\Collection $collection Index collection
      * @param list<array<string, mixed>> $pipeline Pipeline
@@ -820,7 +820,7 @@ class AtlasSearchEngine extends Engine
     /**
      * List the collection's Atlas Search indexes.
      *
-     * Driver boundary seam (overridden in tests — the driver `Cursor` is
+     * Driver boundary seam (overridden in tests: the driver `Cursor` is
      * final and cannot be doubled).
      *
      * @param \MongoDB\Collection $collection Index collection

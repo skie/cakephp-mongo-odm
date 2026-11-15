@@ -538,7 +538,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      * Unlike `getSchema()`, this describes the collection from the database
      * (validators, indexes) so rules such as `existsIn` can inspect nullable
      * fields. When no connection is available or introspection fails, the
-     * schema is returned as-is. ODM extension — no direct cake analog.
+     * schema is returned as-is. ODM extension: no direct cake analog.
      *
      * @return \Cake\Datasource\SchemaInterface
      */
@@ -562,7 +562,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      * Every promoted constructor parameter becomes a field; the type is
      * inferred from the PHP type hint unless a `#[Field]` attribute overrides
      * it. This is the primary application-side schema definition mechanism.
-     * ODM extension — no direct cake analog.
+     * ODM extension: no direct cake analog.
      *
      * @param class-string $dtoClass The DTO class to read.
      * @return $this
@@ -577,8 +577,8 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      *
      * Optional sugar: reads repeatable `#[Field]` attributes declared at class
      * level on the concrete document. The document stays an `EntityInterface`
-     * data bag; this only supplies application field metadata. ODM extension —
-     * no direct cake analog.
+     * data bag; this only supplies application field metadata. This is an
+     * ODM extension with no direct cake analog.
      *
      * @param class-string $documentClass The Document class to read.
      * @return $this
@@ -594,7 +594,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      * Each key is a field name and each value is a `CollectionSchema::addField()`
      * attribute array (or a type string). Sugar for the ported cake60 tables
      * that called `Table::setSchema([...])` with SQL-style column definitions.
-     * ODM extension — no direct cake analog.
+     * ODM extension: no direct cake analog.
      *
      * @param array<string, array<string, mixed>|string> $fields Field definitions.
      * @return $this
@@ -700,7 +700,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      *
      * When unset, the class is derived from the collection class name (the
      * `App\Model\Document\<Alias>` convention), falling back to the generic
-     * `Crustum\Mongo\ODM\Document`. ODM extension — the cake analog is
+     * `Crustum\Mongo\ODM\Document`. ODM extension: the cake analog is
      * `Table::getEntityClass()`.
      *
      * @return class-string<TDocument>
@@ -739,7 +739,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      * Sets the class used to hydrate documents for this collection.
      *
      * The name can be a short reference (`Model/Document` resolution) or a
-     * fully-qualified class name. ODM extension — the cake analog is
+     * fully-qualified class name. ODM extension: the cake analog is
      * `Table::setEntityClass()`.
      *
      * @param string $name The name of the class to use.
@@ -761,7 +761,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
 
     /**
      * Enables the assertion that documents passed to save/delete/patch/loadInto
-     * match the collection's configured document class. ODM extension — the
+     * match the collection's configured document class. ODM extension: the
      * cake analog is `Table::enableEntityClassAssertion()`.
      *
      * @param bool $enable Whether to enable. Defaults to true.
@@ -778,7 +778,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
     /**
      * Disables the document-class assertion for this collection. Use when
      * foreign documents are passed intentionally (e.g. polymorphic patterns).
-     * ODM extension — the cake analog is `Table::disableEntityClassAssertion()`.
+     * ODM extension: the cake analog is `Table::disableEntityClassAssertion()`.
      *
      * @return $this
      */
@@ -791,7 +791,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
 
     /**
      * Returns whether the document-class assertion is enabled for this
-     * collection. ODM extension — the cake analog is
+     * collection. ODM extension: the cake analog is
      * `Table::isEntityClassAssertionEnabled()`.
      *
      * @return bool
@@ -1239,7 +1239,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
     /**
      * Creates a new EmbedOne association stored inside the source document.
      *
-     * ODM extension — no direct cake analog.
+     * ODM extension: no direct cake analog.
      *
      * When the `documentClass` option references a class carrying `#[Embedded]`,
      * the `many`/`key`/`localKey` options are derived from it automatically.
@@ -1256,7 +1256,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
     /**
      * Creates a new EmbedMany association stored inside the source document.
      *
-     * ODM extension — no direct cake analog.
+     * ODM extension: no direct cake analog.
      *
      * When the `documentClass` option references a class carrying `#[Embedded]`,
      * the `many`/`key`/`localKey` options are derived from it automatically.
@@ -1301,7 +1301,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
     /**
      * Creates a new DBRef association between this collection and a target.
      *
-     * ODM extension — no direct cake analog.
+     * ODM extension: no direct cake analog.
      *
      * @param string $associated The alias for the target collection.
      * @param array<string, mixed> $options Association options.
@@ -2152,7 +2152,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      * Referenced-association properties are stripped before writing so they
      * never leak into the parent document; embedded documents are serialized
      * by the driver. When the document lacks a primary key and the configured
-     * type can generate one, `_id` is assigned up front. ODM extension — the
+     * type can generate one, `_id` is assigned up front. ODM extension: the
      * cake analog is `Table::_insert()`.
      *
      * @param \Cake\Datasource\EntityInterface $document The document to insert.
@@ -2257,7 +2257,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      *
      * Only dirty scalar fields are written: present values become `$set`,
      * absent ones `$unset`. Referenced-association properties and primary-key
-     * fields are skipped. ODM extension — the cake analog is `Table::_update()`.
+     * fields are skipped. ODM extension: the cake analog is `Table::_update()`.
      *
      * @param \Cake\Datasource\EntityInterface $document The document to update.
      * @param array<string, mixed> $data The dirty data (already filtered to schema columns).
@@ -2320,7 +2320,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
 
     /**
      * Serializes a value for a Mongo write, converting nested Documents to
-     * their array form. ODM extension — no direct cake analog.
+     * their array form. ODM extension: no direct cake analog.
      *
      * @param mixed $value The value to serialize.
      * @return mixed
@@ -2340,7 +2340,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
 
     /**
      * Returns the document properties owned by non-embedded associations.
-     * ODM extension — no direct cake analog.
+     * ODM extension: no direct cake analog.
      *
      * @return list<string>
      */
@@ -2365,8 +2365,8 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      * `Embedded::requiresMergeRootSave()`, so strategy knowledge stays in the
      * association layer. A merging root save writes through
      * `Embedded::saveAssociated()` instead of the whole-tree `$set` of the
-     * update dirty loop, so the update loop skips those fields. ODM extension
-     * — no direct cake analog.
+     * update dirty loop, so the update loop skips those fields. This is an
+     * ODM extension with no direct cake analog.
      *
      * @return list<string>
      */
@@ -2692,7 +2692,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
     }
 
     /**
-     * Cascades deletes to dependent associations. ODM extension — the cake
+     * Cascades deletes to dependent associations. ODM extension: the cake
      * analog is the cascade logic inside `Table::_processDelete()`.
      *
      * @param \Cake\Datasource\EntityInterface $document The source document.
@@ -3227,7 +3227,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      *
      * Nested validators are registered against the parent validator using
      * `addNested` / `addNestedMany` so embedded documents validate with the
-     * parent document. ODM extension — the cake analog is `validationDefault()`.
+     * parent document. ODM extension: the cake analog is `validationDefault()`.
      *
      * @param \Cake\Validation\Validator $validator The validator to configure.
      * @return \Cake\Validation\Validator

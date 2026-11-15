@@ -11,7 +11,7 @@ use Override;
  * Matches documents whose field tuple is one of several value tuples.
  *
  * Single-field tuples compile to a `$in` filter. Composite tuples compile to
- * `$or` of compound equality objects — the Mongo equivalent of SQL
+ * `$or` of compound equality objects, the Mongo equivalent of SQL
  * `(a, b) IN ((1, 10), (2, 20))`.
  */
 class TupleInExpression extends AbstractExpression

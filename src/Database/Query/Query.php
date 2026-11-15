@@ -257,7 +257,7 @@ abstract class Query implements Stringable
      * When the connection exposes schema metadata for the target collection,
      * field types (e.g. `objectid` for foreign keys) are registered on the
      * compiler so condition values are cast before compilation. Missing or
-     * incomplete schema metadata is tolerated — the query still runs, just
+     * incomplete schema metadata is tolerated; the query still runs, just
      * without type-based casting.
      *
      * @return void
@@ -558,7 +558,7 @@ abstract class Query implements Stringable
      *
      * A `Closure` receives `(QueryExpression $exp, static $query)` and must
      * return the conditions to merge into the filter. String conditions pass
-     * through verbatim and are not sanitized — never build them from
+     * through verbatim and are not sanitized. Never build them from
      * user-controlled data (prefer the array form with bound values).
      *
      * @param \Cake\Database\ExpressionInterface|\Closure|array<int|string, mixed>|string|null $conditions The conditions.

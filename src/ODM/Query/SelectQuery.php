@@ -142,7 +142,7 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
      * Whether to automatically append repository fields to the projection.
      *
      * `null` means unset; `true`/`false` mirror `enableAutoFields()` /
-     * `disableAutoFields()`. Unlike SQL, this never builds a `SELECT *` — Mongo
+     * `disableAutoFields()`. Unlike SQL, this never builds a `SELECT *`, as Mongo
      * already returns full documents when the projection is empty. Setting it
      * to `true` re-expands a limited projection with the schema columns so
      * computed `select()` fields do not silently hide document fields.
@@ -284,7 +284,7 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
      * Whether documents hydrated from this query are excluded from persistence.
      *
      * `ResultSet` marks the hydrated root documents with `markReadOnly()`, and
-     * `BaseCollection::save()` throws for read-only documents — the explicit
+     * `BaseCollection::save()` throws for read-only documents, the explicit
      * guard for projected reads (Doctrine `Query::setReadOnly()` parity).
      *
      * @var bool
@@ -317,15 +317,15 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
     /**
      * Adds a bounded `$slice` preview of an array field to the projection.
      *
-     * The projection becomes the composite `{_id: 1, field: {$slice}}` — exactly
+     * The projection becomes the composite `{_id: 1, field: {$slice}}`: exactly
      * the identity plus the sliced field reach the document. Pair with
      * `contain()` for embedded hydration: without it the property stays a raw
-     * array. ODM extension — no direct cake analog.
+     * array. ODM extension: no direct cake analog.
      *
      * The query is marked read-only (the Doctrine partial-list warning as
      * enforced behavior): `save()` throws for the hydrated documents. Chain
      * `readOnly(false)` after this method to opt into saving the sliced
-     * document — the dirty list is then written whole (replace semantics).
+     * document; the dirty list is then written whole (replace semantics).
      *
      * @param string $field The array field to slice.
      * @param int $limit The number of elements to return.
@@ -346,7 +346,7 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
      * Only the first matched element reaches the document (the server omits the
      * field entirely when nothing matches). Pair with `contain()` for embedded
      * hydration; the query is marked read-only with the same `readOnly(false)`
-     * opt-in as {@see selectSlice()}. ODM extension — no direct cake analog.
+     * opt-in as {@see selectSlice()}. ODM extension: no direct cake analog.
      *
      * @param string $field The array field to match against.
      * @param array<string, mixed> $conditions The `$elemMatch` conditions.
@@ -693,7 +693,7 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
      *
      * When the query carries an in-pipeline eager load (`matching()` /
      * `contain()` via `$lookup`), the count must run through the pipeline
-     * because rows are joined, filtered and possibly unwound by those stages —
+     * because rows are joined, filtered and possibly unwound by those stages, so
      * a bare `countDocuments($filter)` would ignore them. The pipeline is built
      * on a clone (mirroring cake's `cleanCopy()`) so the source query is never
      * mutated, then a `$count` stage is appended so the server aggregates

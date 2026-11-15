@@ -90,8 +90,8 @@ class MongoPlugin extends BasePlugin implements ManifestInterface
      * Register the Mongo MCP tools with Ignis.
      *
      * Merges into `Ignis.mcp.tools.include` (never overwrites) so other
-     * plugins — e.g. a future Panifex tool set — can append their own tools
-     * the same way and `ToolRegistry` picks them all up.
+     * plugins (e.g. a future Panifex tool set) can append their own tools
+     * the same way; `ToolRegistry` picks them all up.
      *
      * @return void
      */

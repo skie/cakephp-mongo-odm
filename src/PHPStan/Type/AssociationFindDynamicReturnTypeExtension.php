@@ -23,10 +23,10 @@ use PHPStan\Type\Type;
  * collection's document template parameter, so chains such as
  * `$this->Articles->Authors->find()->first()` resolve to
  * `EntityInterface|null` instead of `Author|null`. This extension reads the
- * association's target collection type — once
+ * association's target collection type, and once
  * `CollectionAssociationTypeNodeResolverExtension` has converted the
  * intersection `BelongsTo&AuthorsCollection` into the generic
- * `BelongsTo<AuthorsCollection>` — derives the document class via the ODM
+ * `BelongsTo<AuthorsCollection>` derives the document class via the ODM
  * naming convention, and replaces the return type with
  * `SelectQuery<AuthorDocument>`.
  */

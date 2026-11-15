@@ -18,7 +18,7 @@ use Crustum\Mongo\Migration\Db\Adapter\AdapterInterface;
  *
  * Ported and reduced from cakephp/migrations `Db\Plan\Plan`: instead of SQL
  * dialect statements, actions are executed through the Mongo adapter. Mongo has
- * no "add column" DDL — fields are `$jsonSchema` validator properties — so
+ * no "add column" DDL: fields are `$jsonSchema` validator properties, so
  * `AddField`/`RemoveField` actions are folded into a `setValidator` call built
  * from the declared fields (merged with the live validator for updates).
  *

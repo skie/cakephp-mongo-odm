@@ -786,7 +786,7 @@ class CollectionSchema implements CollectionSchemaInterface
     public function isNullable(string $name): bool
     {
         // A field is nullable when the validator's own definition allows `null`
-        // (bsonType `['type', 'null']`) — i.e. the migration/schema declared it
+        // (bsonType `['type', 'null']`), i.e. the migration/schema declared it
         // nullable. Falling back to the field's explicit null flag.
         $properties = $this->validator()->getProperties();
         if (isset($properties[$name]['bsonType'])) {

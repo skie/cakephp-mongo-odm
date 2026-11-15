@@ -137,7 +137,7 @@ class MongoDatabaseQuery extends Tool
      * After the MCP JSON round-trip `{}` and `[]` are indistinguishable (both
      * decode to an empty PHP array), which the driver would encode as a BSON
      * array. Conversion happens only where the server grammar demands a
-     * document — an array there is always a server error, so normalization
+     * document: an array there is always a server error, so normalization
      * can only fix commands, never break working ones. Positions where empty
      * arrays are valid (`pipeline`, `$facet` branches, `$in`-style operator
      * operands) are left untouched.

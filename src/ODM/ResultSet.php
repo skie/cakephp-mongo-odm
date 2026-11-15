@@ -358,7 +358,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      * Mongo rows are already nested, so a projection filters the root document
      * fields. Include-style projections (`field => 1`) keep only the listed
      * fields; exclude-style projections (`field => 0`) drop the listed fields.
-     * Nested association data is left untouched — it is deconstructed before
+     * Nested association data is left untouched; it is deconstructed before
      * the entity is built. A missing key (e.g. `_id` not selected) surfaces as
      * absent on the row, so eager loading can detect unusable selects.
      *
@@ -806,7 +806,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      * The matching junction `$lookup` loads every link of the parent, so the
      * row matching the unwound target (by target foreign key) wins; the first
      * row is the fallback (cake parity with the unhydrated path). The junction
-     * `_id` is stripped — `_matchingData` carries link values, not identity.
+     * `_id` is stripped; `_matchingData` carries link values, not identity.
      *
      * @param array<array-key, mixed> $junctionRows Raw junction rows.
      * @param \Crustum\Mongo\ODM\Association\BelongsToMany $association The association.
@@ -967,7 +967,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      * Returns the number of rows buffered in this result set.
      *
      * Counts the buffered rows (mirroring cake's BufferedIterator::count), not
-     * the total documents matching the query — the latter is available via
+     * the total documents matching the query; the latter is available via
      * `SelectQuery::count()`. Counting the buffer avoids re-hitting Mongo.
      *
      * @return int

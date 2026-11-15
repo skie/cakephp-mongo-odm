@@ -23,7 +23,7 @@ use function Cake\Core\pluginSplit;
  * strategy without forgoing SQL or controller integration testing.
  *
  * Fixture support is via `Crustum\Mongo\TestSuite\TestFixture` mixed into the
- * regular `$fixtures` list — Cake's `FixtureHelper` is connection-generic and
+ * regular `$fixtures` list; Cake's `FixtureHelper` is connection-generic and
  * handles SQL and Mongo fixtures together. `TransactionStrategy` cannot be used
  * for Mongo (no SQL savepoints), so when Mongo fixtures are present this trait
  * falls back to `TruncateStrategy`; pure-SQL tests keep the app-configured

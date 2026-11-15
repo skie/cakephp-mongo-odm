@@ -10,7 +10,7 @@ use Crustum\Mongo\Database\Expression\UpdateOperatorExpression;
  * Fluent factory for Mongo update operator expressions.
  *
  * Access via `UpdateQuery::func()`. Values returned from here are meant as the
- * right-hand side of `set()` / `updateAll()` field maps — the field name on the
+ * right-hand side of `set()` / `updateAll()` field maps: the field name on the
  * left selects the document path to update.
  *
  * ```php
@@ -53,7 +53,7 @@ class UpdateFunctionsBuilder extends FunctionsBuilder
     }
 
     /**
-     * SQL-style `field = field + n` sugar — resolves to `$inc` on the set key.
+     * SQL-style `field = field + n` sugar that resolves to `$inc` on the set key.
      *
      * When the increment amount is omitted, adds 1. When a field identifier is
      * passed, it is ignored (the map key in `set()` names the target field).

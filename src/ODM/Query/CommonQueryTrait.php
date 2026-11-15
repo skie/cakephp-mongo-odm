@@ -59,7 +59,7 @@ trait CommonQueryTrait
      * Configures the Database-layer field resolver for this repository.
      *
      * Mongo has no table aliases, so `Alias.field` keys are stripped to their
-     * bare field (`Alias._id` → `_id`) at compilation time — the Mongo analog
+     * bare field (`Alias._id` → `_id`) at compilation time, the Mongo analog
      * of cake's `IdentifierQuoter`. This is set once here, shared by Select,
      * Update, and Delete queries, so `where` / `orderBy` / `select` / `groupBy`
      * / `updateAll` / `deleteAll` / `exists` all resolve identically without
@@ -214,7 +214,7 @@ trait CommonQueryTrait
             return $this;
         }
 
-        // `find('all', ...$options)` still applies the options (cake parity) —
+        // `find('all', ...$options)` still applies the options (cake parity),
         // `Collection::get($id, ...['contain' => ...])` relies on it. Only the
         // named (string-keyed) args are query options.
         if ($type === 'all') {
