@@ -749,7 +749,9 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
             return (int)($first['total'] ?? 0);
         }
 
-        return $connection->getCollection($this->getCollection())->countDocuments($builder->getFilter());
+        return $connection->getDriver($this->getConnectionRole())
+            ->getCollection($this->getCollection())
+            ->countDocuments($builder->getFilter());
     }
 
     /**
