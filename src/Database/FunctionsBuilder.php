@@ -210,7 +210,7 @@ class FunctionsBuilder
      * Raw `$concat` fails on non-string operands (same strictness as
      * Postgres `concat()` before bound-param casts). This wrapper applies
      * `$toString` to int/float/bool operands. Field paths, literals and
-     * expressions pass through untouched — wrap them with `toString()`
+     * expressions pass through untouched. Wrap them with `toString()`
      * yourself when the stored type is not a string.
      *
      * @param list<mixed> $args The expressions to concatenate
@@ -792,7 +792,7 @@ class FunctionsBuilder
     /**
      * Builds an `$eq` comparison expression.
      *
-     * Renders as `['$eq' => [$left, $right]]` — the `$expr` form used inside
+     * Renders as `['$eq' => [$left, $right]]`, the `$expr` form used inside
      * `$filter` / `$cond` (aggregation) documents, not the query `{field: value}`
      * form.
      *
@@ -947,7 +947,7 @@ class FunctionsBuilder
     /**
      * Wraps an aggregation expression as an `$expr` match operand.
      *
-     * The operand renders verbatim — never build it from user-controlled
+     * The operand renders verbatim. Never build it from user-controlled
      * data (NoSQL-injection surface).
      *
      * @param mixed $expression The inner expression.
@@ -2775,6 +2775,9 @@ class FunctionsBuilder
      * Defines a custom aggregation function in JavaScript (`$function`).
      *
      * Named `functionOperator` because `function` is a reserved word.
+     *
+     * The body executes server-side; never build it from user-controlled
+     * data (code-execution surface, same as any verbatim/raw expression).
      *
      * @param mixed $body The function body (Code or string).
      * @param list<mixed> $args The arguments passed to the function.

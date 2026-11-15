@@ -120,9 +120,13 @@ class QueryBuilder
     /**
      * Add conditions to the query
      *
-     * String conditions pass through verbatim and are not sanitized — never
+     * String conditions pass through verbatim and are not sanitized. Never
      * build them from user-controlled data (NoSQL-injection surface; prefer
      * the array form with bound values).
+     *
+     * Expression conditions merge via `getConditions()`, so BSON scalars
+     * (`ObjectId`, `UTCDateTime`, …) survive with their types intact instead
+     * of degrading through a JSON round-trip.
      *
      * @param \Crustum\Mongo\Database\Expression\Expression|array<string, mixed>|string $conditions The conditions to add
      * @param array<string, mixed>                                                     $values     Array of values to be bound to placeholders
@@ -131,10 +135,14 @@ class QueryBuilder
     public function where(array|string|Expression $conditions, array $values = [])
     {
         if ($conditions instanceof Expression) {
-            $this->_conditions = array_merge(
-                $this->_conditions,
-                json_decode($conditions->sql(new ValueBinder()), true),
-            );
+            if ($conditions instanceof MongoExpressionInterface) {
+                $this->_conditions = array_merge($this->_conditions, $conditions->getConditions());
+            } else {
+                $this->_conditions = array_merge(
+                    $this->_conditions,
+                    json_decode($conditions->sql(new ValueBinder()), true),
+                );
+            }
 
             return $this;
         }
@@ -279,7 +287,7 @@ class QueryBuilder
      * Unlike {@see \Crustum\Mongo\Database\FunctionsBuilder::slice()}, which
      * builds the aggregation-expression form (`{$slice: [<array>, <pos>, <n>]}`),
      * this is the find-projection form (`{field: {$slice: [skip, limit]}}`)
-     * for `options.projection` — the two wire shapes are not interchangeable.
+     * for `options.projection`; the two wire shapes are not interchangeable.
      *
      * @param string $field The array field to slice.
      * @param int $skip The number of elements to skip first.
