@@ -127,6 +127,140 @@ class BehaviorTest extends TestCase
         $this->assertEquals([], $behavior->implementedFinders());
     }
 
+    /**
+     * testImplementedMethods
+     */
+    public function testImplementedMethods(): void
+    {
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test2Behavior($collection);
+        $expected = [
+            'dosomething' => 'dosomething',
+        ];
+        $this->assertEquals($expected, $behavior->implementedMethods());
+    }
+
+    /**
+     * testImplementedMethodsAliased
+     */
+    public function testImplementedMethodsAliased(): void
+    {
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test2Behavior($collection, [
+            'implementedMethods' => [
+                'aliased' => 'doSomething',
+            ],
+        ]);
+        $expected = [
+            'aliased' => 'dosomething',
+        ];
+        $this->assertEquals($expected, $behavior->implementedMethods());
+    }
+
+    /**
+     * testImplementedMethodsDisabled
+     */
+    public function testImplementedMethodsDisabled(): void
+    {
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test2Behavior($collection, [
+            'implementedMethods' => [],
+        ]);
+        $expected = [];
+        $this->assertEquals($expected, $behavior->implementedMethods());
+    }
+
+    /**
+     * Methods are not proxied unless the `implementedMethods` config is set.
+     */
+    public function testImplementedMethodsNotEnabledByDefault(): void
+    {
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test3Behavior($collection);
+        $this->assertEquals([], $behavior->implementedMethods());
+    }
+
+    /**
+     * When `implementedMethods` config is `true` the methods are derived using reflection.
+     */
+    public function testImplementedMethodsResolvedWithReflection(): void
+    {
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test3Behavior($collection, [
+            'implementedMethods' => true,
+        ]);
+        $expected = [
+            'dosomething' => 'dosomething',
+            'testreflectioncache' => 'testreflectioncache',
+        ];
+        $this->assertEquals($expected, $behavior->implementedMethods());
+    }
+
+    /**
+     * Numerically indexed lists of method names are normalized to a map
+     * where each value is also used as its key.
+     */
+    public function testImplementedMethodsNumericList(): void
+    {
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test3Behavior($collection, [
+            'implementedMethods' => ['doSomething', 'aliased' => 'doSomething'],
+        ]);
+        $expected = [
+            'dosomething' => 'dosomething',
+            'aliased' => 'dosomething',
+        ];
+        $this->assertEquals($expected, $behavior->implementedMethods());
+    }
+
+    /**
+     * Numerically indexed lists work for behaviors that also have a default
+     * method map, with the list entries taking precedence.
+     */
+    public function testImplementedMethodsNumericListWithDefaultMap(): void
+    {
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test2Behavior($collection, [
+            'implementedMethods' => ['doSomething'],
+        ]);
+        $expected = [
+            'dosomething' => 'dosomething',
+        ];
+        $this->assertEquals($expected, $behavior->implementedMethods());
+    }
+
+    /**
+     * Alias keys and method names are lowercased in the generated map
+     * as method resolution is case-insensitive.
+     */
+    public function testImplementedMethodsAreLowercased(): void
+    {
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test3Behavior($collection, [
+            'implementedMethods' => ['DoAlias' => 'DoSomething'],
+        ]);
+        $expected = [
+            'doalias' => 'dosomething',
+        ];
+        $this->assertEquals($expected, $behavior->implementedMethods());
+    }
+
+    /**
+     * The generated map is memoized on first read, later changes to the
+     * `implementedMethods` config do not refresh it.
+     */
+    public function testImplementedMethodsCachedAfterFirstRead(): void
+    {
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test3Behavior($collection, [
+            'implementedMethods' => ['DoAlias' => 'DoSomething'],
+        ]);
+        $this->assertSame(['doalias' => 'dosomething'], $behavior->implementedMethods());
+
+        $behavior->setConfig('implementedMethods', ['other' => 'doSomething'], false);
+        $this->assertSame(['doalias' => 'dosomething'], $behavior->implementedMethods());
+    }
+
     public function testVerifyConfig(): void
     {
         $collection = Mockery::mock(BaseCollection::class);
@@ -150,7 +284,7 @@ class BehaviorTest extends TestCase
     public function testVerifyImplementedFindersInvalid(): void
     {
         $this->expectException(CakeException::class);
-        $this->expectExceptionMessage('The finder method `findNotDefined` is not callable on `' . Test2Behavior::class . '`');
+        $this->expectExceptionMessage('The method `findNotDefined` is not callable on class `' . Test2Behavior::class . '`');
         $collection = Mockery::mock(BaseCollection::class);
         $behavior = new Test2Behavior($collection, [
             'implementedFinders' => [
@@ -171,5 +305,35 @@ class BehaviorTest extends TestCase
         ]);
         $behavior->verifyConfig();
         $this->assertTrue(true, 'No exception thrown');
+    }
+
+    /**
+     * `implementedMethods` set to `true` resolves the methods using reflection,
+     * so there is nothing to verify.
+     */
+    public function testVerifyConfigImplementedMethodsReflection(): void
+    {
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test2Behavior($collection, [
+            'implementedMethods' => true,
+        ]);
+        $behavior->verifyConfig();
+        $this->assertTrue(true, 'No exception thrown');
+    }
+
+    /**
+     * testVerifyImplementedMethodsInvalid
+     */
+    public function testVerifyImplementedMethodsInvalid(): void
+    {
+        $this->expectException(CakeException::class);
+        $this->expectExceptionMessage('The method `iDoNotExist` is not callable on class `' . Test2Behavior::class . '`');
+        $collection = Mockery::mock(BaseCollection::class);
+        $behavior = new Test2Behavior($collection, [
+            'implementedMethods' => [
+                'aliased' => 'iDoNotExist',
+            ],
+        ]);
+        $behavior->verifyConfig();
     }
 }

@@ -2865,7 +2865,10 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
     }
 
     /**
-     * Handles dynamic finders.
+     * Handles behavior method proxying and dynamic finders.
+     *
+     * Behavior methods opted in via the `implementedMethods` config are
+     * resolved first; `findBy*` dynamic finders second.
      *
      * @param string $method Name of the method to be invoked.
      * @param array<int, mixed> $args List of arguments passed to the function.
@@ -2874,6 +2877,10 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      */
     public function __call(string $method, array $args): mixed
     {
+        if ($this->behaviors->hasMethod($method)) {
+            return $this->behaviors->call($method, $args);
+        }
+
         if (preg_match('/^find(?:\w+)?By/', $method) > 0) {
             return $this->dynamicFinder($method, $args);
         }
@@ -3220,6 +3227,84 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
         $rule = new $class($fields, $options);
 
         return $rule($document, ['repository' => $this]);
+    }
+
+    /**
+     * Creates a validator using a custom method inside the collection.
+     *
+     * Mirrors the CakePHP 6 creation order: the `Collection.buildValidator`
+     * event fires before the `validation{Name}()` method, so listeners can
+     * register additional providers first.
+     *
+     * @param string $name The name of the validation set to create.
+     * @return \Cake\Validation\Validator
+     * @throws \InvalidArgumentException
+     */
+    protected function createValidator(string $name): Validator
+    {
+        $method = 'validation' . ucfirst($name);
+        if (!$this->validationMethodExists($method)) {
+            $message = sprintf('The `%s::%s()` validation method does not exist.', static::class, $method);
+            throw new InvalidArgumentException($message);
+        }
+
+        $validator = new $this->_validatorClass();
+        $event = defined(static::class . '::BUILD_VALIDATOR_EVENT')
+            ? static::BUILD_VALIDATOR_EVENT
+            : 'Model.buildValidator';
+        $this->dispatchEvent($event, compact('validator', 'name'));
+
+        $validator = $this->$method($validator);
+
+        assert(
+            $validator instanceof Validator,
+            sprintf(
+                'The `%s::%s()` validation method must return an instance of `%s`.',
+                static::class,
+                $method,
+                Validator::class,
+            ),
+        );
+
+        return $validator;
+    }
+
+    /**
+     * Checks if a validation method exists on the collection or its behaviors.
+     *
+     * @param string $name Validation method name.
+     * @return bool
+     */
+    protected function validationMethodExists(string $name): bool
+    {
+        return method_exists($this, $name) || $this->behaviors->hasMethod($name);
+    }
+
+    /**
+     * Gets the object and method that should be used to invoke a validation rule method.
+     *
+     * Resolves rule methods provided by behaviors when the behavior's
+     * `implementedMethods` config is set. The rule method name is matched
+     * against the configured alias keys, case-insensitively.
+     *
+     * @param string $method The name of the rule method.
+     * @return array{0: object, 1: string}|null Provider and method to invoke, or null to invoke the method on the collection itself.
+     */
+    public function resolveRuleProvider(string $method): ?array
+    {
+        if (method_exists($this, $method) || !$this->behaviors->hasMethod($method)) {
+            return null;
+        }
+
+        $needle = strtolower($method);
+        foreach ($this->behaviors as $behavior) {
+            $map = $behavior->implementedMethods();
+            if (isset($map[$needle])) {
+                return [$behavior, $map[$needle]];
+            }
+        }
+
+        return null;
     }
 
     /**

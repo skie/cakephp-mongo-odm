@@ -67,17 +67,6 @@ class Test3Behavior extends Behavior
     }
 
     /**
-     * implementedMethods
-     *
-     * @return array<string, string>
-     */
-    #[\Override]
-    public function implementedMethods(): array
-    {
-        return [];
-    }
-
-    /**
      * Expose the reflection-derived finder map for testing.
      *
      * Since this is public - it'll show up as callable which is a side-effect

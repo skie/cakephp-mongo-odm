@@ -39,6 +39,15 @@ abstract class Behavior implements EventListenerInterface
     protected array $defaultConfig = [];
 
     /**
+     * Cached, normalized map of proxied methods.
+     *
+     * Generated on first read and reused for subsequent calls.
+     *
+     * @var array<string, string>|null
+     */
+    private ?array $implementedMethods = null;
+
+    /**
      * Constructor.
      *
      * @param \Crustum\Mongo\ODM\BaseCollection $collection The collection the behavior is attached to.
@@ -127,18 +136,48 @@ abstract class Behavior implements EventListenerInterface
     /**
      * Gets the public methods exposed through the behavior registry.
      *
+     * Proxying of behavior methods through the collection instance is
+     * disabled by default. To enable it, set the `implementedMethods`
+     * config to `true` or a method map when adding the behavior. When set
+     * to `true` the list of proxied methods is derived using reflection.
+     * Methods declared on `Crustum\Mongo\ODM\Behavior`, event callback
+     * methods and finder methods are excluded from the reflected list.
+     *
+     * The config can also be a numerically indexed list of method names, in
+     * which case each method is proxied under its own name.
+     *
+     * The generated map is normalized: alias keys and method names are
+     * lowercased, as method resolution is case-insensitive. Consumers can
+     * compare against it without having to normalize case themselves.
+     *
+     * The generated map is memoized on first read. Later changes to the
+     * `implementedMethods` config do not refresh it.
+     *
      * @return array<string, string>
      */
     public function implementedMethods(): array
     {
-        $configured = $this->getConfig('implementedMethods');
-        if (is_array($configured)) {
-            return $configured;
+        if ($this->implementedMethods !== null) {
+            return $this->implementedMethods;
         }
 
-        $this->reflectionFinders();
+        $methods = $this->getConfig('implementedMethods');
+        if ($methods === true) {
+            $this->reflectionFinders();
 
-        return self::$reflectionCache[static::class]['methods'];
+            $methods = self::$reflectionCache[static::class]['methods'];
+        } elseif (!is_array($methods)) {
+            $methods = [];
+        }
+
+        // Support numerically indexed method names, where each value is used as its own alias key.
+        $map = [];
+        foreach ($methods as $key => $method) {
+            $key = is_int($key) ? $method : $key;
+            $map[strtolower($key)] = strtolower($method);
+        }
+
+        return $this->implementedMethods = $map;
     }
 
     /**
@@ -160,21 +199,24 @@ abstract class Behavior implements EventListenerInterface
     }
 
     /**
-     * Verifies configured finder aliases.
+     * Verifies configured finder and method aliases.
      *
      * @return void
-     * @throws \Cake\Core\Exception\CakeException If a configured finder is not callable.
+     * @throws \Cake\Core\Exception\CakeException If a configured finder or method is not callable.
      */
     public function verifyConfig(): void
     {
-        $finders = $this->getConfig('implementedFinders');
-        if (!is_array($finders)) {
-            return;
-        }
+        $keys = ['implementedFinders', 'implementedMethods'];
+        foreach ($keys as $key) {
+            $configured = $this->getConfig($key);
+            if (!is_array($configured)) {
+                continue;
+            }
 
-        foreach ($finders as $method) {
-            if (!is_string($method) || !is_callable([$this, $method])) {
-                throw new CakeException(sprintf('The finder method `%s` is not callable on `%s`.', (string)$method, static::class));
+            foreach ($configured as $method) {
+                if (!is_string($method) || !is_callable([$this, $method])) {
+                    throw new CakeException(sprintf('The method `%s` is not callable on class `%s`.', (string)$method, static::class));
+                }
             }
         }
     }
