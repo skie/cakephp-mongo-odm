@@ -871,8 +871,6 @@ class Manager
                     $origDisplayErrors = ini_get('display_errors');
                     ini_set('display_errors', 'On');
 
-                    // Anonymous-class files return the migration instance from
-                    // `require`; named classes are required once and constructed.
                     $migrationInstance = null;
                     if (!class_exists($class)) {
                         $migrationInstance = require $filePath;

@@ -225,10 +225,6 @@ class Plan
 
             $definition = ['bsonType' => $bsonType];
 
-            // Nested shape: `items` (array of objects → embedMany) and
-            // `properties` (object → embedOne) are carried through verbatim so
-            // migrations can declare embedded documents without hand-writing
-            // setValidator().
             foreach (['items', 'properties', 'enum'] as $key) {
                 if (isset($options[$key]) && is_array($options[$key])) {
                     $definition[$key] = $options[$key];
@@ -283,7 +279,6 @@ class Plan
      */
     protected function resolveConflicts(): void
     {
-        // A dropped collection cancels every other action for it.
         foreach ($this->drops as $drop) {
             $name = $drop->getCollectionName();
             unset($this->creates[$name], $this->validators[$name], $this->fields[$name], $this->fieldRemoves[$name]);
@@ -297,8 +292,6 @@ class Plan
             );
         }
 
-        // addIndex + dropIndex for the same index name are a net no-op,
-        // regardless of the order they were declared in.
         foreach (array_keys($this->indexCreates) as $key) {
             if (isset($this->indexDrops[$key])) {
                 unset($this->indexCreates[$key], $this->indexDrops[$key]);

@@ -68,6 +68,9 @@ class EmbedStrategy implements TranslateStrategyInterface
     /**
      * Constructor
      *
+     * Translations are embedded in the source document, the "translation
+     * collection" is the source collection itself.
+     *
      * @param \Crustum\Mongo\ODM\BaseCollection $collection Collection instance.
      * @param array<string, mixed> $config Configuration.
      */
@@ -75,8 +78,6 @@ class EmbedStrategy implements TranslateStrategyInterface
     {
         $this->initConfig($config);
         $this->collection = $collection;
-        // Translations are embedded in the source document, so the "translation
-        // collection" is the source collection itself.
         $this->translationCollection = $collection;
     }
 
@@ -100,15 +101,11 @@ class EmbedStrategy implements TranslateStrategyInterface
             $this->applyTranslatedFilters($query, $config, $locale, $options);
             $this->rewriteTranslatedClauses($query, $config, $locale);
 
-            // The merge needs the embedded translations in the projection; a
-            // selective `select()` would otherwise drop the field.
             if ($query->clause('select') !== []) {
                 $query->selectAlso([$config['embedField']]);
             }
         }
 
-        // Always hydrate the embedded translations so a later patch/save can
-        // merge into them; only non-default locales are merged into the root.
         $query->formatResults(
             fn(CollectionInterface $results): CollectionInterface => $this->rowMapper($results, $locale, $isDefault),
             SelectQuery::PREPEND,
@@ -141,9 +138,6 @@ class EmbedStrategy implements TranslateStrategyInterface
             $translations = [];
         }
 
-        // Preserve the stored translations when only a subset was patched: the
-        // marshaller may hand back just the incoming locales, so merge them
-        // over the previously-loaded map instead of replacing it wholesale.
         if (!$entity->isNew() && $entity->isDirty($config['embedField'])) {
             $original = $entity->has($config['embedField']) ? $this->normalize($entity->getOriginal($config['embedField'])) : null;
             if (is_array($original)) {
@@ -153,8 +147,6 @@ class EmbedStrategy implements TranslateStrategyInterface
 
         $changed = false;
 
-        // Serialize bundled translation documents (marshalled via `_translations`
-        // or created through `getOrCreateTranslation()`).
         foreach ($translations as $lang => $translation) {
             if ($translation instanceof EntityInterface) {
                 $translations[$lang] = $translation->toArray();
@@ -162,7 +154,6 @@ class EmbedStrategy implements TranslateStrategyInterface
             }
         }
 
-        // Drop empty translation fields and empty locales when configured.
         if ($config['allowEmptyTranslations'] === false) {
             foreach ($translations as $lang => $fields) {
                 if (!is_array($fields)) {
@@ -184,9 +175,6 @@ class EmbedStrategy implements TranslateStrategyInterface
             }
         }
 
-        // Fold dirty root translated fields into the active locale's embedded
-        // map (cake semantics: a non-default locale is saved through the
-        // translation, never into the default-locale root fields).
         if ($locale !== $config['defaultLocale']) {
             foreach ($this->translatedFields() as $field) {
                 if ($entity->isDirty($field)) {
@@ -198,8 +186,6 @@ class EmbedStrategy implements TranslateStrategyInterface
         }
 
         if ($changed) {
-            // An empty map must be persisted as an empty object, not an empty
-            // array, to satisfy the `bsonType: object` validator.
             $entity->set($config['embedField'], $translations === [] ? (object)[] : $translations);
         }
     }
@@ -285,15 +271,11 @@ class EmbedStrategy implements TranslateStrategyInterface
                     continue;
                 }
 
-                // The row mapper may have hydrated the locales into Documents
-                // already; accept both raw arrays and Documents.
                 $data = $data instanceof EntityInterface ? $data->toArray() : $this->normalize($data);
                 if (!is_array($data)) {
                     continue;
                 }
 
-                // Mirror the shadow/EAV translation rows: each translation
-                // carries its own `locale` marker.
                 $data['locale'] = $lang;
                 $translationDocument = new $documentClass($data, [
                     'markClean' => true,
@@ -334,8 +316,6 @@ class EmbedStrategy implements TranslateStrategyInterface
                 ? ($row->has($config['embedField']) ? $row->get($config['embedField']) : null)
                 : ($row[$config['embedField']] ?? null);
 
-            // Hydrate every locale into a translation document so a subsequent
-            // patch/save can merge into it (the marshaller requires Documents).
             $translations = [];
             foreach ((array)$this->normalize($raw) as $lang => $fields) {
                 $data = $fields instanceof EntityInterface ? $fields->toArray() : $this->normalize($fields);
@@ -388,9 +368,6 @@ class EmbedStrategy implements TranslateStrategyInterface
                 $row->setDirty('_locale', false);
             }
 
-            // The embedded translations were merged into the root fields; hide
-            // the storage map so it does not leak into `toArray()`, but keep it
-            // on the entity so a subsequent save can still merge into it.
             $this->hideEmbeddedTranslations($row, $config['embedField']);
 
             return $row;

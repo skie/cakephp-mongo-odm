@@ -124,7 +124,6 @@ class MongoDatabaseQuery extends Tool
                 throw new InvalidArgumentException('Please pass a valid Mongo command');
             }
 
-            // Check nested write ops recursively with conservative allow list
             $this->ensureNoNestedWriteInAggregation($pipeline);
         }
 
@@ -252,8 +251,6 @@ class MongoDatabaseQuery extends Tool
             throw new InvalidArgumentException(sprintf('A pipeline exceeds the maximum of %d stages.', self::MAX_STAGES_PER_PIPELINE));
         }
 
-        // These aggregation stages may contain nested aggregation pipelines
-        // and must be checked for write ops recursively.
         $supportsNestedWrites = ['facet', 'lookup', 'unionWith'];
 
         // Every known read-only aggregation stage. Kept as an allow list (rather than
@@ -300,7 +297,6 @@ class MongoDatabaseQuery extends Tool
             'vectorSearch',
         ]);
 
-        // A pipeline is a list of single-key stage documents, e.g. [['$match' => [...]], ...].
         foreach ($pipeline as $stage) {
             if (!is_array($stage)) {
                 throw new InvalidArgumentException('Please pass a valid Mongo command');
@@ -341,7 +337,6 @@ class MongoDatabaseQuery extends Tool
 
                 case 'lookup':
                 case 'unionWith':
-                    // Both stages take an optional single sub-pipeline; unionWith may also be a plain collection name.
                     if (is_array($stageBody) && isset($stageBody['pipeline'])) {
                         $nested = $stageBody['pipeline'];
 

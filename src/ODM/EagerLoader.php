@@ -176,12 +176,8 @@ class EagerLoader
     public function setMatching(string $associationPath, ?callable $builder = null, array $options = []): static
     {
         $this->matching ??= new static();
-        // `$options` first so an explicit `negateMatch`/`joinType`/`fields`
-        // from `notMatching()`/`joinWith()` wins over the defaults.
+
         $sharedOptions = $options + ['negateMatch' => false, 'matching' => true];
-        // The builder belongs to the last association in the path. Inheriting
-        // it would apply the target's conditions to every association
-        // leading up to it as well.
         unset($sharedOptions['queryBuilder']);
 
         $contains = [];

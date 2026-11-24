@@ -408,7 +408,6 @@ class CakeMongoAdapter implements AdapterInterface
         $plugin = $this->resolveSeedPlugin($seed);
         $conditions = ['seed_name' => $seed->getName()];
 
-        // Also remove entries logged before plugin attribution was fixed.
         $conditions['$or'] = $plugin !== null
             ? [['plugin' => $plugin], ['plugin' => null]]
             : [['plugin' => null]];

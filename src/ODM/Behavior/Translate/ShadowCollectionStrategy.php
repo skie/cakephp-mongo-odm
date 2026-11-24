@@ -406,9 +406,6 @@ class ShadowCollectionStrategy extends AbstractStrategy
         $newOptions = [$this->translationCollection->getAlias() => ['validate' => false]];
         $options['associated'] = $newOptions + $options['associated'];
 
-        // Check early if empty translations are present in the entity.
-        // If this is the case, unset them to prevent persistence.
-        // This only applies if $this->getConfig()['allowEmptyTranslations'] is false
         if ($this->getConfig()['allowEmptyTranslations'] === false) {
             $this->unsetEmptyFields($entity);
         }
@@ -433,11 +430,6 @@ class ShadowCollectionStrategy extends AbstractStrategy
         $primaryKey = current((array)$this->collection->getPrimaryKey());
         $id = $entity->has($primaryKey) ? $entity->get($primaryKey) : null;
 
-        // When we have no key and bundled translations, the root entity is
-        // still persisted: unlike SQL, `BaseCollection::insert()` always adds
-        // a generated `_id`, so no dirty placeholder fields are needed here.
-        // When $noFields holds and we reached this point there is at least one
-        // bundled translation ($noBundled was false).
         if ($noFields && !$id) {
             return;
         }
@@ -601,9 +593,7 @@ class ShadowCollectionStrategy extends AbstractStrategy
                 }
             },
         ]);
-        // Always project the lookup result: when the query later adds a
-        // selective `select()` (e.g. through an eager-loaded association
-        // query builder), the `translations` field must survive the merge.
+
         $query->selectAlso(['translations']);
 
         return $query->formatResults($this->groupTranslations(...), SelectQuery::PREPEND);
@@ -657,9 +647,6 @@ class ShadowCollectionStrategy extends AbstractStrategy
                     'markClean' => true,
                     'markNew' => false,
                 ]);
-                // Keep `_id`/`_shadow_id` as hidden fields so existing
-                // translations can be updated on save, without leaking the
-                // technical keys into `toArray()` output.
                 $translationDocument->setHidden(array_intersect(
                     ['_id', '_shadow_id'],
                     array_keys($data),

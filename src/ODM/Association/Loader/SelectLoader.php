@@ -49,9 +49,6 @@ class SelectLoader implements LoaderInterface
     {
         $options += $this->options;
 
-        // Association conditions AND per-load conditions both apply (cake
-        // parity); per-load keys win on a collision. Closure conditions are
-        // resolved by the loader's where() path and cannot be merged.
         $callConditions = $options['conditions'] ?? null;
         if (
             isset($this->options['conditions'])

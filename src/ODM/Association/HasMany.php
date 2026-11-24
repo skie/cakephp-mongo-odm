@@ -406,8 +406,7 @@ class HasMany extends Association
             $currentEntities = $targetEntities;
         } else {
             $pkFields = (array)$this->getTarget()->getPrimaryKey();
-            // Keep every new (unsaved) target; drop only persisted targets that
-            // already exist in the current set (cake60 reject semantics).
+
             $targetEntities = array_values(array_filter(
                 $targetEntities,
                 function (mixed $document) use ($currentEntities, $pkFields): bool {

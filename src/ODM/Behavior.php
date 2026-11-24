@@ -170,7 +170,6 @@ abstract class Behavior implements EventListenerInterface
             $methods = [];
         }
 
-        // Support numerically indexed method names, where each value is used as its own alias key.
         $map = [];
         foreach ($methods as $key => $method) {
             $key = is_int($key) ? $method : $key;

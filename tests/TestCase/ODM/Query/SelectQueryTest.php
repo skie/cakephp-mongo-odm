@@ -1909,6 +1909,34 @@ class SelectQueryTest extends TestCase
     }
 
     /**
+     * Compiling the same query twice yields identical output.
+     *
+     * `sql()` re-runs eager-load attachment on every call; the compiler
+     * must not mutate query state across compilations (the Mongo analog
+     * of the double-compile quoting audits upstream).
+     */
+    public function testDoubleCompileIdenticalOutput(): void
+    {
+        $collection = $this->getCollectionLocator()->get('articles');
+        $this->getCollectionLocator()->get('Tags');
+        $this->getCollectionLocator()->get('ArticlesTags', [
+            'collection' => 'articles_tags',
+        ]);
+        $collection->belongsTo('Authors')->setForeignKey('author_id');
+        $collection->belongsToMany('Tags', ['strategy' => 'select']);
+
+        $query = $collection->find()
+            ->select(['articles._id', 'articles.title'])
+            ->contain(['Authors'])
+            ->matching('Tags', fn($q) => $q->where(['Tags.name' => 'tag1']))
+            ->where(['articles.published' => 'Y'])
+            ->orderBy(['articles.title' => 'ASC']);
+
+        $this->assertSame($query->sql(), $query->sql());
+        $this->assertEquals($query->compile(), $query->compile());
+    }
+
+    /**
      * Test that RAND() returns correct results.
      */
     public function testSelectRandom(): void
