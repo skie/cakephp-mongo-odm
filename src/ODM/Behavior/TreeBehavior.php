@@ -323,13 +323,11 @@ class TreeBehavior extends Behavior
             $chain = array_merge($parentNode->get($config['ancestors']), [$parentId]);
         }
 
-        // Re-parent direct children to the grandparent.
         $this->collection->updateAll(
             [$config['parent'] => $parentId],
             [$config['parent'] => $nodeId],
         );
 
-        // Every descendant drops the node from its ancestry chain.
         foreach ($this->scope($this->collection->find())->where([$config['ancestors'] => $nodeId])->all() as $descendant) {
             $descAncestors = $descendant->get($config['ancestors']);
             $new = array_merge($chain, array_slice($descAncestors, $prefixCount));

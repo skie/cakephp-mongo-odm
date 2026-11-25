@@ -163,7 +163,7 @@ class LinkConstraint
      *
      * The count runs on the source collection through a `matching()` join to
      * the association target (cake parity), so conditions referencing either
-     * side — including parent columns — resolve in the pipeline scope instead
+     * side, including parent columns, resolve in the pipeline scope instead
      * of dangling in a target-only filter.
      *
      * Composite keys are supported: source/target key lists are aliased and

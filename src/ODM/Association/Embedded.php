@@ -79,7 +79,7 @@ abstract class Embedded extends Association
      * Whether this association loads but never persists its property.
      *
      * Mirrors Doctrine `notSaved`: the property hydrates normally, but every
-     * write path skips it — insert/update data, the root-save gate, and the
+     * write path skips it: insert/update data, the root-save gate, and the
      * child-scoped write methods are no-ops. In-memory mutations stay in
      * memory.
      *
@@ -292,7 +292,7 @@ abstract class Embedded extends Association
      * Persists an embedded parent document upward through its owning chain.
      *
      * Top-down write: the mutated parent element is refreshed in place at its
-     * owning level (forced `replace` semantics — the element already exists),
+     * owning level (forced `replace` semantics, as the element already exists),
      * recursing until the root collection document performs the database
      * write. Flat `updateQuery()` calls against a non-root parent would match
      * no collection row, so they are never issued for nested parents.
@@ -452,9 +452,9 @@ abstract class Embedded extends Association
     /**
      * Saves a child under a nested (embedded) parent document.
      *
-     * The child is merged into the parent's in-memory value — attached as the
-     * entity for `EmbedOne`, identity-matched replace-or-append for `EmbedMany`
-     * — and the mutated parent is persisted upward via `persistParent()`.
+     * The child is merged into the parent's in-memory value: attached as the
+     * entity for `EmbedOne`, identity-matched replace-or-append for `EmbedMany`.
+     * The mutated parent is persisted upward via `persistParent()`.
      *
      * @param \Cake\Datasource\EntityInterface $parent The nested parent document.
      * @param \Cake\Datasource\EntityInterface $child The embedded child to save.
@@ -485,9 +485,9 @@ abstract class Embedded extends Association
     /**
      * Deletes a child under a nested (embedded) parent document.
      *
-     * The child is removed from the parent's in-memory value — field cleared
-     * for `EmbedOne`, identity- or value-matched removal for `EmbedMany` —
-     * and the mutated parent is persisted upward via `persistParent()`.
+     * The child is removed from the parent's in-memory value: field cleared
+     * for `EmbedOne`, identity- or value-matched removal for `EmbedMany`.
+     * The mutated parent is persisted upward via `persistParent()`.
      *
      * @param \Cake\Datasource\EntityInterface $parent The nested parent document.
      * @param \Cake\Datasource\EntityInterface $child The embedded child to delete.
@@ -690,7 +690,7 @@ abstract class Embedded extends Association
      * Builds the `$filter` stage trimming an `EmbedMany` list for `contain()`
      * conditions.
      *
-     * Contain never filters parents (Cake parity) — it trims the embedded
+     * Contain never filters parents (Cake parity); it trims the embedded
      * array server-side, leaving the parent rows untouched. A cond with no
      * match yields `[]` (present-empty, unlike `$elemMatch`, which omits the
      * field). Only `EmbedMany` lists are filtered; `EmbedOne` and `DBRef`
@@ -761,7 +761,7 @@ abstract class Embedded extends Association
      * Save strategy contract (`replace`|`append`, same member shape as
      * `HasMany`/`BelongsToMany`): `replace` (default) updates the matched
      * element in place; `append` (EmbedMany only) pushes a new element even
-     * when the child already carries an identity — append-duplicate semantics
+     * when the child already carries an identity, using append-duplicate semantics
      * for event-log style lists. `EmbedOne` ignores the strategy (whole-field
      * set either way).
      *
@@ -848,7 +848,7 @@ abstract class Embedded extends Association
      *
      * For EmbedMany this pulls the element by the identity field (default
      * `_id`); for EmbedOne it unsets the field. When the child carries no
-     * identity, the parent's in-memory list is filtered by value equality —
+     * identity, the parent's in-memory list is filtered by value equality:
      * the positional/no-identity path, mirroring JsonField's no-`idField`
      * positional + value-equality delete.
      *
@@ -952,7 +952,7 @@ abstract class Embedded extends Association
      *
      * The root-save counterpart of `saveChild()`: when the list's root-save
      * strategy is `append`, the update dirty loop skips the field and this
-     * method merges the in-memory list into the stored array — identity
+     * method merges the in-memory list into the stored array: identity
      * matches replace in place, identity-less elements get an auto-generated
      * `ObjectId` and are appended, unmentioned stored elements are kept
      * (`HasMany::saveAssociated()` `append` contract). The merge issues one

@@ -1501,6 +1501,13 @@ abstract class TranslateBehaviorTestBase extends TestCase
             ->first();
 
         $this->assertArrayNotHasKey('author', $result->comments);
+        // The contained property keeps its list shape when a nested matching
+        // collapses to a single document under a distinct alias: every item is
+        // a hydrated comment with its identity, never a per-field artifact.
+        $this->assertNotEmpty($result->comments);
+        foreach ($result->comments as $comment) {
+            $this->assertTrue($comment->has('_id'));
+        }
     }
 
     /**

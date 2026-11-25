@@ -30,8 +30,8 @@ use Throwable;
  *
  * Each row is one command (operation plus collection) with a Payload tab
  * (exported command document as pretty JSON) and an Explain tab. Explain
- * runs on demand through the panel endpoint when the tab opens — a small
- * vanilla script with zero shell changes — instead of slowing down every
+ * runs on demand through the panel endpoint when the tab opens, using a small
+ * vanilla script with zero shell changes, instead of slowing down every
  * captured command. The Queries panel never sees these rows: separate
  * hooks, separate endpoint.
  */
@@ -194,6 +194,40 @@ class MongoPanel implements EventListenerInterface
     }
 
     /**
+     * Builds command rows for the DebugBar waterfall.
+     *
+     * Duck-typed timeline source: the toolbar picks it up with no core
+     * changes. One row per command at capture start.
+     *
+     * @param array<string, mixed> $data Mongo panel data.
+     * @param float $requestStart Request start as microtime(true).
+     * @return list<array{at: float, duration_ms: float, type: string, label: string, panel: string, source: array{file: string, line: int}|null, ref: mixed}>
+     */
+    public function timelineEvents(array $data, float $requestStart): array
+    {
+        $events = [];
+        foreach (array_values((array)($data['groups'] ?? [])) as $group) {
+            $group = (array)$group;
+            $started = (float)($group['started'] ?? 0);
+            if ($started <= 0) {
+                continue;
+            }
+
+            $events[] = [
+                'at' => max(0.0, ($started - $requestStart) * 1000),
+                'duration_ms' => max(0.0, (float)($group['duration_ms'] ?? 0)),
+                'type' => 'mongo',
+                'label' => mb_strimwidth((string)($group['label'] ?? 'command'), 0, 120, '…'),
+                'panel' => 'mongo',
+                'source' => null,
+                'ref' => $group['group_id'] ?? null,
+            ];
+        }
+
+        return $events;
+    }
+
+    /**
      * Registers the capture log engine.
      *
      * @return void
@@ -224,7 +258,7 @@ class MongoPanel implements EventListenerInterface
      * Normalizes a logged command to plain arrays.
      *
      * The logged value may be a BSON document, a stdClass graph, or an
-     * array with binary strings — none of which survive the tree export
+     * array with binary strings, none of which survive the tree export
      * or `json_encode()` directly. A JSON round-trip flattens all of them
      * (BSON types implement `JsonSerializable`) and substitutes invalid
      * UTF-8 instead of failing the whole document.
@@ -246,7 +280,7 @@ class MongoPanel implements EventListenerInterface
      * Exports a command document with no depth limit.
      *
      * The command is already JSON-normalized (full depth, circular-safe),
-     * so only sensitive-leaf masking remains — a plain recursive walk
+     * so only sensitive-leaf masking remains: a plain recursive walk
      * with no truncation budget.
      *
      * @param array<string, mixed> $command Normalized command document.
@@ -417,7 +451,7 @@ class MongoPanel implements EventListenerInterface
      *
      * Empty BSON documents decode as `[]`, but the server rejects them in
      * document slots (`cursor` must be missing or an object; `filter` must
-     * be an object). Only known document keys are converted — sequential
+     * be an object). Only known document keys are converted; sequential
      * lists like `pipeline` stay arrays even when empty.
      *
      * @param array<string, mixed> $document Command document.
@@ -583,6 +617,7 @@ class MongoPanel implements EventListenerInterface
             'command' => (array)($attempt['command'] ?? []),
             'status' => 'sent',
             'status_label' => 'Sent',
+            'started' => (float)($attempt['started'] ?? 0),
             'duration_ms' => $duration,
             'duration_label' => static::formatDuration($duration),
             'payload' => (array)($attempt['payload'] ?? []),

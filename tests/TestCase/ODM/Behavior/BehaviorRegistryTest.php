@@ -12,7 +12,7 @@ final class BehaviorRegistryTest extends TestCase
     public function testFindersAndExplicitCalls(): void
     {
         $registry = new BehaviorRegistry(new RegistryCollection());
-        $registry->set('Example', new RegistryBehavior(new RegistryCollection()));
+        $registry->set('Example', new RegistryBehavior(new RegistryCollection(), ['implementedMethods' => true]));
 
         $this->assertTrue($registry->hasFinder('active'));
         $this->assertSame('active', $registry->getFinder('ACTIVE')('active'));

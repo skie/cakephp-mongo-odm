@@ -6,6 +6,7 @@ namespace Crustum\Mongo\Test\TestCase\Migration\Adapter;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Connection;
+use Crustum\Mongo\Database\Driver\MongoDriver;
 use Crustum\Mongo\Database\Schema\SchemaManager;
 use Crustum\Mongo\Migration\BaseMigration;
 use Crustum\Mongo\Migration\Db\Adapter\CakeMongoAdapter;
@@ -94,6 +95,28 @@ class CakeMongoAdapterTest extends TestCase
 
         $this->adapter->dropCollection($name);
         $this->assertFalse($this->adapter->hasCollection($name));
+    }
+
+    /**
+     * hasCollection() on a missing database returns false instead of throwing.
+     *
+     * Mongo `listCollections` on a non-existent database yields no names,
+     * mirroring the `hasTable()` missing-schema contract upstream.
+     *
+     * @return void
+     */
+    public function testHasCollectionMissingDatabase(): void
+    {
+        $connection = new Connection([
+            'driver' => MongoDriver::class,
+            'host' => mongoTestEnv('TEST_MONGO_HOST', '127.0.0.1') ?? '127.0.0.1',
+            'port' => (int)(mongoTestEnv('TEST_MONGO_PORT', '27017') ?? 27017),
+            'database' => 'no_such_db_w6_missing',
+        ]);
+        $adapter = new CakeMongoAdapter($connection);
+
+        $this->assertFalse($adapter->hasCollection('anything'));
+        $this->assertSame([], (new SchemaManager($connection))->listCollections());
     }
 
     /**

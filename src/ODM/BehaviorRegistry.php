@@ -198,18 +198,34 @@ class BehaviorRegistry extends ObjectRegistry implements EventDispatcherInterfac
      * Calls an explicitly exposed behavior method.
      *
      * @param string $method The method alias.
-     * @param mixed ...$args Arguments passed to the behavior method.
+     * @param array<int, mixed> $args Arguments passed to the behavior method.
      * @return mixed The behavior method result.
      * @throws \BadMethodCallException If no behavior exposes the method.
      */
-    public function call(string $method, mixed ...$args): mixed
+    public function call(string $method, array $args = []): mixed
     {
-        $binding = $this->methodMap[strtolower($method)] ?? null;
-        if ($binding !== null && $this->has($binding[0])) {
-            return $this->get($binding[0])->{$binding[1]}(...$args);
+        $method = strtolower($method);
+        if ($this->hasMethod($method) && $this->has($this->methodMap[$method][0])) {
+            [$behavior, $callMethod] = $this->methodMap[$method];
+
+            return $this->get($behavior)->{$callMethod}(...$args);
         }
 
-        throw new BadMethodCallException(sprintf('Cannot call `%s`, it does not belong to an attached behavior.', $method));
+        throw new BadMethodCallException(sprintf('Cannot call `%s`, it does not belong to any attached behavior.', $method));
+    }
+
+    /**
+     * Checks whether any loaded behavior exposes the given method.
+     *
+     * Will return true if any behavior provides a public non-finder
+     * method with the chosen name.
+     *
+     * @param string $method The method to check for.
+     * @return bool
+     */
+    public function hasMethod(string $method): bool
+    {
+        return isset($this->methodMap[strtolower($method)]);
     }
 
     /**
@@ -259,7 +275,18 @@ class BehaviorRegistry extends ObjectRegistry implements EventDispatcherInterfac
         }
 
         foreach ($behavior->implementedMethods() as $method => $methodName) {
-            $this->methodMap[strtolower((string)$method)] = [$alias, (string)$methodName];
+            $key = strtolower((string)$method);
+            if (isset($this->methodMap[$key]) && $this->has($this->methodMap[$key][0])) {
+                $duplicate = $this->methodMap[$key];
+                throw new LogicException(sprintf(
+                    '`%s` contains duplicate method `%s` which is already provided by `%s`.',
+                    $behavior::class,
+                    $method,
+                    $duplicate[0],
+                ));
+            }
+
+            $this->methodMap[$key] = [$alias, (string)$methodName];
         }
     }
 }

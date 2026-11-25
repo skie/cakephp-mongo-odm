@@ -406,8 +406,7 @@ class HasMany extends Association
             $currentEntities = $targetEntities;
         } else {
             $pkFields = (array)$this->getTarget()->getPrimaryKey();
-            // Keep every new (unsaved) target; drop only persisted targets that
-            // already exist in the current set (cake60 reject semantics).
+
             $targetEntities = array_values(array_filter(
                 $targetEntities,
                 function (mixed $document) use ($currentEntities, $pkFields): bool {
@@ -592,9 +591,12 @@ class HasMany extends Association
         $let = $composite ? $this->lookupLet($localFields) : [];
 
         $builder = $this->buildAggregation();
+        $property = $this->getProperty();
+        $aliasOption = $options['lookupAlias'] ?? '';
+        $lookupAlias = is_string($aliasOption) && $aliasOption !== '' ? $aliasOption : $property;
         $lookup = $builder
             ->lookup($this->getTarget()->getCollection())
-            ->alias($this->getProperty());
+            ->alias($lookupAlias);
         if (!$composite && $localFields !== [] && $foreignFields !== []) {
             $lookup->localField($localFields[0])->foreignField($foreignFields[0]);
         } elseif ($composite) {
@@ -619,7 +621,7 @@ class HasMany extends Association
         };
 
         if (!empty($options['matching'])) {
-            $builder->unwind('$' . $this->getProperty(), [
+            $builder->unwind('$' . $lookupAlias, [
                 'preserveNullAndEmptyArrays' => $this->unwindPreservesNull($options),
             ]);
         }
@@ -629,14 +631,14 @@ class HasMany extends Association
             $lookup->pipeline(function (AggregationBuilder $sub) use ($applyJoinSubPipeline, $options): void {
                 $applyJoinSubPipeline($sub, $options);
             });
-            $builder->unwind('$' . $this->getProperty(), ['preserveNullAndEmptyArrays' => true]);
-            $builder->match([$this->getProperty() => null]);
+            $builder->unwind('$' . $lookupAlias, ['preserveNullAndEmptyArrays' => true]);
+            $builder->match([$lookupAlias => null]);
 
             return $builder->getPipeline();
         }
 
         if (!empty($options['matching']) && !empty($pipelineOptions['conditions'])) {
-            $property = $this->getProperty();
+            $property = $lookupAlias;
             $pipelineOptions['conditions'] = $this->prefixMatchConditions(
                 $pipelineOptions['conditions'],
                 $property,
@@ -664,7 +666,7 @@ class HasMany extends Association
         $this->applyPipelineOptions($builder, $pipelineOptions);
 
         if (!empty($options['negateMatch']) && empty($options['deferNegateMatch'])) {
-            $builder->match([$this->getProperty() => null]);
+            $builder->match([$lookupAlias => null]);
         }
 
         return $builder->getPipeline();

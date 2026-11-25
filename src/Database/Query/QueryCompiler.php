@@ -557,8 +557,8 @@ class QueryCompiler
     /**
      * Expands Mongo expression instances nested inside a condition array.
      *
-     * cake accepts `having([$exp->gte('col', 1)])` — a list wrapping a single
-     * expression — alongside the plain array form. Each nested expression is
+     * cake accepts `having([$exp->gte('col', 1)])`, a list wrapping a single
+     * expression, alongside the plain array form. Each nested expression is
      * replaced by its compiled condition array so downstream parsing sees only
      * plain Mongo conditions.
      *
@@ -741,7 +741,7 @@ class QueryCompiler
      * or an aggregation operator document (e.g. `select(['two' => $q->func()->add(1, 1)])`)
      * cannot be expressed in a find() projection, so the query must compile as an
      * aggregation `$project` stage. Find-projection operators (`$slice`,
-     * `$elemMatch`) are projection options, not aggregation expressions — they
+     * `$elemMatch`) are projection options, not aggregation expressions; they
      * stay on the find() path.
      *
      * @return bool
@@ -886,7 +886,7 @@ class QueryCompiler
      *
      * A leading run of `$lookup` / `$unwind` / `$match` is treated as the
      * joinWith/matching prefix (must precede GROUP BY). Everything after that
-     * prefix — notably `$count` from `performCount()` — stays after `$group`.
+     * prefix, notably `$count` from `performCount()`, stays after `$group`.
      *
      * @param array<int, array<int|string, mixed>> $stages The stored pipeline stages.
      * @return array{0: array<int, array<int|string, mixed>>, 1: array<int, array<int|string, mixed>>}

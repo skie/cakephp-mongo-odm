@@ -1269,7 +1269,7 @@ abstract class Association
      * Sort spec for keys a narrowing projection would drop.
      *
      * Cake60 groups its filtering subquery by the ordered columns; here the
-     * analog is stage order — `$sort` must see the keys, so it runs before
+     * analog is stage order: `$sort` must see the keys, so it runs before
      * `$project` when a plain sort key is absent from (or excluded by) the
      * projection. Computed-alias sorts keep project-then-sort. Matching is
      * untouched (no root `$project` there).
@@ -1308,7 +1308,7 @@ abstract class Association
      * Applies containment options as stages inside a `$lookup` sub-pipeline.
      *
      * Conditions, sort, projection and pagination target the joined collection
-     * directly — mirroring cake's join target-query options. When `fields` is set
+     * directly, mirroring cake's join target-query options. When `fields` is set
      * and `_id` is omitted, projection excludes `_id` to avoid bloating nested
      * documents.
      *
@@ -1671,6 +1671,8 @@ abstract class Association
      *
      * Nested contain under an already-unwound parent uses a prefixed alias so
      * a second `author` lookup does not overwrite the root `author` document.
+     * Matching uses the short property name unless a contain on the same path
+     * claimed it, then the loader assigns a distinct `lookupAlias`.
      *
      * @param string $property The association property name.
      * @param array<string, mixed> $options Pipeline options.
@@ -1679,6 +1681,11 @@ abstract class Association
     protected function containedLookupAlias(string $property, array $options): string
     {
         if (!empty($options['matching'])) {
+            $alias = $options['lookupAlias'] ?? '';
+            if (is_string($alias) && $alias !== '') {
+                return $alias;
+            }
+
             return $property;
         }
 
@@ -1694,7 +1701,7 @@ abstract class Association
      * Moves a contained lookup property under its parent after `$unwind`.
      *
      * Matching leaves the property at the document root so `_matchingData`
-     * can pick it up. Nested contain must nest (`client.order`) — a dotted
+     * can pick it up. Nested contain must nest (`client.order`), since a dotted
      * `$lookup.as` would overwrite the already-unwound parent document.
      *
      * @param \Crustum\Mongo\Database\Aggregation\AggregationBuilder $builder The pipeline builder.

@@ -22,6 +22,7 @@ use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 use MongoDB\Model\BSONArray;
 use MongoDB\Model\BSONDocument;
+use UnexpectedValueException;
 
 /**
  * Represents the results obtained after executing an ODM query.
@@ -53,7 +54,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
     /**
      * Flattened association map keyed by contain path.
      *
-     * @var array<string, array{instance: \Crustum\Mongo\ODM\Association, config: array<string, mixed>, nestKey: string, matching: bool}>
+     * @var array<string, array{instance: \Crustum\Mongo\ODM\Association, config: array<string, mixed>, nestKey: string, matching: bool, external: bool}>
      */
     protected array $containMap = [];
 
@@ -224,9 +225,13 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
     /**
      * Converts a row through a specific repository type map.
      *
-     * @param array<string, mixed> $row The row data.
+     * Row keys must be field names: a numeric key means a list leaked into a
+     * document slot upstream (pipeline shape regression), fail loudly.
+     *
+     * @param array<array-key, mixed> $row The row data.
      * @param \Crustum\Mongo\ODM\BaseCollection $repository The repository whose schema drives casting.
      * @return array<string, mixed>
+     * @throws \UnexpectedValueException When a row key is not a field name.
      */
     protected function convertRowWith(array $row, BaseCollection $repository): array
     {
@@ -234,9 +239,19 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
         $driver = $repository->getConnection()?->getDriver();
 
         foreach ($row as $field => $value) {
-            $typeName = $schema->getColumnType((string)$field);
+            if (!is_string($field)) {
+                throw new UnexpectedValueException(sprintf(
+                    'Cannot hydrate `%s`: row key `%s` is not a field name. ' .
+                    'A list reached a document slot — the producing pipeline must keep ' .
+                    'contained lists and matching documents under distinct keys.',
+                    $repository->getRegistryAlias(),
+                    var_export($field, true),
+                ));
+            }
+
+            $typeName = $schema->getColumnType($field);
             if ($typeName === null && $this->query instanceof SelectQuery) {
-                $typeName = $this->query->getTypeMap()->type((string)$field);
+                $typeName = $this->query->getTypeMap()->type($field);
             }
 
             if ($typeName === null) {
@@ -323,7 +338,15 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
                 'config' => $entry['config'],
                 'nestKey' => $entry['nestKey'],
                 'matching' => $entry['matching'],
+                'external' => false,
             ];
+        }
+
+        foreach ($query->getEagerLoader()->getExternalAssociations() as $loadable) {
+            $key = $loadable->aliasPath();
+            if (isset($map[$key])) {
+                $map[$key]['external'] = true;
+            }
         }
 
         $this->containMap = $map;
@@ -335,7 +358,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      * Mongo rows are already nested, so a projection filters the root document
      * fields. Include-style projections (`field => 1`) keep only the listed
      * fields; exclude-style projections (`field => 0`) drop the listed fields.
-     * Nested association data is left untouched — it is deconstructed before
+     * Nested association data is left untouched; it is deconstructed before
      * the entity is built. A missing key (e.g. `_id` not selected) surfaces as
      * absent on the row, so eager loading can detect unusable selects.
      *
@@ -465,18 +488,6 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
             $instance = $assoc['instance'];
             $propertyName = $instance->getProperty();
 
-            if (!array_key_exists($propertyName, $row)) {
-                if (
-                    empty($assoc['matching'])
-                    && $this->isNullableSingleAssociation($instance)
-                    && $instance->getSource() === $repository
-                ) {
-                    $results[$propertyName] = null;
-                }
-
-                continue;
-            }
-
             if ($assoc['matching']) {
                 $targetField = $this->matchingField($assoc, $propertyName);
                 $junctionField = $this->matchingJunctionField($assoc, $propertyName);
@@ -491,6 +502,16 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
                 }
 
                 if (!array_key_exists($targetField, $row)) {
+                    continue;
+                }
+
+                if (
+                    $instance instanceof Embedded
+                    && is_array($row[$targetField])
+                    && array_is_list($row[$targetField])
+                ) {
+                    unset($row[$targetField]);
+
                     continue;
                 }
 
@@ -515,11 +536,21 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
                 continue;
             }
 
-            // A `contain()` on the same association that is `matching()`ed has
-            // its property provided by the external loader (the row value is the
-            // pipeline-matched document, not the contained collection). BTM
-            // containment stays in-pipeline under its own alias, so it hydrates
-            // normally here.
+            if (!empty($assoc['external'])) {
+                continue;
+            }
+
+            if (!array_key_exists($propertyName, $row)) {
+                if (
+                    $this->isNullableSingleAssociation($instance)
+                    && $instance->getSource() === $repository
+                ) {
+                    $results[$propertyName] = null;
+                }
+
+                continue;
+            }
+
             if (
                 $instance instanceof BelongsToMany
                 && in_array($propertyName, $this->dualMatchingProperties(), true)
@@ -705,6 +736,9 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
                 continue;
             }
 
+            $sharedKey = $targetField === $propertyName
+                && in_array($propertyName, $this->dualMatchingProperties(), true);
+
             if ($negateMatch) {
                 if ($junctionField !== null) {
                     unset($row[$junctionField]);
@@ -715,7 +749,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
             }
 
             if ($row[$targetField] === null || $row[$targetField] === []) {
-                if (!in_array($propertyName, $this->dualMatchingProperties(), true)) {
+                if (!$sharedKey) {
                     unset($row[$targetField]);
                     if ($junctionField !== null) {
                         unset($row[$junctionField]);
@@ -725,11 +759,21 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
                 continue;
             }
 
+            if (
+                $instance instanceof Embedded
+                && is_array($row[$targetField])
+                && array_is_list($row[$targetField])
+            ) {
+                unset($row[$targetField]);
+
+                continue;
+            }
+
             // `joinWith`/`innerJoinWith` matching with `fields => false` is a
             // filter only: the joined row is not exposed (cake parity). An
             // explicit `select()` in the builder re-enables it via `fields`.
             if ($fields === false) {
-                if (!in_array($propertyName, $this->dualMatchingProperties(), true)) {
+                if (!$sharedKey) {
                     unset($row[$targetField]);
                     if ($junctionField !== null) {
                         unset($row[$junctionField]);
@@ -762,7 +806,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      * The matching junction `$lookup` loads every link of the parent, so the
      * row matching the unwound target (by target foreign key) wins; the first
      * row is the fallback (cake parity with the unhydrated path). The junction
-     * `_id` is stripped — `_matchingData` carries link values, not identity.
+     * `_id` is stripped; `_matchingData` carries link values, not identity.
      *
      * @param array<array-key, mixed> $junctionRows Raw junction rows.
      * @param \Crustum\Mongo\ODM\Association\BelongsToMany $association The association.
@@ -868,7 +912,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
     protected function deconstructBelongsToMany(array $row): array
     {
         foreach ($this->containMap as $assoc) {
-            if (!empty($assoc['matching'])) {
+            if (!empty($assoc['matching']) || !empty($assoc['external'])) {
                 continue;
             }
 
@@ -923,7 +967,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      * Returns the number of rows buffered in this result set.
      *
      * Counts the buffered rows (mirroring cake's BufferedIterator::count), not
-     * the total documents matching the query — the latter is available via
+     * the total documents matching the query; the latter is available via
      * `SelectQuery::count()`. Counting the buffer avoids re-hitting Mongo.
      *
      * @return int

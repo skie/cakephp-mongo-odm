@@ -29,7 +29,7 @@ use Throwable;
  *
  * The derived tool name (`mongo-database-schema`) never collides with the
  * Ignis built-in `database-schema` tool. Register this class via
- * `Ignis.mcp.tools.include` so Ignis core stays SQL-only — the same slot a
+ * `Ignis.mcp.tools.include` so Ignis core stays SQL-only, using the same slot a
  * future Panifex tool set would use for its own connection types.
  */
 #[IsReadOnly]
@@ -186,7 +186,7 @@ class MongoDatabaseSchema extends Tool
      * Build the details row for one collection.
      *
      * Field types come from the ODM Schema layer (`describe()->typeMap()`),
-     * which derives them from the collection `$jsonSchema` validators — the
+     * which derives them from the collection `$jsonSchema` validators, the
      * same source the ODM itself builds types on. Collection type, document
      * count, and raw options have no Schema-layer equivalent and stay
      * driver-level reads.

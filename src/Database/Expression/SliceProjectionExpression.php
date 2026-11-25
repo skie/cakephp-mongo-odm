@@ -64,7 +64,7 @@ class SliceProjectionExpression extends AbstractExpression
      * Compile the expression to MongoDB query format
      *
      * The find-projection form (`{field: {$slice: [skip, limit]}}`) for
-     * `options.projection` — not the aggregation-expression form
+     * `options.projection`, not the aggregation-expression form
      * (`{$slice: [<array>, <pos>, <n>]}`), which is built by
      * {@see \Crustum\Mongo\Database\FunctionsBuilder::slice()}.
      *

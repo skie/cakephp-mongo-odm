@@ -299,7 +299,7 @@ class MongoDriver implements DriverInterface, LoggerAwareInterface
             DriverFeature::Sessions => true,
             // Multi-document transactions and change streams both require a
             // replica set or sharded cluster; standalone servers reject them
-            // at execution time. Reported unconditionally — callers needing a
+            // at execution time. Reported unconditionally; callers needing a
             // guarantee must check the deployment topology themselves.
             DriverFeature::Transactions => true,
             DriverFeature::ChangeStreams => true,

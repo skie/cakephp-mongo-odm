@@ -4,8 +4,11 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\Database;
 
 use Cake\TestSuite\TestCase;
+use Crustum\Mongo\Database\Expression\QueryExpression;
 use Crustum\Mongo\Database\FunctionsBuilder;
 use Crustum\Mongo\Database\QueryBuilder;
+use MongoDB\BSON\ObjectId;
+use MongoDB\BSON\UTCDateTime;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -60,6 +63,33 @@ class QueryBuilderTest extends TestCase
             ['status' => ['$nin' => [null, []]]],
             $builder->notIn('status', [null, []])->getConditions(),
         );
+    }
+
+    /**
+     * Test where() with an expression keeps BSON scalars intact.
+     *
+     * Expression conditions merge via `getConditions()`, not a JSON
+     * round-trip, so `ObjectId`/`UTCDateTime` values survive with their
+     * types instead of degrading to extended-JSON arrays.
+     *
+     * @return void
+     */
+    public function testWhereExpressionPreservesBsonScalars(): void
+    {
+        $id = new ObjectId('000000000000000000000001');
+        $date = new UTCDateTime(1174257923000);
+        $builder = new QueryBuilder();
+        $builder->where(
+            (new QueryExpression())
+                ->eq('_id', $id)
+                ->eq('created', $date),
+        );
+
+        $conditions = $builder->getConditions();
+        $this->assertInstanceOf(ObjectId::class, $conditions['_id']);
+        $this->assertSame('000000000000000000000001', (string)$conditions['_id']);
+        $this->assertInstanceOf(UTCDateTime::class, $conditions['created']);
+        $this->assertSame($date->toDateTime()->format('U'), $conditions['created']->toDateTime()->format('U'));
     }
 
     /**

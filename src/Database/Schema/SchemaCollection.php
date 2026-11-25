@@ -12,7 +12,7 @@ use MongoDB\Exception\RuntimeException;
  * Introspects MongoDB collections and builds `CollectionSchema` instances.
  *
  * Implements the Datasource `SchemaCollectionInterface` contract (the
- * Datasource layer stays free of Database imports — this concrete lives in the
+ * Datasource layer stays free of Database imports, this concrete lives in the
  * Database layer where the connection is available).
  *
  * @inspired-by \Cake\Database\Schema\Collection

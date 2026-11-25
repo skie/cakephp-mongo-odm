@@ -16,6 +16,8 @@ use Cake\Event\EventInterface;
 use Cake\I18n\DateTime;
 use Cake\ORM\Association\BelongsTo;
 use Closure;
+use Crustum\Mongo\Database\Connection;
+use Crustum\Mongo\Database\Driver\MongoDriver;
 use Crustum\Mongo\Database\Expression\IdentifierExpression as MongoIdentifierExpression;
 use Crustum\Mongo\Database\Expression\QueryExpression;
 use Crustum\Mongo\Database\Query\Window;
@@ -1822,6 +1824,116 @@ class SelectQueryTest extends TestCase
 
         $result = $query->count();
         $this->assertEquals(1, $result);
+    }
+
+    /**
+     * Data provider for testCountUsesConnectionRole.
+     *
+     * Mongo has no unions or intersects; the cases cover the three ODM
+     * count paths instead: the fast `countDocuments` path (simple),
+     * the aggregation-pipeline path (group, matching) and custom counter
+     * closures receiving the role-carrying clone (counter). A computed
+     * `having` case is deliberately absent: `performCount()` clears the
+     * computed projection before appending `$count`, so having on an
+     * accumulator counts 0 with or without roles (pre-existing,
+     * unrelated to connection roles).
+     *
+     * @return array<string, array{string, int}>
+     */
+    public static function countConnectionRoleProvider(): array
+    {
+        return [
+            'simple' => ['simple', 3],
+            'group' => ['group', 2],
+            'matching' => ['matching', 2],
+            'counter' => ['counter', 3],
+        ];
+    }
+
+    /**
+     * Test that count() uses the connection role of the query on every
+     * count path. Only the read driver points at the fixture database,
+     * so counting on the write driver returns 0.
+     */
+    #[DataProvider('countConnectionRoleProvider')]
+    public function testCountUsesConnectionRole(string $type, int $expected): void
+    {
+        ConnectionManager::setConfig('test_mongo_roles', [
+            'className' => Connection::class,
+            'driver' => MongoDriver::class,
+            'host' => mongoTestEnv('TEST_MONGO_HOST', '127.0.0.1') ?? '127.0.0.1',
+            'port' => (int)(mongoTestEnv('TEST_MONGO_PORT', '27017') ?? 27017),
+            'database' => TEST_MONGO_DATABASE,
+            'write' => ['database' => mongoTestDatabaseName('test_mongo_role_empty', 'TEST_MONGO_ROLE_DB')],
+        ]);
+
+        try {
+            $connection = ConnectionManager::get('test_mongo_roles');
+            $this->assertNotSame(
+                $connection->getDriver(Connection::ROLE_READ),
+                $connection->getDriver(Connection::ROLE_WRITE),
+            );
+
+            $collection = $this->getCollectionLocator()->get('RoleArticles', [
+                'className' => ArticlesCollection::class,
+                'collection' => 'articles',
+                'connection' => $connection,
+            ]);
+
+            $factory = function () use ($collection, $type): SelectQuery {
+                $query = $collection->find();
+
+                return match ($type) {
+                    'simple' => $query,
+                    'group' => $query->select([
+                        'author_id',
+                        's' => $query->func()->sum($query->identifier('_id')),
+                    ])->groupBy(['author_id']),
+                    'matching' => $query->matching(
+                        'Authors',
+                        fn($q) => $q->where(['Authors.name' => 'mariano']),
+                    ),
+                    'counter' => $query->counter(
+                        fn($q) => $q->select([], true)->count(),
+                    ),
+                };
+            };
+
+            $this->assertSame($expected, $factory()->useReadRole()->count());
+            $this->assertSame(0, $factory()->count(), 'Queries default to the write role');
+            $this->assertSame(0, $factory()->useReadRole()->useWriteRole()->count());
+        } finally {
+            $this->getCollectionLocator()->remove('RoleArticles');
+            ConnectionManager::drop('test_mongo_roles');
+        }
+    }
+
+    /**
+     * Compiling the same query twice yields identical output.
+     *
+     * `sql()` re-runs eager-load attachment on every call; the compiler
+     * must not mutate query state across compilations (the Mongo analog
+     * of the double-compile quoting audits upstream).
+     */
+    public function testDoubleCompileIdenticalOutput(): void
+    {
+        $collection = $this->getCollectionLocator()->get('articles');
+        $this->getCollectionLocator()->get('Tags');
+        $this->getCollectionLocator()->get('ArticlesTags', [
+            'collection' => 'articles_tags',
+        ]);
+        $collection->belongsTo('Authors')->setForeignKey('author_id');
+        $collection->belongsToMany('Tags', ['strategy' => 'select']);
+
+        $query = $collection->find()
+            ->select(['articles._id', 'articles.title'])
+            ->contain(['Authors'])
+            ->matching('Tags', fn($q) => $q->where(['Tags.name' => 'tag1']))
+            ->where(['articles.published' => 'Y'])
+            ->orderBy(['articles.title' => 'ASC']);
+
+        $this->assertSame($query->sql(), $query->sql());
+        $this->assertEquals($query->compile(), $query->compile());
     }
 
     /**

@@ -17,7 +17,7 @@ use function Cake\Core\pluginSplit;
  * Base cross-boundary association (Direction 1: ORM Table source → Mongo Collection target).
  *
  * A bridge association describes how a Cake ORM `Table` row relates to Mongo
- * `Document`s. It does **not** use SQL joins — loading is a batched Mongo query
+ * `Document`s. It does **not** use SQL joins; loading is a batched Mongo query
  * (`whereIn` + dictionary match), mirroring the ODM `STRATEGY_SELECT`.
  *
  * This class is load-focused (P2). Write/save + cascade come in later phases

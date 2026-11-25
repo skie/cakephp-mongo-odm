@@ -133,14 +133,11 @@ trait TranslateStrategyTrait
 
             $translation = $translation->extract($this->getConfig()['fields']);
 
-            // If now, the current locale property is empty,
-            // unset it completely.
             if (array_filter($translation) === []) {
                 unset($translations[$locale]);
             }
         }
 
-        // If now, the whole $translations is empty, unset _translations property completely
         if ($translations === []) {
             $entity->unset('_translations');
         } else {
@@ -189,7 +186,6 @@ trait TranslateStrategyTrait
                     }
                 }
 
-                // Set errors into the root entity, so validation errors match the original form data position.
                 if ($errors !== []) {
                     $entity->setErrors(['_translations' => $errors]);
                 }

@@ -9,7 +9,7 @@ use Random\RandomException;
  * UUID v7 identifier generator.
  *
  * Generates time-ordered UUIDs (RFC 9562, version 7), which sort by creation
- * time and are BSON-ordering-friendly — the migration-guide convention for
+ * time and are BSON-ordering-friendly; the migration-guide convention for
  * sequential-looking ids. Implemented natively (no external uuid dependency).
  *
  * @rewritten-from \Doctrine\ODM\MongoDB\Id\SymfonyUuidGenerator

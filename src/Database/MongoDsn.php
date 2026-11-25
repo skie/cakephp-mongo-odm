@@ -13,7 +13,7 @@ use InvalidArgumentException;
  * scheme, comma-separated hosts). `parse()` returns decomposed connection
  * config keys consumed by `MongoDriver::buildDsn()`, the migrator, and
  * tooling; `build()` renders them back. ext-mongodb remains the authority
- * at connect time — this class never validates reachability.
+ * at connect time; this class never validates reachability.
  *
  * Shape:
  * ```

@@ -12,7 +12,7 @@ use Stringable;
  * Attaches to the same scopes the Mongo query logger writes
  * (`mongoQueriesLog`, `mongo.database.queries`), mirroring the Telescope
  * watcher path, so no Mongo core changes are needed. One engine per
- * request is enough — registration is idempotent.
+ * request is enough, registration is idempotent.
  */
 class MongoCaptureLog extends BaseLog
 {

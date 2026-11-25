@@ -10,7 +10,7 @@ namespace Crustum\Mongo\TestSuite;
  * so the fixture strategy can fall back to `TruncateStrategy` (Mongo has no
  * SQL savepoints, so `TransactionStrategy` is not applicable).
  *
- * Any fixture class may implement this interface — it does not require
+ * Any fixture class may implement this interface; it does not require
  * extending `Crustum\Mongo\TestSuite\TestFixture`.
  */
 interface MongoFixtureInterface

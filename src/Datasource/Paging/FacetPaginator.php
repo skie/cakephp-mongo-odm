@@ -16,7 +16,7 @@ use Traversable;
  *
  * Unlike `MongoPaginator` (the `NumericPaginator` flow: one query for the
  * page plus a second query for the count), this paginator executes exactly
- * one aggregation — the `docs` and `count` branches travel together — and
+ * one aggregation (the `docs` and `count` branches travel together) and
  * wraps the outcome in the cake `PaginatedResultSet` shape, so view helpers
  * consuming `PaginatedInterface` keep working.
  */

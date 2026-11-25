@@ -5,14 +5,11 @@ namespace Crustum\Mongo;
 
 use Cake\Collection\Collection;
 use Cake\Console\CommandCollection;
-use Cake\Container\ContainerInterface;
 use Cake\Core\BasePlugin;
 use Cake\Core\Configure;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Datasource\FactoryLocator;
 use Cake\Event\EventManager;
-use Cake\Http\MiddlewareQueue;
-use Cake\Routing\RouteBuilder;
 use Crustum\Mongo\Command\MongoSchemaCacheBuildCommand;
 use Crustum\Mongo\Command\MongoSchemaCacheClearCommand;
 use Crustum\Mongo\Ignis\Mcp\Tools\MongoDatabaseQuery;
@@ -36,18 +33,13 @@ use Crustum\Mongo\Migration\Command\UpgradeCommand;
 use Crustum\Mongo\ODM\Document;
 use Crustum\Mongo\ODM\Locator\CollectionLocator;
 use Crustum\Mongo\View\Form\DocumentContext;
-use Crustum\PluginManifest\Manifest\ManifestTrait;
 use Override;
 
 /**
- * Plugin for Crustum/Mongo
- *
- * @uses \Crustum\PluginManifest\Manifest\ManifestTrait
+ * CakePHP Mongo ODM Plugin
  */
 class MongoPlugin extends BasePlugin
 {
-    use ManifestTrait;
-
     /**
      * @inheritDoc
      */
@@ -59,14 +51,6 @@ class MongoPlugin extends BasePlugin
         $collectionLocator = new CollectionLocator();
         FactoryLocator::add('Collection', $collectionLocator);
         FactoryLocator::add('Mongo', $collectionLocator);
-
-        if (!Configure::check('Mongo')) {
-            if (file_exists(CONFIG . 'mongo.php')) {
-                Configure::load('mongo', 'default');
-            } elseif (file_exists($this->getConfigPath() . 'mongo.php')) {
-                Configure::load('Crustum/Mongo.mongo', 'default', false);
-            }
-        }
 
         static::registerMcpTools();
 
@@ -89,8 +73,8 @@ class MongoPlugin extends BasePlugin
      * Register the Mongo MCP tools with Ignis.
      *
      * Merges into `Ignis.mcp.tools.include` (never overwrites) so other
-     * plugins — e.g. a future Panifex tool set — can append their own tools
-     * the same way and `ToolRegistry` picks them all up.
+     * plugins (e.g. a future Panifex tool set) can append their own tools
+     * the same way; `ToolRegistry` picks them all up.
      *
      * @return void
      */
@@ -109,24 +93,6 @@ class MongoPlugin extends BasePlugin
         }
 
         Configure::write('Ignis.mcp.tools.include', $included);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    #[Override]
-    public function routes(RouteBuilder $routes): void
-    {
-        parent::routes($routes);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    #[Override]
-    public function middleware(MiddlewareQueue $middlewareQueue): MiddlewareQueue
-    {
-        return $middlewareQueue;
     }
 
     /**
@@ -155,36 +121,5 @@ class MongoPlugin extends BasePlugin
         $commands->add('bake mongo_seed', BakeSeedCommand::class);
 
         return parent::console($commands);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    #[Override]
-    public function services(ContainerInterface $container): void
-    {
-    }
-
-    /**
-     * Plugin install assets via crustum/plugin-manifest.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public static function manifest(): array
-    {
-        $pluginPath = dirname(__DIR__);
-
-        return array_merge(
-            static::manifestConfig(
-                $pluginPath . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'mongo.php',
-                CONFIG . 'mongo.php',
-                false,
-            ),
-            static::manifestBootstrapAppend(
-                "if (file_exists(CONFIG . 'mongo.php')) {\n    Configure::load('mongo', 'default');\n}",
-                '// Mongo Plugin Configuration',
-            ),
-            static::manifestStarRepo('Crustum/Mongo'),
-        );
     }
 }

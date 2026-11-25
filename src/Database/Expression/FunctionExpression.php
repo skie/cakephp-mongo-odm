@@ -12,7 +12,7 @@ use Cake\Database\ValueBinder;
  * aggregation operator (`$sum`, `$concat`, `$dateAdd`, …) with its arguments.
  * A Mongo "function" is an operator document, so `getConditions()` /
  * `getExpression()` render `['$name' => arguments]` and `sql()` encodes it to
- * JSON — consistent with the rest of the expression family.
+ * JSON, consistent with the rest of the expression family.
  *
  * Arguments may be nested `FunctionExpression` instances, which are resolved
  * recursively so operators compose the same way Cake functions do.

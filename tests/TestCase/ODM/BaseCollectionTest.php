@@ -2088,6 +2088,63 @@ class BaseCollectionTest extends TestCase
     }
 
     /**
+     * Test removing a behavior from a collection clears the method map for the behavior
+     */
+    public function testRemoveBehaviorMethodMapCleared(): void
+    {
+        $collection = new BaseCollection(['alias' => 'Articles', 'collection' => 'articles']);
+        $collection->addBehavior('Sluggable', ['implementedMethods' => true]);
+        $this->assertTrue($collection->behaviors()->hasMethod('slugify'), 'slugify should be mapped');
+        $this->assertSame('foo-bar', $collection->slugify('foo bar'));
+
+        $collection->removeBehavior('Sluggable');
+        $this->assertFalse($collection->behaviors()->hasMethod('slugify'), 'slugify should not be callable');
+    }
+
+    /**
+     * Test mixin methods from behaviors.
+     */
+    public function testCallBehaviorMethod(): void
+    {
+        $collection = $this->getCollectionLocator()->get('articles');
+        $collection->addBehavior('Sluggable', ['implementedMethods' => true]);
+        $this->assertSame('some-value', $collection->slugify('some value'));
+    }
+
+    /**
+     * Test you can alias a behavior method
+     */
+    public function testCallBehaviorAliasedMethod(): void
+    {
+        $collection = $this->getCollectionLocator()->get('articles');
+        $collection->addBehavior('Sluggable', ['implementedMethods' => ['wednesday' => 'slugify']]);
+        $this->assertSame('some-value', $collection->wednesday('some value'));
+    }
+
+    /**
+     * Test proxying with a numerically indexed list of method names.
+     */
+    public function testCallBehaviorMethodFromNumericList(): void
+    {
+        $collection = new BaseCollection(['alias' => 'Articles', 'collection' => 'articles']);
+        $collection->addBehavior('Sluggable', ['implementedMethods' => ['slugify']]);
+        $this->assertSame('some-value', $collection->slugify('some value'));
+    }
+
+    /**
+     * Behavior methods are not proxied on the collection unless opted in.
+     */
+    public function testCallBehaviorMethodNotEnabledByDefault(): void
+    {
+        $collection = new BaseCollection(['alias' => 'Articles', 'collection' => 'articles']);
+        $collection->addBehavior('Sluggable');
+
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage('Unknown method `slugify` called on `Crustum\Mongo\ODM\BaseCollection`');
+        $collection->slugify('some value');
+    }
+
+    /**
      * Tests that it is possible to insert a new row using the save method
      */
     public function testSaveNewDocument(): void
@@ -3615,6 +3672,111 @@ class BaseCollectionTest extends TestCase
         $validator = new Validator();
         $collection->setValidator('other', $validator);
         $this->assertTrue($collection->hasValidator('other'));
+    }
+
+    /**
+     * Tests that there exists a validator defined in a behavior.
+     */
+    public function testValidatorBehavior(): void
+    {
+        $collection = new BaseCollection();
+        $collection->addBehavior('Validation', ['implementedMethods' => true]);
+
+        $validator = $collection->getValidator('Behavior');
+        $set = $validator->field('name');
+        $this->assertArrayHasKey('behaviorRule', $set);
+    }
+
+    /**
+     * Tests that a custom validation provider registered through the
+     * `Collection.buildValidator` event can be referenced from validation methods.
+     *
+     * `createValidator()` dispatches the `Collection.buildValidator`
+     * event *before* calling the `validation{Name}` method, so that
+     * `$validator->add()` can build the callable using the custom provider.
+     */
+    public function testCustomProviderFromBuildValidatorIsAvailableInValidationDefault(): void
+    {
+        $provider = new class () {
+            public function customRule(mixed $value): bool
+            {
+                return $value !== 'bad';
+            }
+        };
+
+        $collection = new class () extends BaseCollection {
+            public function __construct()
+            {
+                parent::__construct(['alias' => 'ValidatorArticles', 'collection' => 'articles']);
+            }
+
+            public function validationDefault(Validator $validator): Validator
+            {
+                // `customProvider` is already registered by the time this runs,
+                // because Collection.buildValidator is dispatched first.
+                return $validator->add('title', 'customRule', [
+                    'rule' => 'customRule',
+                    'provider' => 'customProvider',
+                ]);
+            }
+        };
+
+        // Behaviors register custom validation providers via this same event.
+        $collection->getEventManager()->on(
+            'Collection.buildValidator',
+            function (EventInterface $event, Validator $validator, string $name) use ($provider): void {
+                $validator->setProvider('customProvider', $provider);
+            },
+        );
+
+        // No error is raised - the provider from buildValidator resolves the rule.
+        $validator = $collection->getValidator();
+
+        // The custom provider rule passes for a valid value.
+        $this->assertSame([], $validator->validate(['title' => 'good']));
+
+        // The custom provider rule fails for an invalid value.
+        $errors = $validator->validate(['title' => 'bad']);
+        $this->assertSame(
+            ['title' => ['customRule' => 'The provided value is invalid']],
+            $errors,
+        );
+    }
+
+    /**
+     * Tests that rule methods provided by behaviors resolve to the behavior
+     * and its target method.
+     */
+    public function testResolveRuleProvider(): void
+    {
+        $collection = new BaseCollection(['alias' => 'Articles', 'collection' => 'articles']);
+        $collection->addBehavior('Validation', ['implementedMethods' => true]);
+
+        $behavior = $collection->getBehavior('Validation');
+        $this->assertSame([$behavior, 'customvalidationrule'], $collection->resolveRuleProvider('customValidationRule'));
+
+        // Rule method names are matched case-insensitively.
+        $this->assertSame([$behavior, 'customvalidationrule'], $collection->resolveRuleProvider('CustomValidationRule'));
+        $this->assertSame([$behavior, 'customvalidationrule'], $collection->resolveRuleProvider('CUSTOMVALIDATIONRULE'));
+
+        // Aliased methods resolve to the behavior and its target method.
+        $collection2 = new BaseCollection(['alias' => 'Articles', 'collection' => 'articles']);
+        $collection2->addBehavior('Validation', ['implementedMethods' => ['myRule' => 'customValidationRule']]);
+        $this->assertSame(
+            [$collection2->getBehavior('Validation'), 'customvalidationrule'],
+            $collection2->resolveRuleProvider('myRule'),
+        );
+
+        // Methods declared on the collection itself are not resolved.
+        $this->assertNull($collection->resolveRuleProvider('getEventManager'));
+
+        // Unknown methods are not resolved.
+        $this->assertNull($collection->resolveRuleProvider('nope'));
+
+        // Behaviors which have not opted in to method proxying are not resolved.
+        $collection3 = new BaseCollection(['alias' => 'Articles', 'collection' => 'articles']);
+        $collection3->addBehavior('Validation');
+        $this->assertNull($collection3->resolveRuleProvider('customValidationRule'));
     }
 
     /**
