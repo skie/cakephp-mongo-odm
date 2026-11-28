@@ -551,7 +551,7 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
      *
      * `select(['updated_time' => 'updated'])` projects the source field under a
      * new name; the alias inherits the source field's schema type so results
-     * cast (e.g. `updated` date → `updated_time` DateTime).
+     * cast (e.g. `updated` date to `updated_time` DateTime).
      *
      * @param array<int|string, mixed> $fields The select fields.
      * @return void
@@ -1428,7 +1428,7 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
         }
 
         // Hydrate rows once before formatting, so formatters operate on
-        // Documents. Formatting results (e.g. `find('list')` combine → plain
+        // Documents. Formatting results (e.g. `find('list')` combine to plain
         // arrays) must NOT be re-hydrated, or they would be wrapped into
         // Documents again.
         if ($this->dtoClass === null && $this->isHydrationEnabled()) {

@@ -4,12 +4,10 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Orm\Bridge\Orm;
 
 /**
- * Direction-2 `hasMany` bridge association (Mongo doc → SQL rows).
+ * Direction-2 `hasMany` bridge association with a Mongo document source and SQL row targets.
  *
  * SQL rows hold the Mongo document key in a `foreignKey` column; the
  * association loads all matching SQL rows into an array property.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §8
  */
 class HasManyOrm extends OrmAssociation
 {

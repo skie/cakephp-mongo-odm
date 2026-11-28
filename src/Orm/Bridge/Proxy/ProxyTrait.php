@@ -22,8 +22,6 @@ use Crustum\Mongo\Orm\Bridge\Association;
  *   contract: array rows with `{SourceAlias}__{field}` keys, value stored
  *   under `nestKey`).
  * - `__call()` forwards unknown calls to the target Mongo collection.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §4, §6, §7
  */
 trait ProxyTrait
 {

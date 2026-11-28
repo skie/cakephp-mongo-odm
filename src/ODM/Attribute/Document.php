@@ -20,8 +20,6 @@ use Attribute;
  * {
  * }
  * ```
- *
- * @see docs/reference/11-entity-type-sugar.md
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 class Document

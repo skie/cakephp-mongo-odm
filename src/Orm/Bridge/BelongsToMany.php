@@ -22,8 +22,6 @@ use function Cake\Core\pluginSplit;
  *   the source keys, then fetches the target documents in one batched query.
  * - **array** pivot: each target document carries a `{source}_ids` array of
  *   source primary keys; load matches on the array containing any source key.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.4
  */
 class BelongsToMany extends Association
 {

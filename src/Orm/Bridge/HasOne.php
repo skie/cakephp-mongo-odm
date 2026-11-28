@@ -14,8 +14,6 @@ use function Cake\Core\pluginSplit;
  * A Mongo document holds the SQL source row's primary key in a `foreignKey`
  * field (unique); the association loads the single matching document. This is
  * the Mongo mirror of `Cake\ORM\Association\HasOne`.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.2
  */
 class HasOne extends Association
 {

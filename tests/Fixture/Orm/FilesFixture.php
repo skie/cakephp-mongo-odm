@@ -10,8 +10,6 @@ use Cake\TestSuite\Fixture\TestFixture;
  *
  * `file_ref` holds a Mongo DBRef pointer (`{ $ref, $id }`) loaded by the
  * bridge DBRef association.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.5
  */
 class FilesFixture extends TestFixture
 {

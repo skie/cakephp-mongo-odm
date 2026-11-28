@@ -525,7 +525,7 @@ class MongoTestCommand extends BakeCommand
      * The fixture name is derived from the collection name (plural), matching
      * `bake mongofixture` output. The `Fixture` suffix is left off because
      * Cake's fixture loader appends it
-     * (`app.Articles` → `App\Test\Fixture\ArticlesFixture`).
+     * (`app.Articles` to `App\Test\Fixture\ArticlesFixture`).
      *
      * @param string $name Alias used as the dedup key.
      * @param string $collectionName The collection name.

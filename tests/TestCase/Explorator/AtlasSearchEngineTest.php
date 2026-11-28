@@ -37,8 +37,6 @@ use TestApp\Model\Table\ExploratorSameNamespacesTable;
  * final driver `Cursor` is bypassed through the engine's driver-boundary
  * seams (`runAggregate`, `listSearchIndexes`, `collectionExists`) overridden
  * in a test subclass. Captured pipelines/bulk ops carry the shape assertions.
- *
- * @see REF: docs/reference/54-atlas-search-engine-implementation.md
  */
 #[CoversClass(AtlasSearchEngine::class)]
 class AtlasSearchEngineTest extends TestCase

@@ -14,8 +14,6 @@ use Override;
  * documents into an array property. This is the Mongo mirror of
  * `Cake\ORM\Association\HasMany` (the generalized zulucare file-association
  * case).
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.3
  */
 class HasMany extends Association
 {

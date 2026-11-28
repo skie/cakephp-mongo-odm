@@ -7,13 +7,11 @@ use Cake\ORM\Entity;
 use Crustum\Mongo\ODM\Document;
 
 /**
- * ODM Document → ORM Entity adapter.
+ * ODM document to ORM entity adapter.
  *
  * Wraps a Mongo `Crustum\Mongo\ODM\Document` behind a `Cake\ORM\Entity`
  * surface so views and forms treat cross-boundary rows uniformly, while the
  * original document stays reachable via {@see getDocument()}.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §4 (Row), §7
  */
 class DocumentWrapper extends Entity
 {

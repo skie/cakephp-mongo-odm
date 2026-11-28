@@ -646,9 +646,9 @@ abstract class Embedded extends Association
      *
      * Embedded data lives in the parent document, so matching is a plain
      * `$match` on the field:
-     * - `matching()` → the field is non-empty (`$exists` + `$ne` empty; with
+     * - `matching()` means the field is non-empty (`$exists` + `$ne` empty; with
      *   conditions an `$elemMatch`).
-     * - `notMatching()` (negateMatch) → the field is absent/null/empty.
+     * - `notMatching()` (negateMatch) means the field is absent/null/empty.
      *
      * @param array<string, mixed> $options Pipeline options (`matching`,
      *   `negateMatch`, `conditions`).

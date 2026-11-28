@@ -39,7 +39,7 @@ class Field
      * @param int|null $precision Precision for decimal fields
      * @param bool $identity Whether the field is the primary key (`_id`)
      * @param string|null $comment Comment for the field
-     * @param string|null $baseType The base schema type if the field type is complex/custom (e.g. enum → its backing type)
+     * @param string|null $baseType The base schema type if the field type is complex/custom (e.g. enum to its backing type)
      * @param class-string<\BackedEnum>|null $enumType Backed enum class used for enum casting
      * @param bool $notSaved Never persisted, never read from the database
      */

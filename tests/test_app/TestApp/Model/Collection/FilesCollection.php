@@ -14,8 +14,6 @@ use TestApp\Model\Table\FilesTable;
  *
  * Declares `belongsToOrm('Orders')` / `hasManyOrm('Orders')` against the SQL
  * `orders` table.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §8
  */
 class FilesCollection extends BaseCollection implements OrmTableAwareInterface
 {

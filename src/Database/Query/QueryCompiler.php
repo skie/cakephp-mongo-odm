@@ -828,7 +828,7 @@ class QueryCompiler
         }
 
         /* Split ad-hoc stages: joinWith/matching (`$lookup`/`$unwind`/`$match`
-         * prefix) must run before `$group` (SQL JOIN → GROUP BY), while stages
+         * prefix) must run before `$group` (SQL JOIN to GROUP BY), while stages
          * like `$count` (performCount) must run after the grouped row set. */
         [$preGroup, $postGroup] = $headIsFixed
             ? [[], $this->pipeline]

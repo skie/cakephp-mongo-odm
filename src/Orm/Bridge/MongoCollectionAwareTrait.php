@@ -12,8 +12,6 @@ use InvalidArgumentException;
  *
  * Resolves a Mongo collection alias through the Collection locator, enforcing
  * that the result is a `Crustum\Mongo\ODM\BaseCollection`.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §4
  */
 trait MongoCollectionAwareTrait
 {

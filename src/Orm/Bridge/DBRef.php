@@ -14,8 +14,6 @@ use function Cake\Core\pluginSplit;
  * A SQL column stores a Mongo DBRef pointer (`{ $ref, $id }`); the association
  * loads the referenced document. The `$id` may be stored either as the DBRef
  * array itself or as the raw Mongo `_id` value.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.5
  */
 class DBRef extends Association
 {

@@ -99,7 +99,7 @@ class MongoEnumCommand extends SimpleBakeCommand
     }
 
     /**
-     * Parses the cases argument into a name → value map.
+     * Parses the cases argument into a name to value map.
      *
      * @param string $definition The raw cases definition.
      * @param bool $isInt Whether the enum is int-backed.

@@ -156,7 +156,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
      *
      * The Database-layer join facade appends `$lookup` stages whose `as`
      * aliases carry raw nested arrays. When the query knows those aliases
-     * (alias → target collection), each nested item becomes a hydrated
+     * (alias to target collection), each nested item becomes a hydrated
      * Document of the target collection.
      *
      * @param array<string, mixed> $row The converted row data.
@@ -242,7 +242,7 @@ class ResultSet extends IteratorIterator implements ResultSetInterface
             if (!is_string($field)) {
                 throw new UnexpectedValueException(sprintf(
                     'Cannot hydrate `%s`: row key `%s` is not a field name. ' .
-                    'A list reached a document slot — the producing pipeline must keep ' .
+                    'A list reached a document slot. The producing pipeline must keep ' .
                     'contained lists and matching documents under distinct keys.',
                     $repository->getRegistryAlias(),
                     var_export($field, true),

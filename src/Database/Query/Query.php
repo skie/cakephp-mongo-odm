@@ -21,7 +21,7 @@ use Throwable;
  * Base query class for MongoDB.
  *
  * All query types share a connection, a target collection and a `QueryCompiler`
- * (filter/projection/sort/limit/pipeline → compiled shape).
+ * (filter/projection/sort/limit/pipeline produce the compiled shape).
  *
  * @see cake50/src/Database/Query/Query.php
  */
@@ -63,14 +63,14 @@ abstract class Query implements Stringable
     protected ?FunctionsBuilder $functionsBuilder = null;
 
     /**
-     * Ad-hoc `$lookup` join aliases → target collections (join facade).
+     * Ad-hoc `$lookup` join aliases to target collections (join facade).
      *
      * @var array<string, string>
      */
     protected array $joinAliases = [];
 
     /**
-     * Returns the ad-hoc join aliases (alias → target collection).
+     * Returns the ad-hoc join aliases (alias to target collection).
      *
      * @return array<string, string>
      */
@@ -533,7 +533,7 @@ abstract class Query implements Stringable
      * Returns a Mongo-safe `let` variable name for a source field.
      *
      * Mongo `let` variables may not start with `_` (e.g. `_id`), so such
-     * fields get a `source_` prefix (`_id` → `source_id`).
+     * fields get a `source_` prefix (`_id` becomes `source_id`).
      *
      * @param string $field The source field name.
      * @return string The let variable name.

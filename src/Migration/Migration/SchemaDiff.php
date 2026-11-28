@@ -19,7 +19,7 @@ class SchemaDiff
      * Returns the operations needed to turn the live database into the
      * desired schema.
      *
-     * The desired and actual schemas are maps of collection name →
+     * The desired and actual schemas are maps of collection name to
      * `CollectionSchema` object.
      *
      * @param array<string, \Crustum\Mongo\Database\Schema\CollectionSchema> $desired The desired schema map

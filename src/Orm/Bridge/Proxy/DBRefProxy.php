@@ -17,7 +17,6 @@ use Crustum\Mongo\Orm\Bridge\Association as BridgeAssociation;
  * Mongo query.
  *
  * @extends \Cake\ORM\Association\BelongsTo<\Cake\ORM\Table>
- * @see docs/reference/29-orm-mongo-association-bridge.md §4
  */
 class DBRefProxy extends BelongsTo
 {

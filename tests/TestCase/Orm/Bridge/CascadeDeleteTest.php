@@ -15,9 +15,7 @@ use TestApp\Model\Entity\Order;
 use TestApp\Model\Table\BridgeOrdersTable;
 
 /**
- * Tests the P5 cascade delete matrix across the bridge association types.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §10
+ * Tests the cascade delete matrix across the bridge association types.
  */
 class CascadeDeleteTest extends TestCase
 {

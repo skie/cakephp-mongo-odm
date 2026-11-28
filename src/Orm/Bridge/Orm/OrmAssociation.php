@@ -14,13 +14,11 @@ use InvalidArgumentException;
 use function Cake\Core\pluginSplit;
 
 /**
- * Direction-2 cross-boundary association (ODM Collection source → ORM Table target).
+ * Direction-2 cross-boundary association with an ODM collection source and an ORM table target.
  *
  * A Mongo document relates to SQL rows; the association loads them with a
  * batched SQL `whereIn` on the target Table. This is the mirror of the
- * Direction-1 bridge classes with source/target swapped.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §8
+ * Direction-1 bridge classes with source and target swapped.
  */
 abstract class OrmAssociation
 {
