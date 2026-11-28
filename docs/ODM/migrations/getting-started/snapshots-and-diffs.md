@@ -1,10 +1,5 @@
 # Snapshots and Diffs
 
-### PENDING
-> Command names/options below are verified against `src/Migration/Command/*`
-> option parsers. Re-check the exact CLI output against a live run before
-> removing this banner.
-
 This guide covers bootstrapping migrations from an existing database and
 generating migration diffs from schema changes.
 

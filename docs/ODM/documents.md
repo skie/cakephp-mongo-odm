@@ -1,25 +1,5 @@
 # Documents
 
-> ### PENDING
->
-> This page is ported from the Cake ORM cookbook page
-> `docs/orm/entities.md` in full. Creating document classes, direct
-> instantiation, `newEmptyDocument()`/`newDocument()`, accessing document data
-> (`get`/`set`/`patch`/`has`/`hasValue`), accessors & mutators, virtual fields,
-> dirty tracking, validation errors, mass assignment, `isNew()`/`setNew()`,
-> lazy loading via `loadInto()`, traits, array/JSON conversion with virtual &
-> hidden fields are all covered here.
->
-> Live verification (doc 52 B3, 2026-10-17): 40 fences, 33 generated tests —
-> all green, 0 fail; 4 incomplete are type-declaration fragments (`Article`
-> class shape, accessor/mutator/virtual/trait scaffolding — lint-checked,
-> their behavior covered live by the runnable twins). Doc fixes landed:
-> `loadInto(find()->all())` → `find()->toArray()` (ResultSet is not
-> `EntityInterface|array`), `$document->getDirty()` → `$article->getDirty()`
-> (port-introduced var slip; upstream uses `$entity`). See
-> `docs/working-memory-docs/51-documents-diffs.md` §4. Banner stays until
-> the doc 44 §3 D02 row is marked DONE per §P4.
-
 `class` Crustum\Mongo\ODM\**Document**
 
 While [Collection Objects](../ODM/collections) represent and provide access to a

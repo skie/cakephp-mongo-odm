@@ -1,10 +1,5 @@
 # Code Generation with Bake
 
-### PENDING
-> Samples below are verified against `src/Command/Bake/*` and the live baked
-> output in `mongo-testapp`. The exact `bin/cake bake --help` listing should be
-> re-checked against a real run before this banner is removed.
-
 The Bake console is run using the PHP CLI. If you have problems running the
 script, ensure that:
 

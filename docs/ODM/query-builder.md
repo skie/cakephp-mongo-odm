@@ -12,48 +12,6 @@ SQL-injection class does not exist here. The injection surface moves to field
 paths and operator/function names, see
 [Injection Prevention](#sql-injection-prevention).
 
-> ### PENDING
->
-> This page is ported from `docs/orm/query-builder.md` (the largest and most
-> divergent page). The sections below are verified against
-> `crustum/src/Database/Query/`, `src/Database/FunctionsBuilder.php`,
-> `src/Database/Expression/`, `src/ODM/Query/SelectQuery.php` and
-> `src/ODM/BaseCollection.php`. A few sections depend on the Database-layer
-> operator expansion proposed in
-> `docs/reference/50-aggregation-builder-comparison-proposals.md`
-> (`stringAgg`, custom SQL functions, multi-branch `$switch` case) — those are
-> marked *pending doc 50*. Samples still need to run against a live
-> `test_mongo_db` before this banner is removed (see
-> `docs/working-memory-docs/56-query-builder-analysis.md`).
->
-> Snippet verification (plan doc 52, batch B1, 2026-09-04): 92/107 fences green
-> on `test_mongo_db` (49/49 tests, 0 errors, 0 warnings; 7 lint-only +
-> 8 runtime-incomplete by design). The harness declares narrative vars
-> in-test (`// harness-declared`, docs untouched) instead of WARNING-failing
-> them. Fixed during verification: missing `;` in a `find('list')` sample;
-> `'$rowNumber'` → `'$documentNumber'` (no such Mongo operator — caught only
-> because the harness executes queries); `setConjunction()` orphaning stored
-> conditions (src fix + test); `$query->toList()` in two samples (no such
-> query method in cake — `toList()` lives only on collections — rewritten to
-> `$query->all()->toList()`; a briefly-added `SelectQuery::toList()` was
-> removed again for the same reason); `extract()`/`datePart()`/`dayOfWeek()` built `$year: <expr>` while
-> Mongo requires `$year: {date: <expr>}` (src fix + test — caught by
-> `using-identifiers-in-expressions#1`); `intersections#1` + `except#1` used
-> `$query` inside their own definition closure (temporal dead zone —
-> rewritten cake-way to `$q->expr()->equalFields(...)`, the supported
-> field-to-field path; the array-form `identifier()` value is not one).
-> `$articlesCollection` is an in-page alias for the articles collection
-> (never assigned — doc wart, mapped by the harness). `subqueries` needs the
-> `Comments` association: the locator never auto-resolves TestApp collection
-> classes, so the harness attaches it in-test (`// harness-attached`,
-> the ContainOptionsTest convention — a shared-schema `hasMany` was tried
-> and reverted, it breaks the `Valid associations are:` assertion in
-> BaseCollectionTest). `sql-injection-prevention#3` (`func()->{$userData}`)
-> is incomplete by design (dynamic operator from user input cannot execute).
-> Note: `coalesce()` takes an array in cake too — the doc is a correct port;
-> the chain conflict was a harness artifact (one `$userData` shape per
-> snippet in-doc, merged by chaining), closed by kind-aware replay.
-
 ## The SelectQuery Object
 
 The easiest way to create a `SelectQuery` object is to use `find()` from a

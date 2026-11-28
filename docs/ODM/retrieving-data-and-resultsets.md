@@ -1,29 +1,5 @@
 # Retrieving Data & Result Sets
 
-> ### PENDING
->
-> This page is ported from the Cake ORM cookbook page
-> `docs/orm/retrieving-data-and-resultsets.md` in full. Getting a single
-> document, the finder system (all/list/threaded + custom + dynamic finders),
-> `unhydratedFind()`, eager loading via `contain()`, filtering via
-> `matching()`/`notMatching()`/`innerJoinWith()`/`leftJoinWith()`, ResultSets,
-> `loadInto()` and Map/Reduce are all covered here.
->
-> Every code sample was checked against `crustum/src/ODM`. The aggregation
-> pipelines shown are the shapes asserted by the ODM test-suite
-> (`SelectQueryTest`, `EagerLoaderTest`, `ResultSetTest`, `BaseCollectionTest`).
-> Live verification (doc 52 B1, round 8, 2026-09-24): 56 generated tests —
-> 40 pass (incl. 8 D limitation-confirmed), 13 incomplete (reader-app context:
-> custom finders, Translate, host `App` classes), 5 unexpected-pass proving
-> supported features (BTM/HasMany `matching()`, `innerJoinWith()` incl. aliased
-> select, aggregate `leftJoinWith()`), 3 residual fails all triaged as
-> assumed-narrative-context gaps (`slug`/`label` app schema, `Profiles`
-> fixture-less deep contain, external `$query`). Doc fixes landed: map-reduce
-> `;`, `get(cache: null)`, `loadInto(find()->toArray())`. Src fix:
-> `EagerLoader::loadExternal()` empty guard. See
-> `docs/working-memory-docs/50-retrieving-data-diffs.md` §4. Banner stays
-> until the 3 gaps are dispositioned per §P4.
-
 `class` Crustum\Mongo\ODM\**BaseCollection**
 
 While collection objects provide an abstraction around a 'repository' or

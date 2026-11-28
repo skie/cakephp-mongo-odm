@@ -7,11 +7,6 @@ description: "Auto-update timestamps in the Crustum Mongo ODM: use TimestampBeha
 
 `class` Crustum\Mongo\ODM\Behavior\**TimestampBehavior**
 
-> ### PENDING
->
-> Live verification (doc 52 B4, 2026-10-18): 5 fences — 3 pass per-`uid`,
-> 2 incomplete (controller context), 0 fail. Banner stays per §P4.
-
 The timestamp behavior allows your collection objects to update one or more
 timestamps on each model event. This is primarily used to populate data into
 `created` and `modified` fields. However, with some additional configuration,

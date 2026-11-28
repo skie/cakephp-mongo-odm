@@ -1,9 +1,5 @@
 # Installation and Overview
 
-### PENDING
-> Samples below are verified against `src/Migration/**`; re-check the exact CLI
-> output against a live run before removing this banner.
-
 This guide covers installation, plugin loading, and the basic migration model
 used by the Crustum Mongo Migrations layer.
 

@@ -1,23 +1,5 @@
 # Validating Data
 
-> ### PENDING
->
-> This page is ported from the Cake ORM cookbook page
-> `docs/orm/validation.md` in full. Two-stage validation (request-data
-> validation vs. application rules), `validationDefault()`/named validation
-> sets, per-association validators, combining validators, validation providers,
-> `getValidator()`, `_validatorClass`, the `RulesChecker` API (`isUnique`,
-> `existsIn`, `existsInNullable`, `validCount`, `isLinkedTo`, `isNotLinkedTo`),
-> custom rules and disabling rules are all covered here.
->
-> Live verification (doc 52 B2, 2026-10-17): 45 fences, 38 generated tests —
-> 25 pass per-`uid`, 20 incomplete (reader-defined validation sets/methods,
-> rule callbacks, fragments), 0 fail. No src bugs on this page. Doc fix
-> landed: `new IsUnique(...)` sample made self-contained with its `use`
-> import (upstream relies on ambient page imports). See
-> `docs/working-memory-docs/55-validation-diffs.md` §4. Banner stays until
-> the doc 44 §3 D03 row is marked DONE per §P4.
-
 Before you [save your data](../ODM/saving-data) you will probably want to ensure
 the data is correct and consistent. In ODM we have two stages of validation:
 

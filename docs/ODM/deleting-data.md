@@ -2,22 +2,6 @@
 
 `class` Crustum\Mongo\ODM\**BaseCollection**
 
-> ### PENDING
->
-> This page is ported from the Cake ORM cookbook page
-> `docs/orm/deleting-data.md` in full. Deleting a single document, cascading
-> deletes (`dependent` + `cascadeCallbacks`), bulk deletes (`deleteMany()`,
-> `deleteManyOrFail()`, `deleteAll()`) and strict deletes (`deleteOrFail()`)
-> are all covered here.
->
-> Every claim and code sample was checked against
-> `crustum/src/ODM/BaseCollection.php`,
-> `crustum/src/ODM/Association/DependentDeleteHelper.php`,
-> `crustum/src/ODM/Association/BelongsToMany.php` and
-> `tests/TestCase/ODM/BaseCollectionTest.php`. Before the `### PENDING` banner
-> is removed, the remaining samples must be run against a live test database
-> (see `docs/working-memory-docs/52-deleting-data-diffs.md`).
-
 ## Deleting a Single Document
 
 `method` Crustum\Mongo\ODM\BaseCollection::**delete**(EntityInterface $document, array $options = []): bool

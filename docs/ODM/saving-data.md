@@ -1,26 +1,5 @@
 # Saving Data
 
-> ### PENDING
->
-> This page is ported from the Cake ORM cookbook page
-> `docs/orm/saving-data.md` in full. Inserting/updating documents, saving with
-> associations (belongsTo, hasOne, hasMany, belongsToMany), converting request
-> data via `newDocument()`/`patchDocument()` (validation, `associated`,
-> `fields`, `strictFields`, `_ids`, `_joinData`, `onlyIds`),
-> `Collection.beforeMarshal`/`Collection.afterMarshal`, mass-assignment
-> protection, `save()`/`saveOrFail()`/`saveMany()`, `findOrCreate()`,
-> `updateAll()` and bulk updates are all covered here.
->
-> Live verification (doc 52 B2, 2026-10-17): 75 fences, 63 generated tests —
-> 40 pass per-`uid`, 28 incomplete (controller/request context, reader-app
-> finders and classes), 7 fail — all fixture-schema gaps: `saving-associations`
-> chain (Companies/Employees/Addresses have no fixtures) and
-> `saving-additional-data-to-the-join-collection` (Students/Courses have no
-> fixtures). No src bugs on this page. Doc fixes landed: `get('...012')` →
-> first-article id (×2), `->toList()` → `->all()->toList()`. See
-> `docs/working-memory-docs/54-saving-data-diffs.md` §4. Banner stays until
-> the doc 44 §3 D05 row is marked DONE per §P4.
-
 `class` Crustum\Mongo\ODM\**BaseCollection**
 
 After you have [loaded your data](../ODM/retrieving-data-and-resultsets) you

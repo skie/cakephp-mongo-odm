@@ -13,13 +13,6 @@ collections will want timestamp fields, and the logic to manage these fields is
 not specific to any one collection. It is these kinds of scenarios that behaviors
 are a perfect fit for.
 
-> ### PENDING
->
-> Live verification (doc 52 B4, 2026-10-18): 24 fences — 4 pass per-`uid`,
-> 20 incomplete (reader-defined behaviors/methods/finders, initialize
-> fragments), 0 fail. Banner stays until the doc 44 D08 row is marked DONE
-> per §P4.
-
 ## Using Behaviors
 
 `method` Crustum\Mongo\ODM\BaseCollection::**addBehavior**(string $name, array $options = []): static

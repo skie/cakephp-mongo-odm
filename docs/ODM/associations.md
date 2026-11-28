@@ -1,23 +1,5 @@
 # Associations - Linking Collections Together
 
-> ### PENDING
->
-> This page is ported from the Cake ORM cookbook page
-> `docs/orm/associations.md` in full. The four classic association types, the
-> loading strategies, the ODM-native **Embedded** and **DBRef** associations,
-> association finders, association conventions, and eager loading are all
-> covered here.
->
-> Live verification (doc 52 B2, 2026-10-17): 47 fences, 39 generated tests —
-> 15 pass per-`uid`, 25 incomplete (initialize fragments, reader-app classes,
-> rule callbacks), 6 fail — all recorded gaps: `hasone#4` (no Addresses
-> fixture), `embed#4` chain (embedded round-trip persistence needs wired
-> embeds + data), `projected-reads#3–4` (embedded Addresses data absent);
-> 1 unexpected-pass = embedded `matching()` no-gap proof. Doc fixes landed:
-> `contain()`/`matching()`/`notMatching()` on embedded aliases
-> (`addresses` → `Addresses`, real tests use aliases). No src bugs on this
-> page. Banner stays until the doc 44 §3 D07 row is marked DONE per §P4.
-
 Defining relations between different objects in your application should be
 a natural process. For example, an article may have many comments, and belong to
 an author. Authors may have many articles and comments. The four classic

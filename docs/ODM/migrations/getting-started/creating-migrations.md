@@ -1,11 +1,5 @@
 # Creating Migrations
 
-### PENDING
-> Baked-output samples below are verified against `src/Migration/Command/*`,
-> `templates/bake/Migration/*`, `src/View/Helper/MongoMigrationHelper.php`, and
-> live files in `mongo-testapp/config/MongoMigrations/`. Re-check against a real
-> `bake mongo_migration` run before removing this banner.
-
 Migration files are stored in the `config/MongoMigrations` directory of your
 application. The names of the migration files are prefixed with the date in
 which they were created, in the format `YYYYMMDDHHMMSS_MigrationName.php`.

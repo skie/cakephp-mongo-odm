@@ -1,11 +1,5 @@
 # Migrations
 
-### PENDING
-> Samples below are verified against `src/Migration/**` and the live output in
-> `mongo-testapp` (`config/MongoMigrations`, `config/MongoSeeds`). The exact CLI
-> output of each `mongo migrations *` / `bake mongo_migration*` command should be
-> re-checked against a real run before this banner is removed.
-
 Migrations lets you track changes to your database schema over time as PHP code
 that accompanies your application. This lets you ensure each environment your
 application runs in has the appropriate schema by applying migrations.
