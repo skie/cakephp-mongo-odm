@@ -61,8 +61,7 @@ use Throwable;
  * `allowed_classes`); `RedisEngine.allowedClasses` parity is a follow-up.
  *
  * Cake 6 declares `$defaultConfig` / `$config` / `$eventClass` / `key()` /
- * `duration()`; the 5.4 runtime still uses the `$_`-prefixed members, so
- * `init()` bridges the defaults and method bodies use the runtime members.
+ * `duration()`; method bodies use those members directly.
  *
  * @inspired-by \Cake\Cache\Engine\RedisEngine
  * @template-for \MongoDB\Laravel\Cache\MongoStore

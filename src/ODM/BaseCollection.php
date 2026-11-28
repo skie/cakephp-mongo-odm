@@ -23,6 +23,7 @@ use Cake\Event\EventListenerInterface;
 use Cake\Event\EventManager;
 use Cake\ORM\Locator\LocatorAwareTrait as OrmLocatorAwareTrait;
 use Cake\Utility\Inflector;
+use Cake\Validation\RuleProviderResolverInterface;
 use Cake\Validation\Validator;
 use Cake\Validation\ValidatorAwareInterface;
 use Cake\Validation\ValidatorAwareTrait;
@@ -80,7 +81,7 @@ use function Cake\Core\namespaceSplit;
  * @ported-from \Cake\ORM\Table
  * @template TDocument of \Cake\Datasource\EntityInterface = \Cake\Datasource\EntityInterface
  */
-class BaseCollection implements RepositoryInterface, EventListenerInterface, EventDispatcherInterface, ValidatorAwareInterface
+class BaseCollection implements RepositoryInterface, EventListenerInterface, EventDispatcherInterface, ValidatorAwareInterface, RuleProviderResolverInterface
 {
     use EventDispatcherTrait;
     use LocatorAwareTrait;
@@ -3228,46 +3229,6 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
         $rule = new $class($fields, $options);
 
         return $rule($document, ['repository' => $this]);
-    }
-
-    /**
-     * Creates a validator using a custom method inside the collection.
-     *
-     * Mirrors the CakePHP 6 creation order: the `Collection.buildValidator`
-     * event fires before the `validation{Name}()` method, so listeners can
-     * register additional providers first.
-     *
-     * @param string $name The name of the validation set to create.
-     * @return \Cake\Validation\Validator
-     * @throws \InvalidArgumentException
-     */
-    protected function createValidator(string $name): Validator
-    {
-        $method = 'validation' . ucfirst($name);
-        if (!$this->validationMethodExists($method)) {
-            $message = sprintf('The `%s::%s()` validation method does not exist.', static::class, $method);
-            throw new InvalidArgumentException($message);
-        }
-
-        $validator = new $this->validatorClass();
-        $event = defined(static::class . '::BUILD_VALIDATOR_EVENT')
-            ? static::BUILD_VALIDATOR_EVENT
-            : 'Model.buildValidator';
-        $this->dispatchEvent($event, compact('validator', 'name'));
-
-        $validator = $this->$method($validator);
-
-        assert(
-            $validator instanceof Validator,
-            sprintf(
-                'The `%s::%s()` validation method must return an instance of `%s`.',
-                static::class,
-                $method,
-                Validator::class,
-            ),
-        );
-
-        return $validator;
     }
 
     /**
