@@ -3744,6 +3744,95 @@ class BaseCollectionTest extends TestCase
     }
 
     /**
+     * Tests that a validation rule can use a method provided by a behavior,
+     * with the collection as the provider.
+     *
+     * https://github.com/cakephp/cakephp/issues/18273
+     */
+    public function testValidatorWithMethodInBehavior(): void
+    {
+        $collection = new BaseCollection();
+        $collection->addBehavior('Validation', ['implementedMethods' => true]);
+
+        $collection->getValidator('default')->add(
+            'name',
+            'customValidationRule',
+            ['rule' => 'customValidationRule', 'provider' => 'collection'],
+        );
+
+        $result = $collection->getValidator('default')->validate([
+            'name' => 'test',
+        ], true);
+
+        $this->assertSame(
+            [
+                'name' => [
+                    'customValidationRule' => 'The provided value is invalid',
+                ],
+            ],
+            $result,
+        );
+    }
+
+    /**
+     * Tests that a validation rule can use a behavior method with the collection
+     * as the provider, regardless of the case of the method name.
+     */
+    public function testValidatorWithMethodInBehaviorCaseInsensitive(): void
+    {
+        $collection = new BaseCollection();
+        $collection->addBehavior('Validation', ['implementedMethods' => true]);
+
+        $collection->getValidator('default')->add(
+            'name',
+            'customValidationRule',
+            ['rule' => 'CustomValidationRule', 'provider' => 'collection'],
+        );
+
+        $result = $collection->getValidator('default')->validate([
+            'name' => 'test',
+        ], true);
+
+        $this->assertSame(
+            [
+                'name' => [
+                    'customValidationRule' => 'The provided value is invalid',
+                ],
+            ],
+            $result,
+        );
+    }
+
+    /**
+     * Tests that a validation rule can be named by a behavior method alias,
+     * with the context passed through to the aliased method.
+     */
+    public function testValidatorWithAliasedMethodInBehavior(): void
+    {
+        $collection = new BaseCollection();
+        $collection->addBehavior('Validation', ['implementedMethods' => ['myRule' => 'customValidationRule']]);
+
+        $collection->getValidator('default')->add(
+            'name',
+            'myRule',
+            ['rule' => 'myRule', 'provider' => 'collection'],
+        );
+
+        $result = $collection->getValidator('default')->validate([
+            'name' => 'test',
+        ], true);
+
+        $this->assertSame(
+            [
+                'name' => [
+                    'myRule' => 'The provided value is invalid',
+                ],
+            ],
+            $result,
+        );
+    }
+
+    /**
      * Tests that rule methods provided by behaviors resolve to the behavior
      * and its target method.
      */
