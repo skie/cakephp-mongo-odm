@@ -38,7 +38,10 @@
     "autoload": {
         "psr-4": {
             "Crustum\\Mongo\\": "src/"
-        }
+        },
+        "files": [
+            "src/Database/Expression/functions.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {

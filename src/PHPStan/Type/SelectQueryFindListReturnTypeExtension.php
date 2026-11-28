@@ -48,7 +48,7 @@ class SelectQueryFindListReturnTypeExtension implements DynamicMethodReturnTypeE
         Scope $scope,
     ): ?Type {
         $findListCall = $this->findFindListCall($methodCall->var);
-        if ($findListCall === null) {
+        if (!$findListCall instanceof MethodCall) {
             return null;
         }
 

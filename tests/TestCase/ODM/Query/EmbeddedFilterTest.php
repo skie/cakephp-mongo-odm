@@ -6,6 +6,7 @@ namespace Crustum\Mongo\Test\TestCase\ODM\Query;
 use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\Test\TestCase\ODM\TestCase;
 use TestApp\Model\Collection\UsersEmbeddedCollection;
+use function Crustum\Mongo\Database\Expression\greaterThan;
 
 /**
  * Tests the P2 server-side filtering of embedded documents via the standard
@@ -59,7 +60,7 @@ class EmbeddedFilterTest extends TestCase
     {
         $users = $this->users();
         $result = $users->find()
-            ->where(['addresses.zip >' => '20000'])
+            ->where(['addresses.zip' => greaterThan('20000')])
             ->toArray();
 
         $this->assertCount(2, $result);
@@ -105,7 +106,7 @@ class EmbeddedFilterTest extends TestCase
     {
         $users = $this->users();
         $result = $users->find()
-            ->where(fn($exp) => $exp->eq('addresses.city', 'SF'))
+            ->where(fn($exp) => $exp->equals('addresses.city', 'SF'))
             ->toArray();
 
         $this->assertCount(1, $result);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\ODM;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * Integration tests for using the bindingKey in associations
@@ -120,7 +121,7 @@ class BindingKeyTest extends TestCase
 
         $authors->updateAll(
             ['name' => 'garrett'],
-            ['_id IN' => ['000000000000000000000003', '000000000000000000000004']],
+            ['_id' => in(['000000000000000000000003', '000000000000000000000004'])],
         );
         $result = $users->find()
             ->contain(['SiteAuthors'])

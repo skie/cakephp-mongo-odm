@@ -12,6 +12,7 @@ use MongoDB\BSON\Decimal128;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 use ReflectionClass;
+use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionParameter;
 
@@ -81,7 +82,7 @@ class DtoSchemaReader
         $reflection = new ReflectionClass($dtoClass);
         $constructor = $reflection->getConstructor();
 
-        if ($constructor !== null) {
+        if ($constructor instanceof ReflectionMethod) {
             foreach ($constructor->getParameters() as $param) {
                 $fields += self::paramToField($param);
             }
@@ -109,7 +110,7 @@ class DtoSchemaReader
         $reflection = new ReflectionClass($dtoClass);
         $constructor = $reflection->getConstructor();
 
-        if ($constructor !== null) {
+        if ($constructor instanceof ReflectionMethod) {
             foreach ($constructor->getParameters() as $param) {
                 $fieldName = null;
                 foreach ($param->getAttributes(Field::class) as $attr) {

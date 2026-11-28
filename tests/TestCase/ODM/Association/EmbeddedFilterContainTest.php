@@ -8,6 +8,9 @@ use Crustum\Mongo\Test\TestCase\ODM\TestCase;
 use TestApp\Model\Collection\UsersEmbeddedCollection;
 use TestApp\Model\Collection\UsersRootSaveCollection;
 use TestApp\Model\Document\Address;
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\in;
+use function Crustum\Mongo\Database\Expression\like;
 
 /**
  * Tests server-side trimming of `EmbedMany` lists via `contain()` conditions.
@@ -116,21 +119,21 @@ class EmbeddedFilterContainTest extends TestCase
         $users = $this->users();
 
         $user = $users->find()
-            ->contain(['Addresses' => fn($query) => $query->where(['zip >' => '20000'])])
+            ->contain(['Addresses' => fn($query) => $query->where(['zip' => greaterThan('20000')])])
             ->where(['username' => 'mariano'])
             ->first();
         $this->assertCount(1, $user->get('addresses'));
         $this->assertSame('LA', $user->get('addresses')[0]->get('city'));
 
         $user = $users->find()
-            ->contain(['Addresses' => fn($query) => $query->where(['city IN' => ['LA', 'Rome']])])
+            ->contain(['Addresses' => fn($query) => $query->where(['city' => in(['LA', 'Rome'])])])
             ->where(['username' => 'mariano'])
             ->first();
         $this->assertCount(1, $user->get('addresses'));
         $this->assertSame('LA', $user->get('addresses')[0]->get('city'));
 
         $user = $users->find()
-            ->contain(['Addresses' => fn($query) => $query->where(['city LIKE' => 'L%'])])
+            ->contain(['Addresses' => fn($query) => $query->where(['city' => like('L%')])])
             ->where(['username' => 'mariano'])
             ->first();
         $this->assertCount(1, $user->get('addresses'));

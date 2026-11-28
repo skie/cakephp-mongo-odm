@@ -14,6 +14,20 @@ use Crustum\Mongo\Test\TestCase\Database\QueryAssertsTrait;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Traversable;
+use function Crustum\Mongo\Database\Expression\between;
+use function Crustum\Mongo\Database\Expression\comparison;
+use function Crustum\Mongo\Database\Expression\equals;
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\greaterThanOrEquals;
+use function Crustum\Mongo\Database\Expression\in;
+use function Crustum\Mongo\Database\Expression\isNotNull;
+use function Crustum\Mongo\Database\Expression\isNull;
+use function Crustum\Mongo\Database\Expression\lessThan;
+use function Crustum\Mongo\Database\Expression\lessThanOrEquals;
+use function Crustum\Mongo\Database\Expression\like;
+use function Crustum\Mongo\Database\Expression\notEquals;
+use function Crustum\Mongo\Database\Expression\notIn;
+use function Crustum\Mongo\Database\Expression\notLike;
 
 /**
  * Tests the SelectQuery class.
@@ -184,92 +198,79 @@ class SelectQueryTest extends TestCase
     }
 
     /**
-     * Test the greater-than operator.
+     * Test the greater-than predicate.
      *
      * @return void
      */
     public function testSelectWhereOperatorMoreThan(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['age >' => 18]);
+        $query->where(['age' => greaterThan(18)]);
 
         $this->assertFilter(['age' => ['$gt' => 18]], $query->compile());
     }
 
     /**
-     * Test the less-than operator.
+     * Test the less-than predicate.
      *
      * @return void
      */
     public function testSelectWhereOperatorLessThan(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['age <' => 18]);
+        $query->where(['age' => lessThan(18)]);
 
         $this->assertFilter(['age' => ['$lt' => 18]], $query->compile());
     }
 
     /**
-     * Test the less-than-or-equal operator.
+     * Test the less-than-or-equal predicate.
      *
      * @return void
      */
     public function testSelectWhereOperatorLessThanEqual(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['age <=' => 18]);
+        $query->where(['age' => lessThanOrEquals(18)]);
 
         $this->assertFilter(['age' => ['$lte' => 18]], $query->compile());
     }
 
     /**
-     * Test the greater-than-or-equal operator.
+     * Test the greater-than-or-equal predicate.
      *
      * @return void
      */
     public function testSelectWhereOperatorMoreThanEqual(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['age >=' => 18]);
+        $query->where(['age' => greaterThanOrEquals(18)]);
 
         $this->assertFilter(['age' => ['$gte' => 18]], $query->compile());
     }
 
     /**
-     * Test the not-equal operator.
+     * Test the not-equal predicate.
      *
      * @return void
      */
     public function testSelectWhereOperatorNotEqual(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['author_id !=' => 1]);
+        $query->where(['author_id' => notEquals(1)]);
 
         $this->assertFilter(['author_id' => ['$ne' => 1]], $query->compile());
     }
 
     /**
-     * Test the not-equal operator with SQL-style `<>`.
-     *
-     * @return void
-     */
-    public function testSelectWhereOperatorNotEqualSql(): void
-    {
-        $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['author_id <>' => 1]);
-
-        $this->assertFilter(['author_id' => ['$ne' => 1]], $query->compile());
-    }
-
-    /**
-     * Test the LIKE operator maps to regex.
+     * Test the LIKE predicate maps to regex.
      *
      * @return void
      */
     public function testSelectWhereOperatorLike(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['name LIKE' => '%foo%']);
+        $query->where(['name' => like('%foo%')]);
 
         $this->assertFilter(['name' => ['$regex' => '^.*foo.*$']], $query->compile());
     }
@@ -282,113 +283,171 @@ class SelectQueryTest extends TestCase
     public function testSelectWhereOperatorLikeExpansion(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['name LIKE' => 'a_c']);
+        $query->where(['name' => like('a_c')]);
 
         $this->assertFilter(['name' => ['$regex' => '^a.c$']], $query->compile());
     }
 
     /**
-     * Test the NOT LIKE operator maps to a negated regex.
+     * Test the NOT LIKE predicate maps to a negated regex.
      *
      * @return void
      */
     public function testSelectWhereOperatorNotLike(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['name NOT LIKE' => '%foo%']);
+        $query->where(['name' => notLike('%foo%')]);
 
         $this->assertFilter(['name' => ['$not' => ['$regex' => '^.*foo.*$']]], $query->compile());
     }
 
     /**
-     * Test a null value compiles to `$exists => false`.
+     * Test operator-bearing keys are rejected.
+     *
+     * @return void
+     */
+    public function testSelectWhereOperatorKeyThrows(): void
+    {
+        $query = new SelectQuery($this->connection, 'articles');
+
+        foreach (['age >', 'age <=', 'author_id !=', 'name LIKE', 'id IN', 'deleted IS'] as $key) {
+            try {
+                $query->where([$key => 1]);
+                $this->fail(sprintf('Expected InvalidArgumentException for key `%s`.', $key));
+            } catch (InvalidArgumentException $invalidArgumentException) {
+                $this->assertStringContainsString('no longer supported', $invalidArgumentException->getMessage());
+            }
+        }
+    }
+
+    /**
+     * Test an isNull() predicate compiles to a null equality.
      *
      * @return void
      */
     public function testSelectWhereNull(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['deleted IS' => null]);
+        $query->where(['deleted' => isNull()]);
 
-        $this->assertFilter(['deleted' => ['$exists' => false]], $query->compile());
+        $this->assertFilter(['deleted' => null], $query->compile());
     }
 
     /**
-     * Test `IS NOT` with a null value compiles to `$exists => true`.
+     * Test an isNotNull() predicate compiles to `$ne => null`.
      *
      * @return void
      */
     public function testSelectWhereNotNull(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['deleted IS NOT' => null]);
+        $query->where(['deleted' => isNotNull()]);
 
-        $this->assertFilter(['deleted' => ['$exists' => true]], $query->compile());
+        $this->assertFilter(['deleted' => ['$ne' => null]], $query->compile());
     }
 
     /**
-     * Test `IS NOT` with a value compiles to `$ne`.
+     * Test `notEquals()` with a value compiles to `$ne`.
      *
      * @return void
      */
     public function testSelectWhereIsNotValue(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['deleted IS NOT' => 5]);
+        $query->where(['deleted' => notEquals(5)]);
 
         $this->assertFilter(['deleted' => ['$ne' => 5]], $query->compile());
     }
 
     /**
-     * Test an IN list compiles to `$in`.
+     * Test an in() predicate compiles to `$in`.
      *
      * @return void
      */
     public function testWhereInArray(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['id IN' => [1, 2, 3]]);
+        $query->where(['id' => in([1, 2, 3])]);
 
         $this->assertFilter(['id' => ['$in' => [1, 2, 3]]], $query->compile());
     }
 
     /**
-     * Test a NOT IN list compiles to `$nin`.
+     * Test a notIn() predicate compiles to `$nin`.
      *
      * @return void
      */
     public function testWhereNotInList(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['id NOT IN' => [1, 2]]);
+        $query->where(['id' => notIn([1, 2])]);
 
         $this->assertFilter(['id' => ['$nin' => [1, 2]]], $query->compile());
     }
 
     /**
-     * Test a BETWEEN range compiles to `$gte`/`$lte`.
+     * Test a between() predicate compiles to `$gte`/`$lte`.
      *
      * @return void
      */
     public function testWhereWithBetween(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['age between' => [1, 10]]);
+        $query->where(['age' => between(1, 10)]);
 
         $this->assertFilter(['age' => ['$gte' => 1, '$lte' => 10]], $query->compile());
     }
 
     /**
-     * Test multiple conditions on the same field merge their operators.
+     * Test multiple predicates on the same field merge their operators.
      *
      * @return void
      */
     public function testWhereSameFieldOperators(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(['age >' => 10, 'age <' => 20]);
+        $query->where([['age' => greaterThan(10)], ['age' => lessThan(20)]]);
 
         $this->assertFilter(['age' => ['$gt' => 10, '$lt' => 20]], $query->compile());
+    }
+
+    /**
+     * Test sequential where() calls on the same field merge their operators.
+     *
+     * @return void
+     */
+    public function testWhereSameFieldSequential(): void
+    {
+        $query = new SelectQuery($this->connection, 'articles');
+        $query->where(['age' => greaterThan(10)])->where(['age' => lessThan(20)]);
+
+        $this->assertFilter(['age' => ['$gt' => 10, '$lt' => 20]], $query->compile());
+    }
+
+    /**
+     * Test a trusted comparison() operator passes through verbatim.
+     *
+     * @return void
+     */
+    public function testWhereComparisonOperator(): void
+    {
+        $query = new SelectQuery($this->connection, 'articles');
+        $query->where(['age' => comparison('$gte', 18)]);
+
+        $this->assertFilter(['age' => ['$gte' => 18]], $query->compile());
+    }
+
+    /**
+     * Test an equals() predicate with a null value compiles to null.
+     *
+     * @return void
+     */
+    public function testWhereEqualsNull(): void
+    {
+        $query = new SelectQuery($this->connection, 'articles');
+        $query->where(['deleted' => equals(null)]);
+
+        $this->assertFilter(['deleted' => null], $query->compile());
     }
 
     /**
@@ -431,7 +490,7 @@ class SelectQueryTest extends TestCase
     }
 
     /**
-     * Test whereNull() sugar compiles to `$exists => false`.
+     * Test whereNull() sugar compiles to a null equality.
      *
      * @return void
      */
@@ -440,11 +499,11 @@ class SelectQueryTest extends TestCase
         $query = new SelectQuery($this->connection, 'articles');
         $query->whereNull('deleted');
 
-        $this->assertFilter(['deleted' => ['$exists' => false]], $query->compile());
+        $this->assertFilter(['deleted' => null], $query->compile());
     }
 
     /**
-     * Test whereNotNull() sugar compiles to `$exists => true`.
+     * Test whereNotNull() sugar compiles to `$ne => null`.
      *
      * @return void
      */
@@ -453,7 +512,7 @@ class SelectQueryTest extends TestCase
         $query = new SelectQuery($this->connection, 'articles');
         $query->whereNotNull('name');
 
-        $this->assertFilter(['name' => ['$exists' => true]], $query->compile());
+        $this->assertFilter(['name' => ['$ne' => null]], $query->compile());
     }
 
     /**
@@ -496,7 +555,7 @@ class SelectQueryTest extends TestCase
     }
 
     /**
-     * Test whereNotInListOrNull() sugar compiles to an OR of `$nin` and `$exists => false`.
+     * Test whereNotInListOrNull() sugar compiles to an OR of `$nin` and null.
      *
      * @return void
      */
@@ -506,7 +565,7 @@ class SelectQueryTest extends TestCase
         $query->whereNotInListOrNull('status', ['a']);
 
         $this->assertFilter(
-            ['$or' => [['status' => ['$nin' => ['a']]], ['status' => ['$exists' => false]]]],
+            ['$or' => [['status' => ['$nin' => ['a']]], ['status' => null]]],
             $query->compile(),
         );
     }
@@ -534,7 +593,7 @@ class SelectQueryTest extends TestCase
     public function testSelectWhereClosureExpression(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->where(fn(QueryExpression $exp, SelectQuery $q): QueryExpression => $exp->eq('author_id', 1));
+        $query->where(fn(QueryExpression $exp, SelectQuery $q): QueryExpression => $exp->equals('author_id', 1));
 
         $this->assertFilter(['author_id' => 1], $query->compile());
     }

@@ -8,6 +8,7 @@ use Crustum\Mongo\PHPStan\Rule\Model\CollectionGetMatchOptionsTypesRule;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleLevelHelper;
 use PHPStan\Testing\RuleTestCase;
+use TestApp\Model\Collection\ArticlesCollection;
 
 class CollectionGetMatchOptionsTypesRuleTest extends RuleTestCase
 {
@@ -30,7 +31,7 @@ class CollectionGetMatchOptionsTypesRuleTest extends RuleTestCase
     {
         $this->analyseCheckLineStartsWith([__DIR__ . '/Fake/FailingCollectionGet.php'], [
             [
-                'Call to TestApp\Model\Collection\ArticlesCollection::get with option "limit"',
+                'Call to ' . ArticlesCollection::class . '::get with option "limit"',
                 17,
             ],
         ]);

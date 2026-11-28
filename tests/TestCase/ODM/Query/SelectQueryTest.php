@@ -34,6 +34,13 @@ use ReflectionProperty;
 use TestApp\Model\Collection\ArticlesCollection;
 use TestApp\Model\Collection\AuthorsCollection;
 use TestApp\Model\Collection\TagsCollection;
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\greaterThanOrEquals;
+use function Crustum\Mongo\Database\Expression\in;
+use function Crustum\Mongo\Database\Expression\isNotNull;
+use function Crustum\Mongo\Database\Expression\isNull;
+use function Crustum\Mongo\Database\Expression\lessThanOrEquals;
+use function Crustum\Mongo\Database\Expression\notEquals;
 
 /**
  * Tests SelectQuery class
@@ -931,7 +938,7 @@ class SelectQueryTest extends TestCase
             'order' => ['a' => 'ASC'],
             'offset' => 5,
             'group' => ['field_a'],
-            'having' => ['field_a >' => 100],
+            'having' => ['field_a' => greaterThan(100)],
             'contain' => ['articles'],
             'join' => ['table_a' => ['conditions' => ['a > b']]],
         ];
@@ -1568,7 +1575,7 @@ class SelectQueryTest extends TestCase
         $this->assertSame(11, $result);
 
         $query = $collection->find('all')
-            ->where(['depth >' => 1])
+            ->where(['depth' => greaterThan(1)])
             ->limit(1);
         $result = $query->count();
         $this->assertSame(7, $result);
@@ -1586,15 +1593,15 @@ class SelectQueryTest extends TestCase
         $collection = $this->getCollectionLocator()->get('Articles');
 
         $query = $collection->find()
-            ->where(['_id >=' => '000000000000000000000001'])
-            ->where(['_id <=' => '000000000000000000000003'], [], true);
+            ->where(['_id' => greaterThanOrEquals('000000000000000000000001')])
+            ->where(['_id' => lessThanOrEquals('000000000000000000000003')], [], true);
 
         $firstCount = $query->count();
         $this->assertSame(3, $firstCount);
 
         $query->where([
-            '_id >=' => '000000000000000000000002',
-            '_id <=' => '000000000000000000000002',
+            ['_id' => greaterThanOrEquals('000000000000000000000002')],
+            ['_id' => lessThanOrEquals('000000000000000000000002')],
         ], [], true);
 
         $secondCount = $query->count();
@@ -1755,7 +1762,7 @@ class SelectQueryTest extends TestCase
             ->on('Collection.beforeFind', function (EventInterface $event, $query): void {
                 $query->contain([
                     'Tags' => [
-                        'queryBuilder' => fn(SelectQuery $q): SelectQuery => $q->where([$query->getRepository()->getAlias() . '._id !=' => '___none___']),
+                        'queryBuilder' => fn(SelectQuery $q): SelectQuery => $q->where([$query->getRepository()->getAlias() . '._id' => notEquals('___none___')]),
                     ],
                 ]);
             });
@@ -1995,7 +2002,7 @@ class SelectQueryTest extends TestCase
         $collection = $this->getCollectionLocator()->get('articles');
 
         $result = $collection->deleteQuery()
-            ->where(['_id IN' => ['000000000000000000000001', '000000000000000000000002', '000000000000000000000003']])
+            ->where(['_id' => in(['000000000000000000000001', '000000000000000000000002', '000000000000000000000003'])])
             ->execute();
 
         $this->assertIsInt($result);
@@ -2800,7 +2807,7 @@ class SelectQueryTest extends TestCase
         $collection->hasMany('articles');
 
         $query = $collection->find()
-            ->where(['id > ' => 1])
+            ->where(['id' => greaterThan(1)])
             ->hydrate(false)
             ->matching('articles')
             ->applyOptions(['foo' => 'bar'])
@@ -3286,8 +3293,8 @@ class SelectQueryTest extends TestCase
     public function testCustomBindings(): void
     {
         $collection = $this->getCollectionLocator()->get('Articles');
-        $query = $collection->find()->where(['_id >' => '000000000000000000000001']);
-        $query->where(fn(QueryExpression $exp): QueryExpression => $exp->eq('author_id', '000000000000000000000001'));
+        $query = $collection->find()->where(['_id' => greaterThan('000000000000000000000001')]);
+        $query->where(fn(QueryExpression $exp): QueryExpression => $exp->equals('author_id', '000000000000000000000001'));
         $this->assertEquals(1, $query->count());
         $this->assertEquals('000000000000000000000003', $query->first()->_id);
     }
@@ -3502,7 +3509,7 @@ class SelectQueryTest extends TestCase
 
         $results = $collection
             ->find()
-            ->leftJoinWith('articles', fn($q) => $q->where(['articles.id IS' => null]));
+            ->leftJoinWith('articles', fn($q) => $q->where(['articles.id' => isNull()]));
 
         $this->assertEquals(
             ['000000000000000000000002', '000000000000000000000004'],
@@ -3512,7 +3519,7 @@ class SelectQueryTest extends TestCase
 
         $results = $collection
             ->find()
-            ->leftJoinWith('articles', fn($q) => $q->where(['articles.id IS NOT' => null]))
+            ->leftJoinWith('articles', fn($q) => $q->where(['articles.id' => isNotNull()]))
             ->orderBy(['authors.id']);
 
         $this->assertEquals(
@@ -3671,7 +3678,7 @@ class SelectQueryTest extends TestCase
             ->unhydratedFind()
             ->contain('Authors')
             ->leftJoinWith('Authors')
-            ->where(['Articles.author_id IS' => null])
+            ->where(['Articles.author_id' => isNull()])
             ->all();
         $expected = [
             [
@@ -4058,7 +4065,7 @@ class SelectQueryTest extends TestCase
                 'post_count' => $query->func()->count(),
             ])
             ->groupBy(['author_id'])
-            ->having([$query->expr()->gte('post_count', 2)])
+            ->having([$query->expr()->greaterThanOrEquals('post_count', 2)])
             ->hydrate(false)
             ->toArray();
 
@@ -4326,7 +4333,7 @@ class SelectQueryTest extends TestCase
         $collection = $this->getCollectionLocator()->get('Articles');
 
         $result = $collection->find()
-            ->where(fn(QueryExpression $exp): QueryExpression => $exp->notEq(
+            ->where(fn(QueryExpression $exp): QueryExpression => $exp->notEquals(
                 new MongoIdentifierExpression('Articles.published'),
                 new MongoIdentifierExpression('Articles.published'),
             ))
@@ -4365,8 +4372,8 @@ class SelectQueryTest extends TestCase
             ->where(fn(QueryExpression $exp): QueryExpression => $exp->add(
                 $exp->or(
                     fn(QueryExpression $inner): QueryExpression => $inner
-                        ->eq('Articles.published', 'Y')
-                        ->notEq(
+                        ->equals('Articles.published', 'Y')
+                        ->notEquals(
                             new MongoIdentifierExpression('Articles.published'),
                             new MongoIdentifierExpression('Articles.published'),
                         ),
@@ -4388,7 +4395,7 @@ class SelectQueryTest extends TestCase
             ->where(fn(QueryExpression $exp): QueryExpression => $exp->add(
                 $exp->and(
                     fn(QueryExpression $inner): QueryExpression => $inner
-                        ->eq('Articles.published', 'Y')
+                        ->equals('Articles.published', 'Y')
                         ->equalFields('Articles.published', 'Articles.published'),
                 ),
             ))
@@ -4422,7 +4429,7 @@ class SelectQueryTest extends TestCase
 
         $results = $collection->find()
             ->matching('Comments', fn($q) => $q->where(
-                fn(QueryExpression $exp): QueryExpression => $exp->notEq(
+                fn(QueryExpression $exp): QueryExpression => $exp->notEquals(
                     new MongoIdentifierExpression('Comments.published'),
                     new MongoIdentifierExpression('Articles.published'),
                 ),
@@ -4443,7 +4450,7 @@ class SelectQueryTest extends TestCase
             ->matching('Comments', fn($q) => $q->where(
                 fn(QueryExpression $exp): QueryExpression => $exp->add(
                     $exp->or(
-                        fn(QueryExpression $inner): QueryExpression => $inner->notEq(
+                        fn(QueryExpression $inner): QueryExpression => $inner->notEquals(
                             new MongoIdentifierExpression('Comments.published'),
                             new MongoIdentifierExpression('Articles.published'),
                         ),

@@ -14,6 +14,7 @@ use Crustum\Mongo\Database\QueryBuilder;
 use Crustum\Mongo\ODM\EagerLoadable;
 use Crustum\Mongo\ODM\Query\SelectQuery;
 use Traversable;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * Loads referenced documents with one batched query.
@@ -141,10 +142,10 @@ class SelectLoader implements LoaderInterface
             if ($filterByKey && $tuples !== []) {
                 if (count($targetKeyFields) === 1) {
                     $keyFilter = [
-                        $targetKeyFields[0] . ' IN' => array_map(
+                        $targetKeyFields[0] => in(array_map(
                             static fn(array $tuple): mixed => $tuple[0],
                             array_values($tuples),
-                        ),
+                        )),
                     ];
                 } else {
                     $keyFilter = (new TupleInExpression($targetKeyFields, array_values($tuples)))

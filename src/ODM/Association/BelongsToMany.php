@@ -23,6 +23,8 @@ use Override;
 use SplObjectStorage;
 use Stringable;
 use Throwable;
+use function Crustum\Mongo\Database\Expression\equals;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * Represents a many-to-many relationship.
@@ -773,12 +775,12 @@ class BelongsToMany extends Association
         foreach ($missing as $key) {
             $conditions[] = array_combine(
                 $assocForeignKey,
-                array_values($key),
+                array_map(equals(...), array_values($key)),
             );
         }
 
         $found = $hasMany->find()
-            ->where(array_combine($foreignKey, $sourceKey))
+            ->where(array_combine($foreignKey, array_map(equals(...), $sourceKey)))
             ->where(['OR' => $conditions])
             ->toArray();
 
@@ -824,7 +826,7 @@ class BelongsToMany extends Association
         }
 
         $matching = $this->find()
-            ->where([$this->fieldName($targetBindingKey) . ' IN' => array_values($targetIds)])
+            ->where([$this->fieldName($targetBindingKey) => in(array_values($targetIds))])
             ->all();
 
         $matchedKeys = [];

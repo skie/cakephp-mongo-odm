@@ -14,6 +14,8 @@ use Crustum\Mongo\ODM\Association\Loader\SelectLoader;
 use Crustum\Mongo\ODM\BaseCollection;
 use InvalidArgumentException;
 use Override;
+use function Crustum\Mongo\Database\Expression\in;
+use function Crustum\Mongo\Database\Expression\notIn;
 
 /**
  * Represents a one-to-many relationship from the source document.
@@ -349,7 +351,7 @@ class HasMany extends Association
 
         $conditions = $foreignKeyReference;
         if ($ids !== []) {
-            $conditions['_id NOT IN'] = $ids;
+            $conditions['_id'] = notIn($ids);
         }
 
         $foreignKey = array_keys($foreignKeyReference);
@@ -477,7 +479,7 @@ class HasMany extends Association
                 }
             }
 
-            $conditions = ['_id IN' => $targetIds];
+            $conditions = ['_id' => in($targetIds)];
             if ($this->getCascadeCallbacks()) {
                 $related = array_filter(
                     $target->find('all')->where($conditions)->toArray(),

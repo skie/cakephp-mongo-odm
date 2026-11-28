@@ -182,20 +182,13 @@ class MongoTemplateCommandTest extends TestCase
      */
     public function testGetContent(): void
     {
-        $command = new MongoTemplateCommand();
-        $io = new ConsoleIo(
-            new StubConsoleOutput(),
-            new StubConsoleOutput(),
-            new StubConsoleInput([]),
-        );
-        $args = new Arguments([], ['connection' => 'mongo'], ['name', 'template']);
+        $this->generatedFile = APP . 'templates' . DS . 'Products' . DS . 'index.php';
+        $this->exec('bake mongotemplate Products index --connection mongo');
 
-        $command->controller($args, 'Products');
-        $command->model('Products');
+        $this->assertExitCode(CommandInterface::CODE_SUCCESS);
+        $this->assertFileExists($this->generatedFile);
 
-        $content = $command->getContent($args, $io, 'index');
-
-        $this->assertIsString($content);
+        $content = file_get_contents($this->generatedFile);
         $this->assertStringContainsString('index', $content);
     }
 

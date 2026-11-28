@@ -7,6 +7,8 @@ use Cake\Datasource\RepositoryInterface;
 use Crustum\Mongo\ODM\Document;
 use Crustum\Mongo\ODM\RulesChecker;
 use Crustum\Mongo\Test\TestCase\ODM\TestCase;
+use function Crustum\Mongo\Database\Expression\equals;
+use function Crustum\Mongo\Database\Expression\notEquals;
 
 final class RulesCheckerTest extends TestCase
 {
@@ -34,7 +36,7 @@ final class RulesCheckerTest extends TestCase
             ->method('exists')
             ->with([
                 'email' => 'user@example.com',
-                '_id !=' => $documentId,
+                '_id' => notEquals($documentId),
             ])
             ->willReturn(false);
 
@@ -67,7 +69,7 @@ final class RulesCheckerTest extends TestCase
         $repository->method('aliasField')->willReturnCallback(fn(string $field): string => $field);
         $repository->expects($this->once())
             ->method('exists')
-            ->with(['_id IS' => '507f1f77bcf86cd799439011'])
+            ->with(['_id' => equals('507f1f77bcf86cd799439011')])
             ->willReturn(true);
 
         $checker = new RulesChecker();

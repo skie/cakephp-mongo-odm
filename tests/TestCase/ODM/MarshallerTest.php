@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use TestApp\Model\Document\OpenArticleEntity;
 use TestApp\Model\Document\OpenTag;
 use TestApp\Model\Document\ProtectedArticle;
+use function Crustum\Mongo\Database\Expression\greaterThanOrEquals;
 
 /**
  * Marshaller test case
@@ -2008,7 +2009,7 @@ class MarshallerTest extends TestCase
             ->on('Collection.beforeFind', function (EventInterface $event, $query) use (&$called): void {
                 $called = true;
 
-                $query->where(['Tags.id >=' => 1]);
+                $query->where(['Tags.id' => greaterThanOrEquals(1)]);
             });
 
         $document = new Document([

@@ -35,7 +35,9 @@ class CollectionLocatorDynamicReturnTypeExtension implements DynamicMethodReturn
      * @var string
      */
     protected string $methodName;
+
     protected string $defaultClass;
+
     protected string $namespaceFormat;
 
     private readonly MongoNameRegistry $mongoNameRegistry;
@@ -63,12 +65,8 @@ class CollectionLocatorDynamicReturnTypeExtension implements DynamicMethodReturn
     ): ?Type {
         if (count($methodCall->getArgs()) === 0) {
             $targetClassReflection = $this->getTargetClassReflection($scope, $methodCall);
-            $type = null;
-            if ($targetClassReflection !== null) {
-                $type = $this->getReturnTypeWithoutArgs($methodReflection, $methodCall, $targetClassReflection);
-            }
-            if ($type !== null) {
-                return $type;
+            if ($targetClassReflection instanceof ClassReflection) {
+                return $this->getReturnTypeWithoutArgs($methodReflection, $methodCall, $targetClassReflection);
             }
 
             return null;

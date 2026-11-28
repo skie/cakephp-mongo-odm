@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Test\TestCase\PHPStan\Rule\Model;
 
 use CakeDC\PHPStan\Testing\AnalyseCheckLineStartsWithTrait;
 use Crustum\Mongo\PHPStan\Rule\Model\AddAssociationMatchOptionsTypesRule;
+use Crustum\Mongo\Test\TestCase\PHPStan\Rule\Model\Fake\FailingOptionsCollection;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleLevelHelper;
 use PHPStan\Testing\RuleTestCase;
@@ -30,15 +31,15 @@ class AddAssociationMatchOptionsTypesRuleTest extends RuleTestCase
     {
         $this->analyseCheckLineStartsWith([__DIR__ . '/Fake/FailingOptionsCollection.php'], [
             [
-                'Call to Crustum\Mongo\Test\TestCase\PHPStan\Rule\Model\Fake\FailingOptionsCollection::belongsTo with option "foreignKey"',
+                'Call to ' . FailingOptionsCollection::class . '::belongsTo with option "foreignKey"',
                 16,
             ],
             [
-                'Call to Crustum\Mongo\Test\TestCase\PHPStan\Rule\Model\Fake\FailingOptionsCollection::belongsTo with unknown option "nope".',
+                'Call to ' . FailingOptionsCollection::class . '::belongsTo with unknown option "nope".',
                 17,
             ],
             [
-                'Call to Crustum\Mongo\Test\TestCase\PHPStan\Rule\Model\Fake\FailingOptionsCollection::embedOne with option "notSaved"',
+                'Call to ' . FailingOptionsCollection::class . '::embedOne with option "notSaved"',
                 18,
             ],
         ]);

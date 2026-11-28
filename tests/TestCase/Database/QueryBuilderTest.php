@@ -7,9 +7,16 @@ use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Expression\QueryExpression;
 use Crustum\Mongo\Database\FunctionsBuilder;
 use Crustum\Mongo\Database\QueryBuilder;
+use InvalidArgumentException;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 use PHPUnit\Framework\Attributes\CoversClass;
+use function Crustum\Mongo\Database\Expression\comparison;
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\in;
+use function Crustum\Mongo\Database\Expression\like;
+use function Crustum\Mongo\Database\Expression\notEquals;
+use function Crustum\Mongo\Database\Expression\notLike;
 
 /**
  * Tests QueryBuilder condition parsing helpers used by find and aggregation.
@@ -81,8 +88,8 @@ class QueryBuilderTest extends TestCase
         $builder = new QueryBuilder();
         $builder->where(
             (new QueryExpression())
-                ->eq('_id', $id)
-                ->eq('created', $date),
+                ->equals('_id', $id)
+                ->equals('created', $date),
         );
 
         $conditions = $builder->getConditions();
@@ -110,8 +117,8 @@ class QueryBuilderTest extends TestCase
         });
 
         $fields = $builder->conditionFields([
-            'Tags.name LIKE' => 'tag%',
-            'Tags.age >' => 18,
+            'Tags.name' => like('tag%'),
+            'Tags.age' => greaterThan(18),
             'OR' => ['Tags.name' => 'x'],
             '$and' => [['Tags.name' => 'y']],
         ]);
@@ -135,32 +142,33 @@ class QueryBuilderTest extends TestCase
         );
         $this->assertSame(
             ['$gt' => ['$$item.age', 18]],
-            $compiler->aggregationCompare($func, '$$item.age', 'age >', 18)->getConditions(),
+            $compiler->aggregationCompare($func, '$$item.age', 'age', greaterThan(18))->getConditions(),
         );
         $this->assertSame(
             ['$in' => ['$$item._id', [1, 2]]],
-            $compiler->aggregationCompare($func, '$$item._id', '_id IN', [1, 2])->getConditions(),
+            $compiler->aggregationCompare($func, '$$item._id', '_id', in([1, 2]))->getConditions(),
         );
         $this->assertSame(
             ['$regexMatch' => ['input' => '$$item.name', 'regex' => '^tag.*$']],
-            $compiler->aggregationCompare($func, '$$item.name', 'name LIKE', 'tag%')->getConditions(),
+            $compiler->aggregationCompare($func, '$$item.name', 'name', like('tag%'))->getConditions(),
         );
         $this->assertSame(
             ['$not' => ['$regexMatch' => ['input' => '$$item.name', 'regex' => '^foo.*$']]],
-            $compiler->aggregationCompare($func, '$$item.name', 'name NOT LIKE', 'foo%')->getConditions(),
+            $compiler->aggregationCompare($func, '$$item.name', 'name', notLike('foo%'))->getConditions(),
         );
         $this->assertSame(
             ['$ne' => ['$$item.status', 'draft']],
-            $compiler->aggregationCompare($func, '$$item.status', 'status !=', 'draft')->getConditions(),
+            $compiler->aggregationCompare($func, '$$item.status', 'status', notEquals('draft'))->getConditions(),
         );
         $this->assertSame(
             ['$regexMatch' => ['input' => '$$item.title', 'regex' => '^Title #2$']],
-            $compiler->aggregationCompare($func, '$$item.title', 'title REGEX', '^Title #2$')->getConditions(),
+            $compiler->aggregationCompare($func, '$$item.title', 'title', comparison('$regex', '^Title #2$'))->getConditions(),
         );
     }
 
     /**
-     * Test parse compiles LIKE and REGEX the same way find filters do.
+     * Test parse compiles like() and comparison('$regex') the same way find filters do,
+     * and rejects operator-bearing keys.
      *
      * @return void
      */
@@ -170,12 +178,21 @@ class QueryBuilderTest extends TestCase
 
         $this->assertSame(
             ['title' => ['$regex' => '^Title.*$']],
-            $builder->parse(['title LIKE' => 'Title%']),
+            $builder->parse(['title' => like('Title%')]),
         );
         $this->assertSame(
             ['title' => ['$regex' => '^Title #2$']],
-            $builder->parse(['title REGEX' => '^Title #2$']),
+            $builder->parse(['title' => comparison('$regex', '^Title #2$')]),
         );
+
+        foreach (['title LIKE', 'title REGEX', 'age >', 'id IN', 'deleted IS'] as $key) {
+            try {
+                $builder->parse([$key => 'x']);
+                $this->fail(sprintf('Expected InvalidArgumentException for key `%s`.', $key));
+            } catch (InvalidArgumentException $invalidArgumentException) {
+                $this->assertStringContainsString('no longer supported', $invalidArgumentException->getMessage());
+            }
+        }
     }
 
     /**

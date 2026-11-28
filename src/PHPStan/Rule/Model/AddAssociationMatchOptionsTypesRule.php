@@ -114,7 +114,7 @@ class AddAssociationMatchOptionsTypesRule implements Rule
                 $item,
                 $scope,
             );
-            if ($error !== null) {
+            if ($error instanceof IdentifierRuleError) {
                 $errors[] = $error;
             }
         }

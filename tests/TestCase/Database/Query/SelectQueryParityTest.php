@@ -18,6 +18,7 @@ use Crustum\Mongo\Test\TestCase\Database\QueryAssertsTrait;
 use InvalidArgumentException;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
+use function Crustum\Mongo\Database\Expression\greaterThan;
 
 /**
  * Tests ODM Phase 1.3 database API & closure parity on SelectQuery.
@@ -53,7 +54,7 @@ class SelectQueryParityTest extends TestCase
         $query->where(function (QueryExpression $exp, SelectQuery $queryArg) use ($query): QueryExpression {
             $this->assertSame($query, $queryArg);
 
-            return $exp->eq('status', 'published')->and($exp->gte('views', 10));
+            return $exp->equals('status', 'published')->and($exp->greaterThanOrEquals('views', 10));
         });
 
         $this->assertFilter(['status' => 'published', 'views' => ['$gte' => 10]], $query->compile());
@@ -68,7 +69,7 @@ class SelectQueryParityTest extends TestCase
     {
         $query = new SelectQuery($this->connection, 'articles');
         $query->where(function (QueryExpression $exp): void {
-            $exp->eq('status', 'published');
+            $exp->equals('status', 'published');
         });
 
         $this->assertFilter(['status' => 'published'], $query->compile());
@@ -319,7 +320,7 @@ class SelectQueryParityTest extends TestCase
         $query
             ->where(['published' => true])
             ->groupBy(['author_id'])
-            ->having(['total >' => 5]);
+            ->having(['total' => greaterThan(5)]);
 
         $this->assertPipeline([
             ['$match' => ['published' => true]],
@@ -336,7 +337,7 @@ class SelectQueryParityTest extends TestCase
     public function testHavingWithoutGroup(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->having(['total >' => 5]);
+        $query->having(['total' => greaterThan(5)]);
 
         $this->assertPipeline([
             ['$match' => ['total' => ['$gt' => 5]]],
@@ -352,7 +353,7 @@ class SelectQueryParityTest extends TestCase
     {
         $query = new SelectQuery($this->connection, 'articles');
         $query->groupBy('author_id')->having(
-            fn(QueryExpression $exp, SelectQuery $queryArg): QueryExpression => $exp->gt('total', 5),
+            fn(QueryExpression $exp, SelectQuery $queryArg): QueryExpression => $exp->greaterThan('total', 5),
         );
 
         $this->assertPipeline([
@@ -369,7 +370,7 @@ class SelectQueryParityTest extends TestCase
     public function testAndHaving(): void
     {
         $query = new SelectQuery($this->connection, 'articles');
-        $query->groupBy('author_id')->having(['total >' => 5])->andHaving(['published' => true]);
+        $query->groupBy('author_id')->having(['total' => greaterThan(5)])->andHaving(['published' => true]);
 
         $this->assertPipeline([
             ['$group' => ['_id' => '$author_id']],

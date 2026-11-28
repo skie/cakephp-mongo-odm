@@ -15,6 +15,7 @@ use Crustum\Mongo\Database\Expression\FunctionExpression;
 use Crustum\Mongo\Database\Expression\GeospatialExpression;
 use Crustum\Mongo\Database\Expression\InExpression;
 use Crustum\Mongo\Database\Expression\MongoExpressionInterface;
+use Crustum\Mongo\Database\Expression\Predicate;
 use Crustum\Mongo\Database\Expression\QueryExpression;
 use Crustum\Mongo\Database\Expression\RegexExpression;
 use Crustum\Mongo\Database\Expression\SliceProjectionExpression;
@@ -65,6 +66,26 @@ class QueryBuilder
         return $this->fieldResolver instanceof Closure
             ? ($this->fieldResolver)($field)
             : $field;
+    }
+
+    /**
+     * Merges a parsed fragment into an existing field value.
+     *
+     * Two array fragments merge their operator keys so sequential
+     * conditions on one field never silently drop each other;
+     * anything else follows later-wins.
+     *
+     * @param mixed $existing The accumulated field value.
+     * @param mixed $fragment The parsed fragment to merge.
+     * @return mixed The merged field value.
+     */
+    public static function mergeFieldFragment(mixed $existing, mixed $fragment): mixed
+    {
+        if (is_array($existing) && is_array($fragment)) {
+            return array_merge($existing, $fragment);
+        }
+
+        return $fragment;
     }
 
     /**
@@ -380,7 +401,7 @@ class QueryBuilder
      * @param mixed  $value The value to compare against
      * @return \Crustum\Mongo\Database\Expression\ComparisonExpression
      */
-    public function gt(string $field, mixed $value): ComparisonExpression
+    public function greaterThan(string $field, mixed $value): ComparisonExpression
     {
         return new ComparisonExpression($field, $value, '$gt');
     }
@@ -392,7 +413,7 @@ class QueryBuilder
      * @param mixed  $value The value to compare against
      * @return \Crustum\Mongo\Database\Expression\ComparisonExpression
      */
-    public function lt(string $field, mixed $value): ComparisonExpression
+    public function lessThan(string $field, mixed $value): ComparisonExpression
     {
         return new ComparisonExpression($field, $value, '$lt');
     }
@@ -404,7 +425,7 @@ class QueryBuilder
      * @param mixed  $value The value to compare against
      * @return \Crustum\Mongo\Database\Expression\ComparisonExpression
      */
-    public function gte(string $field, mixed $value): ComparisonExpression
+    public function greaterThanOrEquals(string $field, mixed $value): ComparisonExpression
     {
         return new ComparisonExpression($field, $value, '$gte');
     }
@@ -416,7 +437,7 @@ class QueryBuilder
      * @param mixed  $value The value to compare against
      * @return \Crustum\Mongo\Database\Expression\ComparisonExpression
      */
-    public function lte(string $field, mixed $value): ComparisonExpression
+    public function lessThanOrEquals(string $field, mixed $value): ComparisonExpression
     {
         return new ComparisonExpression($field, $value, '$lte');
     }
@@ -428,7 +449,7 @@ class QueryBuilder
      * @param mixed  $value The value to compare against
      * @return \Crustum\Mongo\Database\Expression\ComparisonExpression
      */
-    public function eq(string $field, mixed $value): ComparisonExpression
+    public function equals(string $field, mixed $value): ComparisonExpression
     {
         return new ComparisonExpression($field, $value, '$eq');
     }
@@ -591,7 +612,12 @@ class QueryBuilder
                             foreach ((array)$v as $nk => $nv) {
                                 if (is_string($nk)) {
                                     [$field] = self::splitConditionKey($nk);
-                                    $nestedConditions[$this->resolveField($field)] = $this->parseCondition($nk, $nv);
+                                    $parsedCondition = $this->parseCondition($nk, $nv);
+                                    if ($nv instanceof Predicate && $this->isOrFragment($parsedCondition)) {
+                                        $nestedConditions['$and'][] = $parsedCondition;
+                                    } else {
+                                        $nestedConditions[$this->resolveField($field)] = $parsedCondition;
+                                    }
                                 }
                             }
 
@@ -612,7 +638,12 @@ class QueryBuilder
 
                         if (is_string($k)) {
                             [$field] = self::splitConditionKey($k);
-                            $parsed[] = [$this->resolveField($field) => $this->parseCondition($k, $v)];
+                            $parsedCondition = $this->parseCondition($k, $v);
+                            if ($v instanceof Predicate && $this->isOrFragment($parsedCondition)) {
+                                $parsed[] = $parsedCondition;
+                            } else {
+                                $parsed[] = [$this->resolveField($field) => $parsedCondition];
+                            }
                         } elseif (is_array($v)) {
                             $parsed[] = $this->parse($v);
                         }
@@ -641,8 +672,17 @@ class QueryBuilder
             if (is_numeric($key)) {
                 if (is_array($value)) {
                     $parsed = $this->parse($value);
-                    if ($parsed !== []) {
-                        $result = array_merge($result, $parsed);
+                    foreach ($parsed as $parsedKey => $parsedValue) {
+                        if (is_int($parsedKey)) {
+                            $result[] = $parsedValue;
+                        } elseif (
+                            !str_starts_with((string)$parsedKey, '$')
+                            && array_key_exists($parsedKey, $result)
+                        ) {
+                            $result[$parsedKey] = self::mergeFieldFragment($result[$parsedKey], $parsedValue);
+                        } else {
+                            $result[$parsedKey] = $parsedValue;
+                        }
                     }
                 } else {
                     $result[] = $value;
@@ -655,9 +695,14 @@ class QueryBuilder
 
             $resolvedField = $this->resolveField($field);
             $parsedCondition = $this->parseCondition($key, $value);
-            if (isset($result[$field]) && is_array($result[$field]) && is_array($parsedCondition)) {
-                $operator = key($parsedCondition);
-                $result[$resolvedField] = isset($result[$field][$operator]) ? $parsedCondition : array_merge($result[$field], $parsedCondition);
+            if ($value instanceof Predicate && $this->isOrFragment($parsedCondition)) {
+                $result['$and'][] = $parsedCondition;
+
+                continue;
+            }
+
+            if (array_key_exists($resolvedField, $result)) {
+                $result[$resolvedField] = self::mergeFieldFragment($result[$resolvedField], $parsedCondition);
             } else {
                 $result[$resolvedField] = $parsedCondition;
             }
@@ -697,79 +742,89 @@ class QueryBuilder
     }
 
     /**
+     * Checks whether a parsed predicate fragment is `$or`-rooted.
+     *
+     * `$or`-rooted fragments (`IN_OR_NULL`, `NOT_IN_OR_NULL`) cannot
+     * live under a field key and merge as standalone fragments instead.
+     *
+     * @param mixed $parsedCondition The parsed condition fragment.
+     * @return bool
+     */
+    private function isOrFragment(mixed $parsedCondition): bool
+    {
+        return is_array($parsedCondition)
+            && count($parsedCondition) === 1
+            && array_key_exists('$or', $parsedCondition);
+    }
+
+    /**
      * Parses a single condition key/value into a Mongo filter fragment.
      *
-     * Supports operator suffixes in the key (e.g. `name LIKE`, `age >`, `id IN`,
-     * `title REGEX`).
+     * Only bare field keys are accepted; operator suffixes
+     * (`name LIKE`, `age >`, `id IN`, …) are rejected — use a
+     * namespaced predicate function from
+     * `Crustum\Mongo\Database\Expression` instead. Raw BSON operator
+     * documents (`['field' => ['$gt' => 1]]`) still pass through
+     * verbatim as an explicit escape hatch.
      *
-     * @param string $key The condition key, optionally with an operator.
+     * @param string $key The condition key, which must be a bare field name.
      * @param mixed $value The condition value.
      * @return mixed The compiled Mongo filter fragment.
      */
     protected function parseCondition(string $key, mixed $value): mixed
     {
-        [, $operator] = self::splitConditionKey($key);
+        if ($value instanceof Predicate) {
+            [$field, $operator] = self::splitConditionKey($key);
+            if ($operator !== '=') {
+                throw new InvalidArgumentException(sprintf(
+                    'Condition key `%s` cannot contain an operator when used with a predicate function. '
+                    . 'Use the field name as key and let the predicate supply the operator.',
+                    $key,
+                ));
+            }
+
+            $resolved = $value->resolve($this->resolveField($field));
+            if (is_array($resolved)) {
+                return $this->convertIdValues($resolved);
+            }
+
+            if (is_string($resolved) && strlen($resolved) === 24 && ctype_xdigit($resolved)) {
+                return new ObjectId($resolved);
+            }
+
+            return $resolved;
+        }
 
         if (is_array($value) && is_string(key($value)) && str_starts_with(key($value), '$')) {
             return $value;
         }
 
-        switch ($operator) {
-            case '=':
-            case 'eq':
-                if (is_array($value) && $value !== [] && !array_is_list($value)) {
-                    return ['$elemMatch' => $value];
-                }
-
-                return $value;
-            case 'is':
-            default:
-                return $value ?? ['$exists' => false];
-            case '>':
-                return ['$gt' => $value];
-            case '>=':
-                return ['$gte' => $value];
-            case '<':
-                return ['$lt' => $value];
-            case '<=':
-                return ['$lte' => $value];
-            case 'between':
-                if (!is_array($value) || count($value) !== 2) {
-                    throw new InvalidArgumentException('BETWEEN requires an array with exactly 2 values');
-                }
-
-                return [
-                    '$gte' => $value[0],
-                    '$lte' => $value[1],
-                ];
-            case 'in':
-                return ['$in' => (array)$value];
-            case 'not in':
-                return ['$nin' => (array)$value];
-            case 'like':
-                return ['$regex' => $this->likeToRegex($value)];
-            case 'not like':
-                return ['$not' => ['$regex' => $this->likeToRegex($value)]];
-            case 'regex':
-                return ['$regex' => $value];
-            case 'is not':
-                return $value === null ? ['$exists' => true] : ['$ne' => $value];
-            case '!=':
-            case '<>':
-                return ['$ne' => $value];
+        [, $operator] = self::splitConditionKey($key);
+        if ($operator !== '=') {
+            throw new InvalidArgumentException(sprintf(
+                'Operator-bearing condition key `%s` is no longer supported. '
+                . 'Use the field name as key with a predicate function from Crustum\\Mongo\\Database\\Expression.',
+                $key,
+            ));
         }
+
+        if (is_array($value) && $value !== [] && !array_is_list($value)) {
+            return ['$elemMatch' => $value];
+        }
+
+        return $value;
     }
 
     /**
      * Compiles a Cake `where()` key/value into an aggregation comparison.
      *
-     * Reuses {@see parseCondition()} so `$filter` / `$expr` conds honor `>`,
-     * `<`, `IN`, `LIKE`, … the same way find filters do.
+     * Reuses {@see parseCondition()} so `$filter` / `$expr` conds honor
+     * predicate conditions the same way find filters do.
      *
      * @param \Crustum\Mongo\Database\FunctionsBuilder $func The aggregation functions factory.
      * @param string $path The left-hand field path (e.g. `$$item.highlighted`).
-     * @param string $key The condition key, optionally with an operator suffix.
-     * @param mixed $value The condition value.
+     * @param string $key The bare condition field.
+     * @param mixed $value The condition value or predicate.
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
      */
     public function aggregationCompare(
@@ -803,12 +858,15 @@ class QueryBuilder
     }
 
     /**
-     * Convert SQL LIKE pattern to MongoDB regex
+     * Convert SQL LIKE pattern to MongoDB regex.
      *
-     * @param string $like The LIKE pattern
+     * Shared with predicate resolution ({@see Predicate}), which receives
+     * SQL patterns while the regex builder expects a pattern.
+     *
+     * @param string $like The LIKE pattern.
      * @return string
      */
-    protected function likeToRegex(string $like): string
+    public static function likePatternToRegex(string $like): string
     {
         $pattern = preg_quote($like, '/');
         $pattern = str_replace(['%', '_'], ['.*', '.'], $pattern);

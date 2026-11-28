@@ -61,12 +61,10 @@ abstract class LoadObjectExistsMongoClassRule implements Rule
         }
 
         $inputClassName = $this->getInputClassNameFromNode($node);
-        if ($inputClassName === null) {
-            $inputClassName = $this->getInputClassName(
-                $details['alias']->value,
-                $details['options'],
-            );
-        }
+        $inputClassName ??= $this->getInputClassName(
+            $details['alias']->value,
+            $details['options'],
+        );
         if ($inputClassName === null || $this->getTargetClassName($inputClassName) !== null) {
             return [];
         }
@@ -91,7 +89,7 @@ abstract class LoadObjectExistsMongoClassRule implements Rule
     {
         $className = $nameArg->value;
         if (
-            $options === null
+            !$options instanceof Arg
             || !$options->value instanceof Node\Expr\Array_
         ) {
             return $className;

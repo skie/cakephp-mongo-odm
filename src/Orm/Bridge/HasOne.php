@@ -7,6 +7,7 @@ use Cake\Datasource\EntityInterface;
 use Cake\Utility\Inflector;
 use Override;
 use function Cake\Core\pluginSplit;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * HasOne cross-boundary association (Direction 1).
@@ -27,7 +28,7 @@ class HasOne extends Association
         $collection = $this->getTarget();
         $foreignKey = $this->foreignKey();
 
-        $query = $collection->find()->where([$foreignKey . ' IN' => $keys]);
+        $query = $collection->find()->where([$foreignKey => in($keys)]);
         if ($this->getConditions() !== []) {
             $query->where($this->getConditions());
         }

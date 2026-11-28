@@ -11,6 +11,7 @@ use Crustum\Mongo\ODM\Association;
 use Crustum\Mongo\ODM\Association\BelongsTo;
 use Crustum\Mongo\ODM\Behavior;
 use Override;
+use function Crustum\Mongo\Database\Expression\isNull;
 
 /**
  * Updates configured parent counters after saves and deletes.
@@ -352,7 +353,7 @@ class CounterCacheBehavior extends Behavior
 
         if ($this->collection->hasBehavior('SoftDelete')) {
             $field = $this->collection->getBehavior('SoftDelete')->getConfig('field');
-            $config['conditions'][$field . ' IS'] = null;
+            $config['conditions'][$field] = isNull();
         }
 
         return $this->collection->find($finder, ...$config)->count();

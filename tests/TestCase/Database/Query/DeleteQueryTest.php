@@ -10,6 +10,8 @@ use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Expression\ComparisonExpression;
 use Crustum\Mongo\Database\Query\DeleteQuery;
 use PHPUnit\Framework\Attributes\CoversClass;
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\lessThan;
 
 /**
  * Tests the DeleteQuery class.
@@ -88,7 +90,7 @@ class DeleteQueryTest extends TestCase
     public function testWhereOperators(): void
     {
         $query = new DeleteQuery($this->connection, 'articles');
-        $query->where(['views <' => 10]);
+        $query->where(['views' => lessThan(10)]);
 
         $compiled = $query->compile();
         $this->assertEquals(['views' => ['$lt' => 10]], $compiled['filter']);
@@ -253,7 +255,7 @@ class DeleteQueryTest extends TestCase
         ]);
 
         $query = new DeleteQuery($this->connection, 'delete_query_test');
-        $query->where(['views >' => 10]);
+        $query->where(['views' => greaterThan(10)]);
 
         $this->assertSame(2, $query->execute());
         $this->assertSame(1, $collection->countDocuments());
