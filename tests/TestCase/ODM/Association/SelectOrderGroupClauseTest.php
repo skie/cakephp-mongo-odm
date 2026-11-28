@@ -9,8 +9,7 @@ use function Crustum\Mongo\Database\Expression\greaterThan;
 use function Crustum\Mongo\Database\Expression\in;
 
 /**
- * Isolated coverage for the ODM query-layer field resolution solved in
- * `docs/ORM-Database-Boundary-Proposals.md` (P1/P2/P3/P4b/P5):
+ * Isolated coverage for the ODM query-layer field resolution:
  * `select()` projection + `orderBy()`/`groupBy()` on aliased fields, closures,
  * and eager-loaded associations (belongsTo / hasOne / hasMany).
  *

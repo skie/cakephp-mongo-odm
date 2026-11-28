@@ -12,8 +12,6 @@ use Crustum\Mongo\Orm\Bridge\MongoCollectionAwareTrait;
  *
  * Source side of a `DBRef` bridge association: the SQL row holds a Mongo DBRef
  * pointer (`{ $ref, $id }`) in a JSON column.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.5
  */
 class FilesTable extends Table implements MongoCollectionAwareInterface
 {

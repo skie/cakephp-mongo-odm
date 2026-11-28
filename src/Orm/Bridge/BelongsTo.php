@@ -15,8 +15,6 @@ use function Crustum\Mongo\Database\Expression\in;
  * A SQL ORM row holds a Mongo `_id` in a column (convention `{name}_id`); the
  * association loads the matching Mongo `Document`. This is the Mongo mirror of
  * `Cake\ORM\Association\BelongsTo`.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.1
  */
 class BelongsTo extends Association
 {

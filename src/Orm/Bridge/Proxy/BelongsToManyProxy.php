@@ -16,7 +16,6 @@ use Crustum\Mongo\Orm\Bridge\Association as BridgeAssociation;
  * the load is a batched Mongo query (junction or array pivot).
  *
  * @extends \Cake\ORM\Association\BelongsToMany<\Cake\ORM\Table>
- * @see docs/reference/29-orm-mongo-association-bridge.md §4
  */
 class BelongsToManyProxy extends BelongsToMany
 {

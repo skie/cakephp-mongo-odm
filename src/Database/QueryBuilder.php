@@ -91,8 +91,8 @@ class QueryBuilder
     /**
      * Splits a Cake `where()` key into field name and operator.
      *
-     * `age >` → `['age', '>']`, `name NOT LIKE` → `['name', 'not like']`,
-     * `Authors._id IN` → `['Authors._id', 'in']`.
+     * `age >` splits into `['age', '>']`, `name NOT LIKE` splits into `['name', 'not like']`,
+     * `Authors._id IN` splits into `['Authors._id', 'in']`.
      *
      * @param string $key The condition key, optionally with an operator suffix.
      * @return array{0: string, 1: string} Field name and lowercase operator.
@@ -716,7 +716,7 @@ class QueryBuilder
      *
      * `$expr` operands are `$field` strings (e.g. `$Author.user_id`). Array
      * values recurse; `$field` strings that carry the repository alias prefix
-     * are resolved to bare fields (`$Author.user_id` → `$user_id`).
+     * are resolved to bare fields (`$Author.user_id` to `$user_id`).
      *
      * @param mixed $value The `$expr` operand value.
      * @return mixed

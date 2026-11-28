@@ -8,12 +8,10 @@ use Override;
 use function Cake\Core\pluginSplit;
 
 /**
- * Direction-2 `hasOne` bridge association (Mongo doc → SQL row, unique).
+ * Direction-2 `hasOne` bridge association with a Mongo document source and a unique SQL row target.
  *
  * SQL rows hold the Mongo document key in a `foreignKey` column (unique); the
  * association loads the single matching SQL row.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §8
  */
 class HasOneOrm extends OrmAssociation
 {

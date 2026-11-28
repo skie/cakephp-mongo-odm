@@ -35,8 +35,6 @@ use ReflectionParameter;
  *     }
  * }
  * ```
- *
- * @see docs/reference/05-mongo-schema-loading-plan.md
  */
 class DtoSchemaReader
 {
@@ -46,7 +44,7 @@ class DtoSchemaReader
     protected static array $cache = [];
 
     /**
-     * Cached field → parameter name maps.
+     * Cached field to parameter name maps.
      *
      * @var array<string, array<string, string>>
      */
@@ -92,7 +90,7 @@ class DtoSchemaReader
     }
 
     /**
-     * Returns a map of BSON field name → constructor parameter name for every
+     * Returns a map of BSON field name to constructor parameter name for every
      * parameter whose `#[Field(name: ...)]` differs from the parameter name.
      *
      * Used to remap database rows before DTO hydration.

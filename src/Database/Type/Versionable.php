@@ -7,8 +7,7 @@ namespace Crustum\Mongo\Database\Type;
  * Marker for types that support optimistic-lock version bumping.
  *
  * Implementing types can produce the next version value from the current one,
- * enabling `$inc`-style version counters for optimistic locking (see plan 08
- * §9).
+ * enabling `$inc`-style version counters for optimistic locking.
  *
  * @ported-from \Doctrine\ODM\MongoDB\Types\Versionable
  */

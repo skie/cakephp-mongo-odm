@@ -364,7 +364,7 @@ class MongoModelCommand extends BakeCommand
     /**
      * Resolves the target collection name for a `*_id` foreign key field.
      *
-     * `author_id` → `authors`, `category_id` → `categories`. Returns null when
+     * `author_id` to `authors`, `category_id` to `categories`. Returns null when
      * the field does not look like a foreign key.
      *
      * @param string $fieldName Field name.

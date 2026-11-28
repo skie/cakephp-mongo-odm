@@ -8,12 +8,10 @@ use Override;
 use function Cake\Core\pluginSplit;
 
 /**
- * Direction-2 `belongsTo` bridge association (Mongo doc → SQL row).
+ * Direction-2 `belongsTo` bridge association with a Mongo document source and a SQL row target.
  *
  * The SQL target row holds the Mongo `_id` in a `foreignKey` column; the
  * association loads the single matching SQL row.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §8
  */
 class BelongsToOrm extends OrmAssociation
 {

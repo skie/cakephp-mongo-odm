@@ -50,7 +50,7 @@ class MongoDatabaseQuery extends Tool
      *
      * @var string
      */
-    protected string $description = 'Execute a read-only MQL command against a Mongo connection. Pass a "command" argument (an MQL command document, e.g. {"find": "users", "filter": {"active": true}}) — never SQL. Only read commands are allowed (aggregate, count, distinct, find). Aggregate commands require a "cursor" document (pass {} for default behavior). Only use this tool with a connection you already know uses Mongo.';
+    protected string $description = 'Execute a read-only MQL command against a Mongo connection. Pass a "command" argument (an MQL command document, e.g. {"find": "users", "filter": {"active": true}}) and never SQL. Only read commands are allowed (aggregate, count, distinct, find). Aggregate commands require a "cursor" document (pass {} for default behavior). Only use this tool with a connection you already know uses Mongo.';
 
     /**
      * Define the tool input schema.

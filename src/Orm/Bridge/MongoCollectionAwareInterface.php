@@ -8,12 +8,10 @@ use Crustum\Mongo\ODM\BaseCollection;
 /**
  * Contract for resolving a Mongo ODM collection by alias.
  *
- * Direction-1 helper for the ORM↔Mongo association bridge. Implemented by
+ * Helper for the ORM to Mongo association bridge. Implemented by
  * ORM `Table`s (and other services) that need to reach a Mongo `BaseCollection`
  * declaratively. The concrete implementation reuses the existing
  * `Crustum\Mongo\ODM\Locator\CollectionAwareTrait::fetchCollection()`.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §4 (P1)
  */
 interface MongoCollectionAwareInterface
 {

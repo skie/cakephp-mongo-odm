@@ -720,7 +720,7 @@ class Marshaller
      *
      * Mirrors cake `Marshaller::_loadAssociatedByIds()`: build a find query from
      * the target primary key and pass request `_ids` through unchanged. Type
-     * validation/conversion happens in the query compiler (`castValue()` →
+     * validation/conversion happens in the query compiler (`castValue()` calls
      * `toDatabase()`), not via `Type::marshal()` here.
      *
      * @param \Crustum\Mongo\ODM\Association $association The association.

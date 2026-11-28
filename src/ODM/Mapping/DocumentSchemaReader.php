@@ -27,8 +27,6 @@ use ReflectionClass;
  * {
  * }
  * ```
- *
- * @see docs/reference/11-entity-type-sugar.md
  */
 class DocumentSchemaReader
 {
