@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Crustum\Mongo\Database\Expression;
+namespace Crustum\Mongo\Database\Enum;
 
 /**
  * Defines the operations supported by deferred condition predicates.
