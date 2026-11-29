@@ -25,6 +25,7 @@ use Mockery;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use TestApp\Model\Document\ArticlesTag;
+
 use function Cake\Collection\collection;
 
 /**

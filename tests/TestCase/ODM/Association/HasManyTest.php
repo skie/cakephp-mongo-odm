@@ -21,7 +21,11 @@ use InvalidArgumentException;
 use Mockery;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+
 use function Cake\I18n\__;
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\greaterThanOrEquals;
+use function Crustum\Mongo\Database\Expression\notEquals;
 
 /**
  * Tests HasMany class
@@ -331,7 +335,7 @@ class HasManyTest extends TestCase
             ->andReturn($query);
 
         $callable = $association->eagerLoader([
-            'conditions' => ['Articles.id !=' => 3],
+            'conditions' => ['Articles.id' => notEquals(3)],
             'sort' => ['title' => 'DESC'],
             'fields' => ['_id', 'title', 'author_id'],
             'contain' => ['Comments' => ['fields' => ['comment', 'article_id']]],
@@ -795,7 +799,7 @@ class HasManyTest extends TestCase
             ])
             ->contain('Articles')
             ->groupBy(['Authors._id'])
-            ->having(['cnt >=' => 1], ['cnt' => 'integer'])
+            ->having(['cnt' => greaterThanOrEquals(1)], ['cnt' => 'integer'])
             ->toArray();
 
         $this->assertNotEmpty($result);
@@ -819,7 +823,7 @@ class HasManyTest extends TestCase
             ->enableAutoFields()
             ->contain('Articles')
             ->groupBy(['Authors._id'])
-            ->having(['name_length >' => 4], ['name_length' => 'integer'])
+            ->having(['name_length' => greaterThan(4)], ['name_length' => 'integer'])
             ->orderBy(['name_length' => 'DESC'])
             ->toArray();
 
@@ -845,7 +849,7 @@ class HasManyTest extends TestCase
             ->leftJoinWith('Articles')
             ->contain('Articles')
             ->groupBy(['Authors._id', 'Authors.name'])
-            ->having(['article_count >' => 0], ['article_count' => 'integer'])
+            ->having(['article_count' => greaterThan(0)], ['article_count' => 'integer'])
             ->toArray();
 
         $this->assertNotEmpty($result);
@@ -870,7 +874,7 @@ class HasManyTest extends TestCase
             ->enableAutoFields()
             ->contain('Articles')
             ->groupBy(['Authors._id'])
-            ->having(['name_length >' => 5], ['name_length' => 'integer'])
+            ->having(['name_length' => greaterThan(5)], ['name_length' => 'integer'])
             ->toArray();
 
         $names = array_map(fn(EntityInterface $author): string => $author->name, $result);

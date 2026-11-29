@@ -19,6 +19,7 @@ use Crustum\Mongo\ODM\Document;
 use InvalidArgumentException;
 use RuntimeException;
 use Traversable;
+
 use function Cake\Core\namespaceSplit;
 
 /**

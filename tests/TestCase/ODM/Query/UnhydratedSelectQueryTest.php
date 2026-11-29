@@ -13,6 +13,8 @@ use Crustum\Mongo\ODM\Query\UnhydratedSelectQuery;
 use Crustum\Mongo\Test\TestCase\ODM\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+use function Crustum\Mongo\Database\Expression\greaterThan;
+
 /**
  * Tests the type-safe non-hydrated query path: BaseCollection::unhydratedFind() and
  * the UnhydratedSelectQuery class it returns.
@@ -145,7 +147,7 @@ class UnhydratedSelectQueryTest extends TestCase
     public function testFinderReceivesUnhydratedSelectQuery(): void
     {
         $users = $this->getCollectionLocator()->get('CounterCacheUsers');
-        $query = $users->unhydratedFind('all')->where(['post_count >' => 0]);
+        $query = $users->unhydratedFind('all')->where(['post_count' => greaterThan(0)]);
 
         $this->assertInstanceOf(UnhydratedSelectQuery::class, $query);
         $rows = $query->orderBy(['_id' => 'ASC'])->limit(2)->toArray();

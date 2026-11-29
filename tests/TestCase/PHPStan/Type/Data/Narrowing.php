@@ -7,6 +7,7 @@ use Crustum\Mongo\ODM\Locator\CollectionLocator;
 use Crustum\Mongo\ODM\Query\SelectQuery;
 use TestApp\Model\Collection\ArticlesCollection;
 use TestApp\Model\Document\Article;
+
 use function PHPStan\Testing\assertType;
 
 class Narrowing

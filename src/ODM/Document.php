@@ -290,7 +290,7 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
     }
 
     /**
-     * Magic getter with `id` → `_id` fallback.
+     * Magic getter with `id` to `_id` fallback.
      *
      * Mongo stores identity in `_id`; reading `$doc->id` / `$doc['id']` maps
      * to it so cake-style code keeps working. A plain `id` field wins when
@@ -309,7 +309,7 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
     }
 
     /**
-     * Checks `id` → `_id` for magic isset.
+     * Checks `id` to `_id` for magic isset.
      *
      * @param string $field The field to check.
      * @return bool
@@ -324,7 +324,7 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
     }
 
     /**
-     * Gets a field with `id` → `_id` fallback.
+     * Gets a field with `id` to `_id` fallback.
      *
      * @param string $field The field to read.
      * @return mixed
@@ -339,7 +339,7 @@ class Document implements EntityInterface, InvalidPropertyInterface, ArrayAccess
     }
 
     /**
-     * Checks field presence with `id` → `_id` fallback.
+     * Checks field presence with `id` to `_id` fallback.
      *
      * @param array<string>|string $field The field(s) to check.
      * @return bool

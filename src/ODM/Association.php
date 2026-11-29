@@ -28,6 +28,7 @@ use Crustum\Mongo\Database\Type\ObjectIdType;
 use Crustum\Mongo\ODM\Locator\LocatorAwareTrait;
 use Crustum\Mongo\ODM\Query\SelectQuery;
 use InvalidArgumentException;
+
 use function Cake\Core\pluginSplit;
 use function Cake\Core\triggerWarning;
 

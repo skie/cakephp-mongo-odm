@@ -137,7 +137,7 @@ class RollbackCommand extends Command
 
             $end = microtime(true);
         } catch (Throwable $throwable) {
-            $this->io->err('<error>' . $throwable->getMessage() . '</error>');
+            $this->io->error('<error>' . $throwable->getMessage() . '</error>');
             $this->io->verbose($throwable->getTraceAsString());
 
             return self::CODE_ERROR;

@@ -9,6 +9,10 @@ use Crustum\Mongo\Database\FunctionsBuilder;
 use Crustum\Mongo\Database\Query\QueryCompiler;
 use Crustum\Mongo\Database\QueryBuilder;
 
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\lessThan;
+use function Crustum\Mongo\Database\Expression\notLike;
+
 /**
  * Tests the QueryCompiler class.
  *
@@ -81,13 +85,13 @@ class QueryCompilerTest extends TestCase
     }
 
     /**
-     * Test conditions with comparison operators.
+     * Test conditions with comparison predicates.
      *
      * @return void
      */
     public function testWhereOperators(): void
     {
-        $this->compiler->where(['age >' => 18]);
+        $this->compiler->where(['age' => greaterThan(18)]);
         $result = $this->compiler->compile();
 
         $this->assertFilter(['age' => ['$gt' => 18]], $result);
@@ -600,7 +604,7 @@ class QueryCompilerTest extends TestCase
      */
     public function testWhereNotLike(): void
     {
-        $this->compiler->where(['name NOT LIKE' => '%foo%']);
+        $this->compiler->where(['name' => notLike('%foo%')]);
         $result = $this->compiler->compile();
 
         $this->assertFilter(['name' => ['$not' => ['$regex' => '^.*foo.*$']]], $result);
@@ -686,13 +690,13 @@ class QueryCompilerTest extends TestCase
     }
 
     /**
-     * Test same-field operator conditions merge.
+     * Test same-field predicate conditions merge.
      *
      * @return void
      */
     public function testWhereSameFieldOperators(): void
     {
-        $this->compiler->where(['age >' => 10, 'age <' => 20]);
+        $this->compiler->where([['age' => greaterThan(10)], ['age' => lessThan(20)]]);
         $result = $this->compiler->compile();
 
         $this->assertFilter(['age' => ['$gt' => 10, '$lt' => 20]], $result);
@@ -756,7 +760,7 @@ class QueryCompilerTest extends TestCase
         $this->compiler
             ->select(['med' => $func->median('$score')])
             ->groupBy(['category'])
-            ->having(['med >' => 80]);
+            ->having(['med' => greaterThan(80)]);
         $result = $this->compiler->compile();
 
         $this->assertSame(

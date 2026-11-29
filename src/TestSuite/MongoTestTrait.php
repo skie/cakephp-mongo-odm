@@ -15,6 +15,7 @@ use Crustum\Mongo\ODM\Exception\MissingCollectionException;
 use Mockery;
 use Mockery\LegacyMockInterface;
 use MongoDB\Collection;
+
 use function Cake\Core\pluginSplit;
 
 /**

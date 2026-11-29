@@ -123,14 +123,14 @@ class BakeSimpleMigrationCommand extends SimpleBakeCommand
     public function execute(): ?int
     {
         if (!Plugin::isLoaded('Bake')) {
-            $this->io->err('Bake plugin is not loaded. Please load it first to generate a migration.');
+            $this->io->error('Bake plugin is not loaded. Please load it first to generate a migration.');
             $this->abort();
         }
 
         $this->extractCommonProperties($this->args);
         $name = $this->args->getArgumentAt(0);
         if (!is_string($name) || $name === '') {
-            $this->io->err('You must provide a name to bake a ' . $this->name());
+            $this->io->error('You must provide a name to bake a ' . $this->name());
             $this->abort();
         }
 

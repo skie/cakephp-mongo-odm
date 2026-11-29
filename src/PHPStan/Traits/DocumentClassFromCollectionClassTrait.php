@@ -8,7 +8,7 @@ use Cake\Utility\Inflector;
 /**
  * Resolves the document class FQCN that belongs to a given collection class
  * FQCN, using the ODM convention
- * (`Foo\Model\Collection\ArticlesCollection` → `Foo\Model\Document\Article`).
+ * (`Foo\Model\Collection\ArticlesCollection` to `Foo\Model\Document\Article`).
  */
 trait DocumentClassFromCollectionClassTrait
 {

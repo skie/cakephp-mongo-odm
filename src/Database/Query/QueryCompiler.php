@@ -11,6 +11,7 @@ use Crustum\Mongo\Database\Driver\MongoDriver;
 use Crustum\Mongo\Database\Expression\MongoExpressionInterface;
 use Crustum\Mongo\Database\Expression\OrderByExpression;
 use Crustum\Mongo\Database\Expression\OrderClauseExpression;
+use Crustum\Mongo\Database\Expression\Predicate;
 use Crustum\Mongo\Database\QueryBuilder as ExpressionBuilder;
 use Crustum\Mongo\Database\Type\TypeFactory;
 use InvalidArgumentException;
@@ -239,8 +240,21 @@ class QueryCompiler
                 $this->filter = [];
             }
 
+            $normalized = [];
             foreach ($parsed as $field => $condition) {
-                $this->filter[(string)$field] = $condition;
+                $normalized[(string)$field] = $condition;
+            }
+            foreach ($normalized as $field => $condition) {
+                if (
+                    array_key_exists($field, $this->filter)
+                    && !str_starts_with($field, '$')
+                    && is_array($this->filter[$field])
+                    && is_array($condition)
+                ) {
+                    $this->filter[$field] = array_merge($this->filter[$field], $condition);
+                } else {
+                    $this->filter[$field] = $condition;
+                }
             }
         }
 
@@ -546,8 +560,21 @@ class QueryCompiler
                 $this->having = [];
             }
 
+            $normalized = [];
             foreach ($parsed as $field => $condition) {
-                $this->having[(string)$field] = $condition;
+                $normalized[(string)$field] = $condition;
+            }
+            foreach ($normalized as $field => $condition) {
+                if (
+                    array_key_exists($field, $this->having)
+                    && !str_starts_with($field, '$')
+                    && is_array($this->having[$field])
+                    && is_array($condition)
+                ) {
+                    $this->having[$field] = array_merge($this->having[$field], $condition);
+                } else {
+                    $this->having[$field] = $condition;
+                }
             }
         }
 
@@ -557,7 +584,7 @@ class QueryCompiler
     /**
      * Expands Mongo expression instances nested inside a condition array.
      *
-     * cake accepts `having([$exp->gte('col', 1)])`, a list wrapping a single
+     * cake accepts `having([$exp->greaterThanOrEquals('col', 1)])`, a list wrapping a single
      * expression, alongside the plain array form. Each nested expression is
      * replaced by its compiled condition array so downstream parsing sees only
      * plain Mongo conditions.
@@ -828,7 +855,7 @@ class QueryCompiler
         }
 
         /* Split ad-hoc stages: joinWith/matching (`$lookup`/`$unwind`/`$match`
-         * prefix) must run before `$group` (SQL JOIN → GROUP BY), while stages
+         * prefix) must run before `$group` (SQL JOIN to GROUP BY), while stages
          * like `$count` (performCount) must run after the grouped row set. */
         [$preGroup, $postGroup] = $headIsFixed
             ? [[], $this->pipeline]
@@ -1073,6 +1100,25 @@ class QueryCompiler
     protected function castConditions(array $conditions, array $types): array
     {
         foreach ($conditions as $key => $value) {
+            if ($value instanceof Predicate && is_string($key)) {
+                [$field, $operator] = ExpressionBuilder::splitConditionKey($key);
+                if ($operator !== '=') {
+                    throw new InvalidArgumentException(sprintf(
+                        'Condition key `%s` cannot contain an operator when used with a predicate function. '
+                        . 'Use the field name as key and let the predicate supply the operator.',
+                        $key,
+                    ));
+                }
+                $bareField = $this->resolveField($field);
+                $type = $types[$field] ?? $this->typeMap[$bareField] ?? null;
+                $fragment = $value->resolve($bareField, $type);
+                $conditions[$key] = $type === null
+                    ? $fragment
+                    : $this->castPredicateFragment($fragment, $type);
+
+                continue;
+            }
+
             if (is_string($key) && (str_starts_with($key, '$') || in_array(strtoupper($key), ['AND', 'OR', 'NOT'], true))) {
                 $conditions[$key] = is_array($value) ? $this->castConditions($value, $types) : $value;
                 continue;
@@ -1090,6 +1136,30 @@ class QueryCompiler
         }
 
         return $conditions;
+    }
+
+    /**
+     * Casts a resolved predicate fragment leaf by leaf.
+     *
+     * Mirrors the legacy path, where condition values are cast before
+     * operator parsing: every scalar leaf is cast with the field type.
+     *
+     * @param mixed $fragment The resolved BSON fragment.
+     * @param string $type The field type name.
+     * @return mixed
+     */
+    private function castPredicateFragment(mixed $fragment, string $type): mixed
+    {
+        if (!is_array($fragment)) {
+            return $this->castValue($fragment, $type);
+        }
+
+        $casted = [];
+        foreach ($fragment as $key => $value) {
+            $casted[$key] = $this->castPredicateFragment($value, $type);
+        }
+
+        return $casted;
     }
 
     /**

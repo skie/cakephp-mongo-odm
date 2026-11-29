@@ -17,6 +17,7 @@ use Crustum\Mongo\Database\Schema\CollectionSchema;
 use Crustum\Mongo\ODM\Association;
 use Crustum\Mongo\ODM\Association\HasMany;
 use Crustum\Mongo\ODM\BaseCollection;
+
 use function Cake\Collection\collection;
 
 /**

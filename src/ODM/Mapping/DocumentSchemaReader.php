@@ -44,11 +44,9 @@ use ReflectionProperty;
  * }
  * ```
  *
- * Only reflection metadata is consumed â€” values are never read, so property
+ * Only reflection metadata is consumed — values are never read, so property
  * hooks cannot fire during schema derivation, while runtime get/set keeps
  * flowing through hooks unchanged.
- *
- * @see docs/reference/11-entity-type-sugar.md
  */
 class DocumentSchemaReader
 {

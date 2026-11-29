@@ -7,6 +7,7 @@ use Cake\Event\EventInterface;
 use Cake\Utility\Text;
 use Crustum\Mongo\ODM\Behavior;
 use Crustum\Mongo\ODM\Query\SelectQuery;
+use function Crustum\Mongo\Database\Expression\isNull;
 
 class SluggableBehavior extends Behavior
 {
@@ -19,7 +20,7 @@ class SluggableBehavior extends Behavior
 
     public function findNoSlug(SelectQuery $query, array $options = []): SelectQuery
     {
-        $query->where(['slug IS' => null]);
+        $query->where(['slug' => isNull()]);
 
         return $query;
     }

@@ -6,7 +6,9 @@ namespace Crustum\Mongo\Orm\Bridge;
 use Cake\Datasource\EntityInterface;
 use Cake\Utility\Inflector;
 use Override;
+
 use function Cake\Core\pluginSplit;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * HasOne cross-boundary association (Direction 1).
@@ -14,8 +16,6 @@ use function Cake\Core\pluginSplit;
  * A Mongo document holds the SQL source row's primary key in a `foreignKey`
  * field (unique); the association loads the single matching document. This is
  * the Mongo mirror of `Cake\ORM\Association\HasOne`.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.2
  */
 class HasOne extends Association
 {
@@ -27,7 +27,7 @@ class HasOne extends Association
         $collection = $this->getTarget();
         $foreignKey = $this->foreignKey();
 
-        $query = $collection->find()->where([$foreignKey . ' IN' => $keys]);
+        $query = $collection->find()->where([$foreignKey => in($keys)]);
         if ($this->getConditions() !== []) {
             $query->where($this->getConditions());
         }

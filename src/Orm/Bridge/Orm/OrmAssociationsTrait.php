@@ -14,8 +14,6 @@ namespace Crustum\Mongo\Orm\Bridge\Orm;
  * $this->belongsToOrm('Orders', ['foreignKey' => 'order_id']);
  * $this->hasManyOrm('Reports', ['foreignKey' => 'order_id']);
  * ```
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §8–§9
  */
 trait OrmAssociationsTrait
 {

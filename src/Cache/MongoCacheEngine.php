@@ -27,6 +27,9 @@ use MongoDB\BSON\UTCDateTime;
 use Override;
 use Throwable;
 
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\lessThanOrEquals;
+
 /**
  * MongoDB storage engine for cache.
  *
@@ -263,7 +266,7 @@ class MongoCacheEngine extends CacheEngine
         if (!$expiresAt instanceof UTCDateTime || $expiresAt <= $this->now()) {
             $this->connection->deleteQuery()
                 ->delete($this->collectionName)
-                ->where(['_id' => $storageKey, 'expires_at <=' => $this->now()], self::KEY_TYPES)
+                ->where(['_id' => $storageKey, 'expires_at' => lessThanOrEquals($this->now())], self::KEY_TYPES)
                 ->execute();
             $this->dispatchEvent(CacheAfterGetEvent::NAME, [
                 'key' => $storageKey, 'value' => null, 'success' => false,
@@ -491,7 +494,7 @@ class MongoCacheEngine extends CacheEngine
         $result = $this->connection->updateQuery()
             ->update($this->collectionName)
             ->set(['expires_at' => $this->expiry($seconds)])
-            ->where(['_id' => $this->key($key), 'expires_at >' => $this->now()], self::KEY_TYPES)
+            ->where(['_id' => $this->key($key), 'expires_at' => greaterThan($this->now())], self::KEY_TYPES)
             ->execute();
 
         return (int)$result > 0;
@@ -662,7 +665,7 @@ class MongoCacheEngine extends CacheEngine
         if ($chance > 0 && $total > 0 && random_int(1, $total) <= $chance) {
             $this->connection->deleteQuery()
                 ->delete($this->collectionName)
-                ->where(['expires_at <=' => $this->now()])
+                ->where(['expires_at' => lessThanOrEquals($this->now())])
                 ->execute();
         }
     }

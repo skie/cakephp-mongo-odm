@@ -59,7 +59,7 @@ trait CommonQueryTrait
      * Configures the Database-layer field resolver for this repository.
      *
      * Mongo has no table aliases, so `Alias.field` keys are stripped to their
-     * bare field (`Alias._id` → `_id`) at compilation time, the Mongo analog
+     * bare field (`Alias._id` to `_id`) at compilation time, the Mongo analog
      * of cake's `IdentifierQuoter`. This is set once here, shared by Select,
      * Update, and Delete queries, so `where` / `orderBy` / `select` / `groupBy`
      * / `updateAll` / `deleteAll` / `exists` all resolve identically without
@@ -84,7 +84,7 @@ trait CommonQueryTrait
     /**
      * Resolves a query field name for the bound repository.
      *
-     * Strips the repository alias prefix (`Alias.field` → `field`) and maps the
+     * Strips the repository alias prefix (`Alias.field` to `field`) and maps the
      * conventional primary-key alias `id` to the Mongo `_id` field, so cake
      * style `orderBy('articles.id')` / `where(['id' => ...])` queries target
      * the actual ObjectId key. When the collection configures an application

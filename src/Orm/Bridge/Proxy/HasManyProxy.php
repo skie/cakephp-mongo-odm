@@ -16,7 +16,6 @@ use Crustum\Mongo\Orm\Bridge\Association as BridgeAssociation;
  * load is a batched Mongo query.
  *
  * @extends \Cake\ORM\Association\HasMany<\Cake\ORM\Table>
- * @see docs/reference/29-orm-mongo-association-bridge.md §4
  */
 class HasManyProxy extends HasMany
 {

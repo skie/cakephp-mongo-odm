@@ -95,13 +95,13 @@ class BakeSeedCommand extends Command
     {
         $name = $this->args->getArgument('name');
         if (!is_string($name) || $name === '') {
-            $this->io->err('You must provide a seed name in CamelCase.');
+            $this->io->error('You must provide a seed name in CamelCase.');
             $this->abort();
         }
 
         $className = Inflector::camelize($name) . 'Seed';
         if (!preg_match('/^[A-Z]{1}[a-zA-Z0-9]+Seed$/', $className)) {
-            $this->io->err('The class name can only contain "A-Z" and "0-9" and has to start with a letter.');
+            $this->io->error('The class name can only contain "A-Z" and "0-9" and has to start with a letter.');
             $this->abort();
         }
 

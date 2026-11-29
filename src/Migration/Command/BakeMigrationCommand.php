@@ -19,8 +19,8 @@ use Override;
  * Bakes a Mongo migration class into the migrations folder.
  *
  * The migration name drives the generated action:
- * - `CreateArticles name:string age:int` → create collection + validator
- * - `AddTagsIndex` → empty migration
+ * - `CreateArticles name:string age:int` produces create collection + validator
+ * - `AddTagsIndex` produces an empty migration
  *
  * Usage:
  * ```
@@ -129,7 +129,7 @@ class BakeMigrationCommand extends BakeSimpleMigrationCommand
             '<info>bin/cake bake mongo_migration CreateArticles</info>',
             '<info>bin/cake bake mongo_migration CreateArticles name:string age:int? email:string:unique</info>',
             '',
-            'Column grammar: name:type[length]?[:unique] — e.g. name:string[100], age:int?, email:string:unique',
+            'Column grammar: name:type[length]?[:unique], e.g. name:string[100], age:int?, email:string:unique',
         ]);
 
         return $parser;

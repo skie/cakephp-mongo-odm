@@ -64,12 +64,12 @@ class RegexExpression extends AbstractExpression
      */
     protected function compile(): array
     {
-        $this->conditions = [
-            $this->field => [
-                '$regex' => $this->pattern,
-                '$options' => $this->options,
-            ],
-        ];
+        $regex = ['$regex' => $this->pattern];
+        if ($this->options !== '') {
+            $regex['$options'] = $this->options;
+        }
+
+        $this->conditions = [$this->field => $regex];
 
         return $this->conditions;
     }

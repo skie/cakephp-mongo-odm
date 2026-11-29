@@ -12,6 +12,7 @@ use MongoDB\BSON\Decimal128;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 use ReflectionClass;
+use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionParameter;
 
@@ -34,8 +35,6 @@ use ReflectionParameter;
  *     }
  * }
  * ```
- *
- * @see docs/reference/05-mongo-schema-loading-plan.md
  */
 class DtoSchemaReader
 {
@@ -45,7 +44,7 @@ class DtoSchemaReader
     protected static array $cache = [];
 
     /**
-     * Cached field → parameter name maps.
+     * Cached field to parameter name maps.
      *
      * @var array<string, array<string, string>>
      */
@@ -81,7 +80,7 @@ class DtoSchemaReader
         $reflection = new ReflectionClass($dtoClass);
         $constructor = $reflection->getConstructor();
 
-        if ($constructor !== null) {
+        if ($constructor instanceof ReflectionMethod) {
             foreach ($constructor->getParameters() as $param) {
                 $fields += self::paramToField($param);
             }
@@ -91,7 +90,7 @@ class DtoSchemaReader
     }
 
     /**
-     * Returns a map of BSON field name → constructor parameter name for every
+     * Returns a map of BSON field name to constructor parameter name for every
      * parameter whose `#[Field(name: ...)]` differs from the parameter name.
      *
      * Used to remap database rows before DTO hydration.
@@ -109,7 +108,7 @@ class DtoSchemaReader
         $reflection = new ReflectionClass($dtoClass);
         $constructor = $reflection->getConstructor();
 
-        if ($constructor !== null) {
+        if ($constructor instanceof ReflectionMethod) {
             foreach ($constructor->getParameters() as $param) {
                 $fieldName = null;
                 foreach ($param->getAttributes(Field::class) as $attr) {

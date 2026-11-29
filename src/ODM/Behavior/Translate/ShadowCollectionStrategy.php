@@ -12,7 +12,9 @@ use Crustum\Mongo\ODM\Association;
 use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\ODM\Query\SelectQuery;
 use Override;
+
 use function Cake\Core\pluginSplit;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * This class provides a way to translate dynamic data by keeping translations
@@ -141,7 +143,7 @@ class ShadowCollectionStrategy extends AbstractStrategy
             'let' => ['rootId' => '$_id'],
             'as' => 'translation',
             'pipeline' => fn($q) => $q->where(
-                $q->expr()->equalFields('_shadow_id', '$$rootId')->eq('locale', $locale),
+                $q->expr()->equalFields('_shadow_id', '$$rootId')->equals('locale', $locale),
             ),
         ]);
         $query->unwind('$translation', ['preserveNullAndEmptyArrays' => $preserveNull]);
@@ -589,7 +591,7 @@ class ShadowCollectionStrategy extends AbstractStrategy
             'pipeline' => function ($q) use ($locales): void {
                 $q->where($q->expr()->equalFields('_shadow_id', '$$rootId'));
                 if ($locales !== []) {
-                    $q->where(['locale IN' => array_values($locales)]);
+                    $q->where(['locale' => in(array_values($locales))]);
                 }
             },
         ]);

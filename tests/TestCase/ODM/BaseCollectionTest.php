@@ -66,6 +66,10 @@ use TestApp\Model\Document\Tag;
 use TestApp\Model\Document\VirtualUser;
 use TestPlugin\Model\Collection\CommentsCollection;
 
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\greaterThanOrEquals;
+use function Crustum\Mongo\Database\Expression\in;
+
 /**
  * Tests BaseCollection class
  *
@@ -249,7 +253,7 @@ class BaseCollectionTest extends TestCase
             ->toList();
 
         $query = $this->getCollectionLocator()->get('Articles')->find()
-            ->where(['author_id IN' => array_column($authorIds, '_id')])
+            ->where(['author_id' => in(array_column($authorIds, '_id'))])
             ->orderBy(['_id' => 'ASC']);
 
         $results = $query->all()->toList();
@@ -597,7 +601,7 @@ class BaseCollectionTest extends TestCase
         ]);
         $results = $collection
             ->find('all')
-            ->where(['_id IN' => ['000000000000000000000001', '000000000000000000000002']])
+            ->where(['_id' => in(['000000000000000000000001', '000000000000000000000002'])])
             ->orderBy('_id')
             ->enableHydration(false)
             ->toArray();
@@ -667,7 +671,7 @@ class BaseCollectionTest extends TestCase
         ]);
         $query = $collection->find('all')
             ->select(['_id', 'username'])
-            ->where(['created >=' => new DateTime('2010-01-22 00:00')])
+            ->where(['created' => greaterThanOrEquals(new DateTime('2010-01-22 00:00'))])
             ->enableHydration(false)
             ->orderBy('_id');
         $expected = [
@@ -680,7 +684,7 @@ class BaseCollectionTest extends TestCase
             ->enableHydration(false)
             ->select(['_id', 'username'])
             ->where(['OR' => [
-                'created >=' => new DateTime('2010-01-22 00:00'),
+                'created' => greaterThanOrEquals(new DateTime('2010-01-22 00:00')),
                 'users.created' => new DateTime('2008-03-17 01:18:23'),
             ]])
             ->orderBy('_id');
@@ -1280,7 +1284,7 @@ class BaseCollectionTest extends TestCase
             ->method('execute')
             ->will($this->throwException(new DatabaseException('Not good')));
 
-        $collection->deleteAll(['id >' => 4]);
+        $collection->deleteAll(['id' => greaterThan(4)]);
     }
 
     /**
@@ -3594,7 +3598,7 @@ class BaseCollectionTest extends TestCase
         $result = $collection->deleteMany($documents);
         $this->assertSame($documents, $result);
 
-        $count = $collection->find()->where(['id IN' => Hash::extract($documents, '{n}.id')])->count();
+        $count = $collection->find()->where(['id' => in(Hash::extract($documents, '{n}.id'))])->count();
         $this->assertSame(0, $count, 'Find should not return > 0.');
     }
 
@@ -3609,7 +3613,7 @@ class BaseCollectionTest extends TestCase
 
         $collection->deleteManyOrFail($documents);
 
-        $count = $collection->find()->where(['id IN' => Hash::extract($documents, '{n}.id')])->count();
+        $count = $collection->find()->where(['id' => in(Hash::extract($documents, '{n}.id'))])->count();
         $this->assertSame(0, $count, 'Find should not return > 0.');
     }
 

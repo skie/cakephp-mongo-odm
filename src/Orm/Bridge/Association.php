@@ -11,19 +11,18 @@ use Crustum\Mongo\ODM\Document;
 use Crustum\Mongo\ODM\Query\SelectQuery;
 use Crustum\Mongo\Orm\Bridge\Row\DocumentWrapper;
 use InvalidArgumentException;
+
 use function Cake\Core\pluginSplit;
 
 /**
- * Base cross-boundary association (Direction 1: ORM Table source → Mongo Collection target).
+ * Base cross-boundary association with an ORM table source and a Mongo collection target.
  *
  * A bridge association describes how a Cake ORM `Table` row relates to Mongo
  * `Document`s. It does **not** use SQL joins; loading is a batched Mongo query
  * (`whereIn` + dictionary match), mirroring the ODM `STRATEGY_SELECT`.
  *
- * This class is load-focused (P2). Write/save + cascade come in later phases
- * (P3/P5).
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §4–§7
+ * Loading uses a batched Mongo query; save and cascade-delete hooks are provided
+ * for subclasses to implement per association type.
  */
 abstract class Association
 {
@@ -204,9 +203,9 @@ abstract class Association
     /**
      * Cascades a source-row delete to the target Mongo documents.
      *
-     * Direction-1 delete hook used by `deleteWithBridge()`. The base
-     * implementation is a no-op; subclasses apply the `dependent` matrix
-     * (doc 29 §10): HasOne deletes the target, HasMany deletes or nullifies,
+     * Delete hook used by `deleteWithBridge()`. The base
+     * implementation is a no-op; subclasses apply the `dependent` matrix:
+     * HasOne deletes the target, HasMany deletes or nullifies,
      * BelongsToMany clears links, DBRef does nothing.
      *
      * @param \Cake\Datasource\EntityInterface $entity The source entity being deleted.

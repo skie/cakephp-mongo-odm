@@ -213,9 +213,8 @@ class MongoTemplateCommandTest extends TestCase
         $command->model('Products');
 
         $content = $command->getContent($args, $io, 'index');
-
-        $this->assertIsString($content);
         $this->assertStringContainsString('index', $content);
+        $this->assertStringContainsString('$products', $content);
     }
 
     /**

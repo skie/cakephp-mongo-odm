@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Orm\Bridge;
 
 use Cake\Datasource\EntityInterface;
 use Cake\Utility\Inflector;
+
 use function Cake\Core\pluginSplit;
 
 /**

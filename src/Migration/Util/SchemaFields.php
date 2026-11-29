@@ -65,8 +65,8 @@ class SchemaFields
      *
      * A field whose validator definition carries nested structure is reported
      * as embedded:
-     * - `bsonType: array` + `items.bsonType: object` + `items.properties` → `['many' => true]`
-     * - `bsonType: object` + `properties` → `['many' => false]`
+     * - `bsonType: array` + `items.bsonType: object` + `items.properties` maps to `['many' => true]`
+     * - `bsonType: object` + `properties` maps to `['many' => false]`
      * The nested field definitions are collected so bake can generate an
      * embedded Document class + `#[Embedded]` attribute.
      *

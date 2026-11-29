@@ -104,7 +104,7 @@ class BakeMigrationSnapshotCommand extends Command
     {
         $name = $this->args->getArgument('name');
         if (!is_string($name) || $name === '') {
-            $this->io->err('You must provide a migration name in CamelCase.');
+            $this->io->error('You must provide a migration name in CamelCase.');
             $this->abort();
         }
 

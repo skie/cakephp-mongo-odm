@@ -26,7 +26,9 @@ use Cake\View\View;
 use Crustum\Mongo\ODM\BaseCollection;
 use Override;
 use ReflectionClass;
+use ReflectionMethod;
 use UnexpectedValueException;
+
 use function Cake\Core\namespaceSplit;
 
 /**
@@ -524,7 +526,7 @@ class MongoTestCommand extends BakeCommand
      * The fixture name is derived from the collection name (plural), matching
      * `bake mongofixture` output. The `Fixture` suffix is left off because
      * Cake's fixture loader appends it
-     * (`app.Articles` → `App\Test\Fixture\ArticlesFixture`).
+     * (`app.Articles` to `App\Test\Fixture\ArticlesFixture`).
      *
      * @param string $name Alias used as the dedup key.
      * @param string $collectionName The collection name.
@@ -608,7 +610,7 @@ class MongoTestCommand extends BakeCommand
             if (class_exists($fullClassName)) {
                 $reflection = new ReflectionClass($fullClassName);
                 $constructor = $reflection->getConstructor();
-                if (!$constructor || $constructor->getNumberOfRequiredParameters() === 0) {
+                if (!$constructor instanceof ReflectionMethod || $constructor->getNumberOfRequiredParameters() === 0) {
                     $construct = "new {$className}();";
                 }
             } else {

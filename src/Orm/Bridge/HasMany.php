@@ -6,6 +6,8 @@ namespace Crustum\Mongo\Orm\Bridge;
 use Cake\Datasource\EntityInterface;
 use Override;
 
+use function Crustum\Mongo\Database\Expression\in;
+
 /**
  * HasMany cross-boundary association (Direction 1).
  *
@@ -14,8 +16,6 @@ use Override;
  * documents into an array property. This is the Mongo mirror of
  * `Cake\ORM\Association\HasMany` (the generalized zulucare file-association
  * case).
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.3
  */
 class HasMany extends Association
 {
@@ -27,7 +27,7 @@ class HasMany extends Association
         $collection = $this->getTarget();
         $foreignKey = $this->foreignKey();
 
-        $query = $collection->find()->where([$foreignKey . ' IN' => $keys]);
+        $query = $collection->find()->where([$foreignKey => in($keys)]);
         if ($this->getConditions() !== []) {
             $query->where($this->getConditions());
         }

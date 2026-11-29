@@ -81,8 +81,8 @@ class MongoCollectionContext
      * Detects embedded associations from the collection schema.
      *
      * Reuses `SchemaFields::fromSchema()` on the live validator so the rule
-     * matches `bake document`: `array` + `items.properties` → embedMany,
-     * `object` + `properties` → embedOne.
+     * matches `bake document`: `array` + `items.properties` maps to embedMany,
+     * `object` + `properties` maps to embedOne.
      *
      * @param \Crustum\Mongo\Database\Schema\CollectionSchema $schema The schema.
      * @param \Crustum\Mongo\ODM\BaseCollection $collection The collection (for the document class name).
@@ -168,7 +168,7 @@ class MongoCollectionContext
     }
 
     /**
-     * Builds association info map (alias → targetFqn).
+     * Builds association info map (alias to targetFqn).
      *
      * @param \Crustum\Mongo\ODM\BaseCollection $collection The collection.
      * @return array<string, array{targetFqn: string}>

@@ -13,6 +13,8 @@ use Crustum\Mongo\ODM\Association\BelongsToMany;
 use InvalidArgumentException;
 use RuntimeException;
 
+use function Crustum\Mongo\Database\Expression\in;
+
 /**
  * Contains the logic for converting request data into MongoDB documents.
  *
@@ -331,13 +333,13 @@ class Marshaller
 
             $property = $association->getProperty();
 
-            if (($options['isMerge'] ?? false)) {
-                $map[$alias] = $map[$property] = (fn(mixed $value, Document $document): mixed => $this->mergeAssociation(
+            if ($options['isMerge'] ?? false) {
+                $map[$alias] = $map[$property] = fn(mixed $value, Document $document): mixed => $this->mergeAssociation(
                     $document,
                     $association,
                     $value,
                     $this->nestedAssociationOptions($association, $nestedOptions),
-                ));
+                );
 
                 continue;
             }
@@ -719,7 +721,7 @@ class Marshaller
      *
      * Mirrors cake `Marshaller::_loadAssociatedByIds()`: build a find query from
      * the target primary key and pass request `_ids` through unchanged. Type
-     * validation/conversion happens in the query compiler (`castValue()` →
+     * validation/conversion happens in the query compiler (`castValue()` calls
      * `toDatabase()`), not via `Type::marshal()` here.
      *
      * @param \Crustum\Mongo\ODM\Association $association The association.
@@ -757,7 +759,7 @@ class Marshaller
 
         $column = $primaryKey[0];
 
-        return array_values($target->find()->where([$column . ' IN' => $ids])->all()->toArray());
+        return array_values($target->find()->where([$column => in($ids)])->all()->toArray());
     }
 
     /**

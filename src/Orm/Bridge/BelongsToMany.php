@@ -9,7 +9,9 @@ use Cake\Utility\Inflector;
 use Crustum\Mongo\ODM\BaseCollection;
 use InvalidArgumentException;
 use Override;
+
 use function Cake\Core\pluginSplit;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * BelongsToMany cross-boundary association (Direction 1).
@@ -22,8 +24,6 @@ use function Cake\Core\pluginSplit;
  *   the source keys, then fetches the target documents in one batched query.
  * - **array** pivot: each target document carries a `{source}_ids` array of
  *   source primary keys; load matches on the array containing any source key.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.4
  */
 class BelongsToMany extends Association
 {
@@ -117,7 +117,7 @@ class BelongsToMany extends Association
         $junction = $this->getJunction();
 
         $links = $junction->find()
-            ->where([$this->getSourceForeignKey() . ' IN' => $keys])
+            ->where([$this->getSourceForeignKey() => in($keys)])
             ->toArray();
 
         $targetIds = [];
@@ -133,7 +133,7 @@ class BelongsToMany extends Association
         $targets = $targetIds === []
             ? []
             : $this->getTarget()->find()
-                ->where(['_id IN' => array_values($targetIds)])
+                ->where(['_id' => in(array_values($targetIds))])
                 ->toArray();
 
         $targetMap = [];
@@ -177,7 +177,7 @@ class BelongsToMany extends Association
         $arrayField = $this->arrayPivotField();
 
         $targets = $this->getTarget()->find()
-            ->where([$arrayField . ' IN' => $keys])
+            ->where([$arrayField => in($keys)])
             ->toArray();
 
         $result = [];

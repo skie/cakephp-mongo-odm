@@ -11,6 +11,8 @@ use InvalidArgumentException;
 use Mockery;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+use function Crustum\Mongo\Database\Expression\greaterThan;
+
 /**
  * Tests EagerLoader
  *
@@ -255,7 +257,7 @@ class EagerLoaderTest extends TestCase
         $loader = new EagerLoader();
         $loader->contain([
             'clients.orders.stuff',
-            'clients.companies.categories' => ['conditions' => ['a >' => 1]],
+            'clients.companies.categories' => ['conditions' => ['a' => greaterThan(1)]],
         ]);
         $expected = [
             'clients' => [
@@ -264,7 +266,7 @@ class EagerLoaderTest extends TestCase
                 ],
                 'companies' => [
                     'categories' => [
-                        'conditions' => ['a >' => 1],
+                        'conditions' => ['a' => greaterThan(1)],
                     ],
                 ],
             ],

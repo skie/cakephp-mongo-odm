@@ -26,9 +26,6 @@ use ReflectionClass;
  *
  * `Collection::embedOne()`/`embedMany()` derive `many`/`key`/`localKey` from
  * this attribute when the target class carries it.
- *
- * @see docs/reference/36-embedded-bake-plan.md
- * @see docs/reference/34-embedded-associations-complete-plan.md
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
 class Embedded

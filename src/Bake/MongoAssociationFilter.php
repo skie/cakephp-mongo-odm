@@ -26,7 +26,7 @@ use Exception;
 class MongoAssociationFilter
 {
     /**
-     * Association type → class map.
+     * Association type to class map.
      *
      * @var array<string, class-string<\Crustum\Mongo\ODM\Association>>
      */

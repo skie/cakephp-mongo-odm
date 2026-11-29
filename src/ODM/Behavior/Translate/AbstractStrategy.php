@@ -8,6 +8,8 @@ use Crustum\Mongo\ODM\Locator\LocatorAwareTrait;
 use Crustum\Mongo\ODM\Marshaller;
 use Crustum\Mongo\ODM\Query\SelectQuery;
 
+use function Crustum\Mongo\Database\Expression\in;
+
 /**
  * Base class for translate strategies that store translations in a separate
  * collection (a "shadow" collection).
@@ -59,7 +61,7 @@ abstract class AbstractStrategy implements TranslateStrategyInterface
         return $query
             ->contain([$targetAlias => function (QueryInterface $query) use ($locales, $targetAlias): QueryInterface {
                 if ($locales !== []) {
-                    $query->where(["{$targetAlias}.locale IN" => $locales]);
+                    $query->where(["{$targetAlias}.locale" => in($locales)]);
                 }
 
                 return $query;

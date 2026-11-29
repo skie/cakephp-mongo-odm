@@ -11,6 +11,8 @@ use Crustum\Mongo\Database\Expression\ComparisonExpression;
 use Crustum\Mongo\Database\Query\UpdateQuery;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+use function Crustum\Mongo\Database\Expression\greaterThan;
+
 /**
  * Tests the UpdateQuery class.
  *
@@ -506,14 +508,14 @@ class UpdateQueryTest extends TestCase
     }
 
     /**
-     * Test where() with operator conditions.
+     * Test where() with predicate conditions.
      *
      * @return void
      */
     public function testWhereOperators(): void
     {
         $query = new UpdateQuery($this->connection, 'articles');
-        $query->where(['views >' => 10])->set('popular', true);
+        $query->where(['views' => greaterThan(10)])->set('popular', true);
 
         $compiled = $query->compile();
         $this->assertEquals(['views' => ['$gt' => 10]], $compiled['filter']);

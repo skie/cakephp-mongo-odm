@@ -6,7 +6,9 @@ namespace Crustum\Mongo\Orm\Bridge;
 use Cake\Datasource\EntityInterface;
 use Cake\Utility\Inflector;
 use Override;
+
 use function Cake\Core\pluginSplit;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * BelongsTo cross-boundary association (Direction 1).
@@ -14,8 +16,6 @@ use function Cake\Core\pluginSplit;
  * A SQL ORM row holds a Mongo `_id` in a column (convention `{name}_id`); the
  * association loads the matching Mongo `Document`. This is the Mongo mirror of
  * `Cake\ORM\Association\BelongsTo`.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.1
  */
 class BelongsTo extends Association
 {
@@ -27,7 +27,7 @@ class BelongsTo extends Association
         $collection = $this->getTarget();
         $bindingKey = $this->bindingKey();
 
-        $query = $collection->find()->where([$bindingKey . ' IN' => $keys]);
+        $query = $collection->find()->where([$bindingKey => in($keys)]);
         if ($this->getConditions() !== []) {
             $query->where($this->getConditions());
         }

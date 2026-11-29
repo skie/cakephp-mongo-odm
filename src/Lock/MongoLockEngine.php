@@ -13,6 +13,10 @@ use MongoDB\BSON\UTCDateTime;
 use Override;
 use Throwable;
 
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\greaterThanOrEquals;
+use function Crustum\Mongo\Database\Expression\lessThanOrEquals;
+
 /**
  * MongoDB-based lock engine.
  *
@@ -245,7 +249,7 @@ class MongoLockEngine extends LockEngine
     {
         $doc = $this->connection
             ->selectQuery(['_id'], $this->collectionName)
-            ->where(['_id' => $this->key($resource), 'expires_at >=' => $this->now()], self::KEY_TYPES)
+            ->where(['_id' => $this->key($resource), 'expires_at' => greaterThanOrEquals($this->now())], self::KEY_TYPES)
             ->limit(1)
             ->all()
             ->first();
@@ -277,7 +281,7 @@ class MongoLockEngine extends LockEngine
             ->where([
                 '_id' => $this->key($lock->getResource()),
                 'owner' => $lock->getToken(),
-                'expires_at >' => $this->now(),
+                'expires_at' => greaterThan($this->now()),
             ], self::KEY_TYPES)
             ->execute();
 
@@ -352,7 +356,7 @@ class MongoLockEngine extends LockEngine
         if ($chance > 0 && $total > 0 && random_int(1, $total) <= $chance) {
             $this->connection->deleteQuery()
                 ->delete($this->collectionName)
-                ->where(['expires_at <=' => $this->now()])
+                ->where(['expires_at' => lessThanOrEquals($this->now())])
                 ->execute();
         }
     }

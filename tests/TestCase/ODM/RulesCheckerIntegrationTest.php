@@ -14,6 +14,8 @@ use Crustum\Mongo\ODM\Document;
 use Crustum\Mongo\ODM\RulesChecker;
 use stdClass;
 
+use function Crustum\Mongo\Database\Expression\notEquals;
+
 /**
  * Port of `Cake\Test\TestCase\ORM\RulesCheckerIntegrationTest` for the ODM layer.
  *
@@ -1321,7 +1323,7 @@ class RulesCheckerIntegrationTest extends TestCase
 
         $collection = $this->getCollectionLocator()->get('Articles');
         $collection->belongsTo('Authors', [
-            'conditions' => ['Authors.name !=' => 'mariano'],
+            'conditions' => ['Authors.name' => notEquals('mariano')],
         ]);
         $rules = $collection->rulesChecker();
         $rules->add($rules->existsIn('author_id', 'Authors'));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\PHPStan\Utility;
 
 use PHPStan\Reflection\ReflectionProvider;
+
 use function Cake\Core\pluginSplit;
 
 /**

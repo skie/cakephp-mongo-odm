@@ -15,6 +15,7 @@ use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\ODM\Exception\MissingCollectionException;
 use Crustum\Mongo\ODM\Query\QueryFactory;
 use Override;
+
 use function Cake\Core\pluginSplit;
 
 /**

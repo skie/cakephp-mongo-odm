@@ -66,12 +66,10 @@ class EmbedStrategy implements TranslateStrategyInterface
     ];
 
     /**
-     * Constructor
+     * Constructor: translations are embedded in the source document,
+     * the "translation collection" is the source collection itself.
      *
-     * Translations are embedded in the source document, the "translation
-     * collection" is the source collection itself.
-     *
-     * @param \Crustum\Mongo\ODM\BaseCollection $collection Collection instance.
+     * @param \Crustum\Mongo\ODM\BaseCollection $collection Collection instance
      */
     public function __construct(BaseCollection $collection, array $config = [])
     {

@@ -610,7 +610,7 @@ class LinkConstraintTest extends TestCase
                 $subQuery = $connection
                     ->selectQuery(['RecentComments._id'])
                     ->from(['RecentComments' => 'comments'])
-                    ->where(fn(QueryExpression $exp): QueryExpression => $exp->eq(
+                    ->where(fn(QueryExpression $exp): QueryExpression => $exp->equals(
                         new IdentifierExpression('Articles._id'),
                         new IdentifierExpression('RecentComments.article_id'),
                     ))
@@ -644,7 +644,7 @@ class LinkConstraintTest extends TestCase
                 $subQuery = $connection
                     ->selectQuery(['RecentComments._id'])
                     ->from(['RecentComments' => 'comments'])
-                    ->where(fn(QueryExpression $exp): QueryExpression => $exp->eq(
+                    ->where(fn(QueryExpression $exp): QueryExpression => $exp->equals(
                         new IdentifierExpression('Articles._id'),
                         new IdentifierExpression('RecentComments.article_id'),
                     ))
@@ -764,7 +764,7 @@ class LinkConstraintTest extends TestCase
     {
         $Articles = $this->getCollectionLocator()->get('Articles');
         $Articles->hasOne('Comments', [
-            'conditions' => fn(QueryExpression $exp): QueryExpression => $exp->notEq(
+            'conditions' => fn(QueryExpression $exp): QueryExpression => $exp->notEquals(
                 new IdentifierExpression('Comments.published'),
                 new IdentifierExpression('Articles.published'),
             ),

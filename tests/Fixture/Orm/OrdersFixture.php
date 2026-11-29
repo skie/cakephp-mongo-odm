@@ -10,8 +10,6 @@ use Cake\TestSuite\Fixture\TestFixture;
  *
  * `author_id` holds a Mongo `_id` (hex) referenced from the Mongo `Authors`
  * collection; the bridge BelongsTo association loads the matching document.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §5.1
  */
 class OrdersFixture extends TestFixture
 {

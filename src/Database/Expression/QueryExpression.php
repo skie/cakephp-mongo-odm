@@ -6,6 +6,8 @@ namespace Crustum\Mongo\Database\Expression;
 use Cake\Database\ExpressionInterface;
 use Closure;
 use Countable;
+use Crustum\Mongo\Database\QueryBuilder;
+use InvalidArgumentException;
 use Override;
 
 /**
@@ -86,6 +88,10 @@ class QueryExpression extends AbstractExpression implements Countable
     /**
      * Add conditions to the expression
      *
+     * Mixed arrays (field pairs plus standalone list fragments, as
+     * produced by null-tolerant predicates) are split into separate
+     * items so every stored condition stays field-keyed.
+     *
      * @param \Crustum\Mongo\Database\Expression\MongoExpressionInterface|array<int|string, mixed> $conditions Conditions to add
      * @return $this
      */
@@ -97,6 +103,8 @@ class QueryExpression extends AbstractExpression implements Countable
             return $this;
         }
 
+        $conditions = self::resolvePredicates($conditions);
+
         if (array_is_list($conditions)) {
             foreach ($conditions as $condition) {
                 if ($condition instanceof MongoExpressionInterface || is_array($condition)) {
@@ -105,6 +113,16 @@ class QueryExpression extends AbstractExpression implements Countable
             }
 
             return $this;
+        }
+
+        foreach ($conditions as $key => $value) {
+            if (is_int($key)) {
+                foreach ($conditions as $splitKey => $splitValue) {
+                    $this->add(is_int($splitKey) ? [$splitValue] : [$splitKey => $splitValue]);
+                }
+
+                return $this;
+            }
         }
 
         $this->conditions[$this->conjunction][] = $conditions;
@@ -119,7 +137,7 @@ class QueryExpression extends AbstractExpression implements Countable
      * @param mixed $value The value to compare against
      * @return $this
      */
-    public function eq(string|IdentifierExpression $field, mixed $value): static
+    public function equals(string|IdentifierExpression $field, mixed $value): static
     {
         return $this->add(new ComparisonExpression($field, $value, '$eq'));
     }
@@ -150,7 +168,7 @@ class QueryExpression extends AbstractExpression implements Countable
      * @param mixed $value The value to compare against
      * @return $this
      */
-    public function notEq(string|IdentifierExpression $field, mixed $value): static
+    public function notEquals(string|IdentifierExpression $field, mixed $value): static
     {
         return $this->add(new ComparisonExpression($field, $value, '$ne'));
     }
@@ -162,7 +180,7 @@ class QueryExpression extends AbstractExpression implements Countable
      * @param mixed $value The value to compare against
      * @return $this
      */
-    public function gt(ExpressionInterface|string|IdentifierExpression $field, mixed $value): static
+    public function greaterThan(ExpressionInterface|string|IdentifierExpression $field, mixed $value): static
     {
         return $this->add(new ComparisonExpression($field, $value, '$gt'));
     }
@@ -174,7 +192,7 @@ class QueryExpression extends AbstractExpression implements Countable
      * @param mixed $value The value to compare against
      * @return $this
      */
-    public function gte(ExpressionInterface|string|IdentifierExpression $field, mixed $value): static
+    public function greaterThanOrEquals(ExpressionInterface|string|IdentifierExpression $field, mixed $value): static
     {
         return $this->add(new ComparisonExpression($field, $value, '$gte'));
     }
@@ -186,7 +204,7 @@ class QueryExpression extends AbstractExpression implements Countable
      * @param mixed $value The value to compare against
      * @return $this
      */
-    public function lt(ExpressionInterface|string|IdentifierExpression $field, mixed $value): static
+    public function lessThan(ExpressionInterface|string|IdentifierExpression $field, mixed $value): static
     {
         return $this->add(new ComparisonExpression($field, $value, '$lt'));
     }
@@ -198,9 +216,37 @@ class QueryExpression extends AbstractExpression implements Countable
      * @param mixed $value The value to compare against
      * @return $this
      */
-    public function lte(ExpressionInterface|string|IdentifierExpression $field, mixed $value): static
+    public function lessThanOrEquals(ExpressionInterface|string|IdentifierExpression $field, mixed $value): static
     {
         return $this->add(new ComparisonExpression($field, $value, '$lte'));
+    }
+
+    /**
+     * Adds a new condition in the form "field IS DISTINCT FROM value".
+     *
+     * Null-safe inequality (`$ne` semantics, documented).
+     *
+     * @param string $field Field to compare
+     * @param mixed $value The value to compare against
+     * @return $this
+     */
+    public function isDistinctFrom(string $field, mixed $value): static
+    {
+        return $this->add(new ComparisonExpression($field, $value, '$ne'));
+    }
+
+    /**
+     * Adds a new condition in the form "field IS NOT DISTINCT FROM value".
+     *
+     * Null-safe equality (bare equality, documented).
+     *
+     * @param string $field Field to compare
+     * @param mixed $value The value to compare against
+     * @return $this
+     */
+    public function isNotDistinctFrom(string $field, mixed $value): static
+    {
+        return $this->add(new ComparisonExpression($field, $value, '$eq'));
     }
 
     /**
@@ -257,13 +303,19 @@ class QueryExpression extends AbstractExpression implements Countable
     /**
      * Adds a new condition in the form "field IN (value1, value2)".
      *
+     * Expression values pass through for the BSON layer to handle;
+     * everything else is wrapped as a value list, mirroring the
+     * upstream membership semantics.
+     *
      * @param string $field Field to compare
-     * @param array<int, mixed> $values The values to compare against
+     * @param mixed $values The membership values
      * @return $this
      */
-    public function in(string $field, array $values): static
+    public function in(string $field, mixed $values): static
     {
-        return $this->add(new InExpression($field, $values, '$in'));
+        $values = $values instanceof MongoExpressionInterface ? $values : (array)$values;
+
+        return $this->add(new InExpression($field, $values));
     }
 
     /**
@@ -284,13 +336,59 @@ class QueryExpression extends AbstractExpression implements Countable
     /**
      * Adds a new condition in the form "field NOT IN (value1, value2)".
      *
+     * Expression values pass through for the BSON layer to handle;
+     * everything else is wrapped as a value list, mirroring the
+     * upstream membership semantics.
+     *
      * @param string $field Field to compare
-     * @param array<int, mixed> $values The values to compare against
+     * @param mixed $values The values to exclude
      * @return $this
      */
-    public function notIn(string $field, array $values): static
+    public function notIn(string $field, mixed $values): static
     {
+        $values = $values instanceof MongoExpressionInterface ? $values : (array)$values;
+
         return $this->add(new InExpression($field, $values, '$nin'));
+    }
+
+    /**
+     * Adds a new condition matching a value list or a null field.
+     *
+     * Membership values flow through `in()` so unrepresentable
+     * inputs fail the same way; the `$or` shape mirrors the
+     * upstream null-tolerant membership.
+     *
+     * @param string $field Field to compare
+     * @param mixed $values The membership values
+     * @return $this
+     */
+    public function inOrNull(string $field, mixed $values): static
+    {
+        $probe = new static();
+        $in = $probe->in($field, $values)->getConditions();
+        $null = $probe->isNull($field)->getConditions();
+
+        return $this->add(['$or' => [$in, $null]]);
+    }
+
+    /**
+     * Adds a new condition excluding a value list or matching a null field.
+     *
+     * Membership values flow through `notIn()` so unrepresentable
+     * inputs fail the same way; the `$or` shape mirrors the
+     * upstream null-tolerant membership.
+     *
+     * @param string $field Field to compare
+     * @param mixed $values The values to exclude
+     * @return $this
+     */
+    public function notInOrNull(string $field, mixed $values): static
+    {
+        $probe = new static();
+        $notIn = $probe->notIn($field, $values)->getConditions();
+        $null = $probe->isNull($field)->getConditions();
+
+        return $this->add(['$or' => [$notIn, $null]]);
     }
 
     /**
@@ -404,6 +502,55 @@ class QueryExpression extends AbstractExpression implements Countable
     }
 
     /**
+     * Resolves deferred predicates inside a condition array.
+     *
+     * Predicate values resolve against their field key before storage so
+     * compiled output never carries unresolved predicate objects. `$or`
+     * -rooted fragments merge as standalone list items; anything else
+     * stays under its field key. Combining an operator in the key with
+     * a predicate value throws; plain operator-bearing keys pass
+     * through for the condition parser to interpret.
+     *
+     * @param array<int|string, mixed> $conditions Conditions to resolve.
+     * @return array<int|string, mixed>
+     */
+    private static function resolvePredicates(array $conditions): array
+    {
+        foreach ($conditions as $key => $value) {
+            if ($value instanceof Predicate) {
+                if (!is_string($key)) {
+                    throw new InvalidArgumentException(
+                        'Predicate conditions require a field key.',
+                    );
+                }
+                [$field, $operator] = QueryBuilder::splitConditionKey($key);
+                if ($operator !== '=') {
+                    throw new InvalidArgumentException(sprintf(
+                        'Condition key `%s` cannot contain an operator when used with a predicate function. '
+                        . 'Use the field name as key and let the predicate supply the operator.',
+                        $key,
+                    ));
+                }
+                $resolved = $value->resolve($field);
+                if (
+                    is_array($resolved)
+                    && count($resolved) === 1
+                    && array_key_exists('$or', $resolved)
+                ) {
+                    unset($conditions[$key]);
+                    $conditions[] = $resolved;
+                } else {
+                    $conditions[$key] = $resolved;
+                }
+            } elseif (is_array($value)) {
+                $conditions[$key] = self::resolvePredicates($value);
+            }
+        }
+
+        return $conditions;
+    }
+
+    /**
      * Traverse the expression tree
      *
      * @param \Closure $callback Callback function
@@ -488,7 +635,12 @@ class QueryExpression extends AbstractExpression implements Countable
     }
 
     /**
-     * Get the compiled conditions
+     * Get the compiled conditions.
+     *
+     * Same-field operator fragments merge their operator keys so
+     * sequential conditions on one field never silently drop each
+     * other; anything else follows later-wins. Numeric keys preserve
+     * list fragments (standalone `$or` merges, raw values).
      *
      * @return array<string, mixed>
      */
@@ -509,7 +661,23 @@ class QueryExpression extends AbstractExpression implements Countable
             return reset($result);
         }
 
-        return array_merge(...$result);
+        $merged = [];
+        foreach ($result as $condition) {
+            foreach ($condition as $key => $value) {
+                if (
+                    !str_starts_with($key, '$')
+                    && array_key_exists($key, $merged)
+                    && is_array($merged[$key])
+                    && is_array($value)
+                ) {
+                    $merged[$key] = array_merge($merged[$key], $value);
+                } else {
+                    $merged[$key] = $value;
+                }
+            }
+        }
+
+        return $merged;
     }
 
     /**

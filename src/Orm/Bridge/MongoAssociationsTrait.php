@@ -28,8 +28,6 @@ use Throwable;
  * The `mongo*()` methods create a `Crustum\Mongo\Orm\Bridge\Association` plus
  * the matching `Proxy\*` cake association registered on `Table->associations()`
  * so `contain()` and property access behave natively.
- *
- * @see docs/reference/29-orm-mongo-association-bridge.md §6, §9
  */
 trait MongoAssociationsTrait
 {
@@ -226,7 +224,7 @@ trait MongoAssociationsTrait
      * Deletes the SQL row and cascades to dependent Mongo documents.
      *
      * Runs inside a SQL transaction; each bridge association with
-     * `dependent` enabled cascades its target documents (doc 29 §10).
+     * `dependent` enabled cascades its target documents.
      *
      * @param \Cake\Datasource\EntityInterface $entity The entity to delete.
      * @param array<string, mixed> $options Delete options.

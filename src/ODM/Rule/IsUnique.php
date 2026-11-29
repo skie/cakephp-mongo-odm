@@ -7,6 +7,8 @@ use Cake\Datasource\EntityInterface;
 use Cake\Datasource\RepositoryInterface;
 use InvalidArgumentException;
 
+use function Crustum\Mongo\Database\Expression\notEquals;
+
 /**
  * Checks that a list of document fields is unique in a repository.
  *
@@ -76,7 +78,7 @@ class IsUnique
             }
 
             if (array_filter($keys, static fn(mixed $value): bool => $value !== null)) {
-                $conditions['_id !='] = $keys['_id'] ?? null;
+                $conditions['_id'] = notEquals($keys['_id'] ?? null);
             }
         }
 

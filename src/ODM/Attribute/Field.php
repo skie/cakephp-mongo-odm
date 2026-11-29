@@ -40,8 +40,6 @@ use Attribute;
  *     }
  * }
  * ```
- *
- * @see docs/reference/11-entity-type-sugar.md
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_PARAMETER | Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 class Field

@@ -1005,7 +1005,7 @@ class FunctionsBuilder
     }
 
     /**
-     * Returns the string length (cake `LENGTH()` parity → Mongo `$strLenCP`).
+     * Returns the string length (cake `LENGTH()` parity using Mongo `$strLenCP`).
      *
      * Accepts a bare field name or cake's `['field' => 'identifier']` marker.
      *

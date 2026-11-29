@@ -12,6 +12,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use MongoDB\BSON\UTCDateTime;
 
+use function Crustum\Mongo\Database\Expression\isNull;
+
 /**
  * Soft-deletes documents by setting a BSON deletion timestamp.
  *
@@ -41,7 +43,7 @@ class SoftDeleteBehavior extends Behavior
             return;
         }
 
-        $query->where([$this->getConfig('field') . ' IS' => null]);
+        $query->where([$this->getConfig('field') => isNull()]);
     }
 
     /**
