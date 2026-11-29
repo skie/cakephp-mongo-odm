@@ -1,15 +1,5 @@
 # Schema System
 
-> ### PENDING
->
-> Snippet verification (plan doc 52, batch B0, 2026-09-04): 5/10 fences green
-> on `test_mongo_db`, 4 fail (3 tests), 1 incomplete. Findings: reading-indexes
-> asserts `slug_unique`, which neither the doc's own `createIndex` (`slug_1`)
-> nor the test schema provides; validation-jsonschema and metadata-caching
-> assume `$manager` / `$collection` never assigned in-page (marked with
-> `// WARNING` in the throwaway tests). No other API divergence found. Remove
-> this banner when all A/B fences are green or explicitly allowlisted.
-
 The `Crustum/Mongo` plugin's schema system reflects and generates schema information for
 **collections** in MongoDB. It replaces Cake's SQL-oriented
 `Cake\Database\Schema\Collection` / `TableSchema` with Mongo-native equivalents:

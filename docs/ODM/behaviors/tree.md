@@ -7,13 +7,6 @@ description: "Store hierarchical data in the Crustum Mongo ODM: use TreeBehavior
 
 `class` Crustum\Mongo\ODM\Behavior\**TreeBehavior**
 
-> ### PENDING
->
-> Live verification (doc 52 B4, 2026-10-18): 26 fences — 16 pass per-`uid`,
-> 8 incomplete (initialize config, view-helper output), 2 fail — both need
-> `ancestors`-populated rows (`node-level-depth#2`, `deleting-nodes#2`;
-> fixtures are behavior-unmanaged, B0-precedent gap). Banner stays per §P4.
-
 It's fairly common to want to store hierarchical data in a database
 collection. Examples of such data might be categories with unlimited
 subcategories, data related to a multilevel menu system or a literal

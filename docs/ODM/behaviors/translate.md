@@ -7,12 +7,6 @@ description: "Translate documents in the Crustum Mongo ODM: store multi-language
 
 `class` Crustum\Mongo\ODM\Behavior\**TranslateBehavior**
 
-> ### PENDING
->
-> Live verification (doc 52 B4, 2026-10-18): 33 fences — 19 pass per-`uid`,
-> 14 incomplete (reader-defined validation sets/trait methods/fragments),
-> 0 fail. Banner stays per §P4.
-
 The Translate behavior allows you to create and retrieve translated copies
 of your documents in multiple languages.
 

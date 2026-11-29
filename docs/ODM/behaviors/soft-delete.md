@@ -7,11 +7,6 @@ description: "Soft-delete documents in the Crustum Mongo ODM: mark records as de
 
 `class` Crustum\Mongo\ODM\Behavior\**SoftDeleteBehavior**
 
-> ### PENDING
->
-> Live verification (doc 52 B4, 2026-10-18): 6 fences — 4 pass per-`uid`,
-> 2 incomplete (controller context), 0 fail. Banner stays per §P4.
-
 Sometimes you don't want to permanently delete documents. You may want to keep
 a record of the deletion (for auditing, "recycle bin" features, or to keep
 referential integrity with other documents). The SoftDelete behavior replaces

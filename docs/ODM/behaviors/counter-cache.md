@@ -7,12 +7,6 @@ description: "Maintain count caches in the Crustum Mongo ODM: use CounterCacheBe
 
 `class` Crustum\Mongo\ODM\Behavior\**CounterCacheBehavior**
 
-> ### PENDING
->
-> Live verification (doc 52 B4, 2026-10-18): 8 fences — 2 pass per-`uid`,
-> 6 incomplete (initialize config, reader-app schema), 0 fail. Banner stays
-> until the doc 44 counter-cache row is marked DONE per §P4.
-
 Often times web applications need to display counts of related objects. For
 example, when showing a list of articles you may want to display how many
 comments it has. Or when showing a user you might want to show how many

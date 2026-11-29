@@ -1,21 +1,5 @@
 # Collection Objects
 
-> ### PENDING
->
-> This page is ported from the Cake ORM cookbook page
-> `docs/orm/table-objects.md` in full. Creating collection classes, the
-> `initialize()` hook, naming conventions (`ArticlesCollection` → `articles`),
-> the document class assertion, `fetchCollection()` / `CollectionLocator`
-> usage, lifecycle callbacks, event priorities, behaviors and connection
-> configuration are all covered here.
->
-> Live verification (doc 52 B3-revisit, 2026-10-17): 20 fences, 18 generated
-> tests — all green, 0 fail; 15 incomplete are reader-app context (custom
-> `DocumentClass`/listener classes, `App.namespace` switch, `initialize()` /
-> validator / behavior fragments). Pilot's 3 residual fails converted to
-> honest incomplete. Banner stays until the doc 44 §3 D01 row is marked DONE
-> per §P4.
-
 `class` Crustum\Mongo\ODM\**BaseCollection**
 
 Collection objects provide access to the collection of documents stored in a
