@@ -332,13 +332,13 @@ class Marshaller
 
             $property = $association->getProperty();
 
-            if (($options['isMerge'] ?? false)) {
-                $map[$alias] = $map[$property] = (fn(mixed $value, Document $document): mixed => $this->mergeAssociation(
+            if ($options['isMerge'] ?? false) {
+                $map[$alias] = $map[$property] = fn(mixed $value, Document $document): mixed => $this->mergeAssociation(
                     $document,
                     $association,
                     $value,
                     $this->nestedAssociationOptions($association, $nestedOptions),
-                ));
+                );
 
                 continue;
             }

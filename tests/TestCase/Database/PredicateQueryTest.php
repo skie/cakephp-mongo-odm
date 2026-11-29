@@ -19,6 +19,7 @@ use function Crustum\Mongo\Database\Expression\equals;
 use function Crustum\Mongo\Database\Expression\greaterThan;
 use function Crustum\Mongo\Database\Expression\in;
 use function Crustum\Mongo\Database\Expression\inOrNull;
+use function Crustum\Mongo\Database\Expression\isNull;
 use function Crustum\Mongo\Database\Expression\like;
 use function Crustum\Mongo\Database\Expression\notEquals;
 
@@ -47,8 +48,7 @@ final class PredicateQueryTest extends TestCase
     }
 
     /**
-     * Predicates mix with plain keys in one condition array; legacy
-     * operator keys throw instead of parsing.
+     * Predicates mix with legacy keys in one condition array.
      *
      * @return void
      */
@@ -58,13 +58,12 @@ final class PredicateQueryTest extends TestCase
         $parsed = $builder->parse([
             'status' => 'active',
             'age' => greaterThan(21),
+            'name LIKE' => '%x%',
         ]);
 
         $this->assertSame('active', $parsed['status']);
         $this->assertSame(['$gt' => 21], $parsed['age']);
-
-        $this->expectException(InvalidArgumentException::class);
-        $builder->parse(['name LIKE' => '%x%']);
+        $this->assertArrayHasKey('$regex', $parsed['name']);
     }
 
     /**
@@ -76,11 +75,19 @@ final class PredicateQueryTest extends TestCase
     {
         $builder = new QueryBuilder();
 
-        try {
-            $builder->parse(['age >' => greaterThan(21)]);
-            $this->fail('Expected InvalidArgumentException for an operator key with a predicate.');
-        } catch (InvalidArgumentException $invalidArgumentException) {
-            $this->assertStringContainsString('cannot contain an operator', $invalidArgumentException->getMessage());
+        foreach (
+            [
+            'age >' => greaterThan(21),
+            'id NOT IN' => greaterThan(21),
+            'id IS NOT' => isNull(),
+            ] as $key => $predicate
+        ) {
+            try {
+                $builder->parse([$key => $predicate]);
+                $this->fail(sprintf('Expected InvalidArgumentException for key `%s`.', $key));
+            } catch (InvalidArgumentException $invalidArgumentException) {
+                $this->assertStringContainsString('cannot contain an operator', $invalidArgumentException->getMessage());
+            }
         }
     }
 

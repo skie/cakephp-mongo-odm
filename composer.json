@@ -24,6 +24,7 @@
         "boundwize/structarmed": "^0.14",
         "cakedc/cakephp-phpstan": "^4.3",
         "cakephp/cakephp-codesniffer": "^5.0",
+        "cakephp/mago-rules": "dev-main",
         "crustum/essentia": "^1.0",
         "crustum/explorator": "^1.0",
         "crustum/ignis": "^1.0",

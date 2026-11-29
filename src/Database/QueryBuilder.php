@@ -676,7 +676,7 @@ class QueryBuilder
                         if (is_int($parsedKey)) {
                             $result[] = $parsedValue;
                         } elseif (
-                            !str_starts_with((string)$parsedKey, '$')
+                            !str_starts_with($parsedKey, '$')
                             && array_key_exists($parsedKey, $result)
                         ) {
                             $result[$parsedKey] = self::mergeFieldFragment($result[$parsedKey], $parsedValue);
@@ -760,15 +760,15 @@ class QueryBuilder
     /**
      * Parses a single condition key/value into a Mongo filter fragment.
      *
-     * Only bare field keys are accepted; operator suffixes
-     * (`name LIKE`, `age >`, `id IN`, …) are rejected — use a
-     * namespaced predicate function from
-     * `Crustum\Mongo\Database\Expression` instead. Raw BSON operator
-     * documents (`['field' => ['$gt' => 1]]`) still pass through
+     * Predicate values resolve first using the key as the field; combining
+     * an operator in the key with a predicate value throws. Plain values
+     * support operator suffixes in the key (e.g. `name LIKE`, `age >`,
+     * `id IN`, `deleted IS`), mirroring upstream coexistence. Raw BSON
+     * operator documents (`['field' => ['$gt' => 1]]`) pass through
      * verbatim as an explicit escape hatch.
      *
-     * @param string $key The condition key, which must be a bare field name.
-     * @param mixed $value The condition value.
+     * @param string $key The condition key, optionally with an operator.
+     * @param mixed $value The condition value or predicate.
      * @return mixed The compiled Mongo filter fragment.
      */
     protected function parseCondition(string $key, mixed $value): mixed
@@ -795,24 +795,56 @@ class QueryBuilder
             return $resolved;
         }
 
+        [, $operator] = self::splitConditionKey($key);
+
         if (is_array($value) && is_string(key($value)) && str_starts_with(key($value), '$')) {
             return $value;
         }
 
-        [, $operator] = self::splitConditionKey($key);
-        if ($operator !== '=') {
-            throw new InvalidArgumentException(sprintf(
-                'Operator-bearing condition key `%s` is no longer supported. '
-                . 'Use the field name as key with a predicate function from Crustum\\Mongo\\Database\\Expression.',
-                $key,
-            ));
-        }
+        switch ($operator) {
+            case '=':
+            case 'eq':
+                if (is_array($value) && $value !== [] && !array_is_list($value)) {
+                    return ['$elemMatch' => $value];
+                }
 
-        if (is_array($value) && $value !== [] && !array_is_list($value)) {
-            return ['$elemMatch' => $value];
-        }
+                return $value;
+            case 'is':
+            default:
+                return $value ?? ['$exists' => false];
+            case '>':
+                return ['$gt' => $value];
+            case '>=':
+                return ['$gte' => $value];
+            case '<':
+                return ['$lt' => $value];
+            case '<=':
+                return ['$lte' => $value];
+            case 'between':
+                if (!is_array($value) || count($value) !== 2) {
+                    throw new InvalidArgumentException('BETWEEN requires an array with exactly 2 values');
+                }
 
-        return $value;
+                return [
+                    '$gte' => $value[0],
+                    '$lte' => $value[1],
+                ];
+            case 'in':
+                return ['$in' => (array)$value];
+            case 'not in':
+                return ['$nin' => (array)$value];
+            case 'like':
+                return ['$regex' => $this->likeToRegex($value)];
+            case 'not like':
+                return ['$not' => ['$regex' => $this->likeToRegex($value)]];
+            case 'regex':
+                return ['$regex' => $value];
+            case 'is not':
+                return $value === null ? ['$exists' => true] : ['$ne' => $value];
+            case '!=':
+            case '<>':
+                return ['$ne' => $value];
+        }
     }
 
     /**
@@ -823,7 +855,7 @@ class QueryBuilder
      *
      * @param \Crustum\Mongo\Database\FunctionsBuilder $func The aggregation functions factory.
      * @param string $path The left-hand field path (e.g. `$$item.highlighted`).
-     * @param string $key The bare condition field.
+     * @param string $key The condition key, optionally with an operator suffix.
      * @param mixed $value The condition value or predicate.
      * @return \Crustum\Mongo\Database\Expression\FunctionExpression
      */
@@ -872,6 +904,17 @@ class QueryBuilder
         $pattern = str_replace(['%', '_'], ['.*', '.'], $pattern);
 
         return "^{$pattern}$";
+    }
+
+    /**
+     * Convert SQL LIKE pattern to MongoDB regex
+     *
+     * @param string $like The LIKE pattern
+     * @return string
+     */
+    protected function likeToRegex(string $like): string
+    {
+        return self::likePatternToRegex($like);
     }
 
     /**

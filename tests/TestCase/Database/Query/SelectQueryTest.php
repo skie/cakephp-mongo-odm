@@ -302,25 +302,6 @@ class SelectQueryTest extends TestCase
     }
 
     /**
-     * Test operator-bearing keys are rejected.
-     *
-     * @return void
-     */
-    public function testSelectWhereOperatorKeyThrows(): void
-    {
-        $query = new SelectQuery($this->connection, 'articles');
-
-        foreach (['age >', 'age <=', 'author_id !=', 'name LIKE', 'id IN', 'deleted IS'] as $key) {
-            try {
-                $query->where([$key => 1]);
-                $this->fail(sprintf('Expected InvalidArgumentException for key `%s`.', $key));
-            } catch (InvalidArgumentException $invalidArgumentException) {
-                $this->assertStringContainsString('no longer supported', $invalidArgumentException->getMessage());
-            }
-        }
-    }
-
-    /**
      * Test an isNull() predicate compiles to a null equality.
      *
      * @return void
@@ -435,6 +416,46 @@ class SelectQueryTest extends TestCase
         $query->where(['age' => comparison('$gte', 18)]);
 
         $this->assertFilter(['age' => ['$gte' => 18]], $query->compile());
+    }
+
+    /**
+     * Test legacy operator keys still compile at query level.
+     *
+     * @return void
+     */
+    public function testWhereLegacyKeysStillWork(): void
+    {
+        $query = new SelectQuery($this->connection, 'articles');
+        $query->where(['age >' => 18, 'name LIKE' => '%foo%', 'deleted IS' => null]);
+
+        $this->assertFilter(
+            ['age' => ['$gt' => 18], 'name' => ['$regex' => '^.*foo.*$'], 'deleted' => ['$exists' => false]],
+            $query->compile(),
+        );
+    }
+
+    /**
+     * Test legacy keys and predicates mix, including inside OR groups.
+     *
+     * @return void
+     */
+    public function testWhereLegacyKeysMixedWithPredicates(): void
+    {
+        $query = new SelectQuery($this->connection, 'articles');
+        $query->where(['age >' => 18, 'status' => equals('active')]);
+
+        $this->assertFilter(
+            ['age' => ['$gt' => 18], 'status' => 'active'],
+            $query->compile(),
+        );
+
+        $query = new SelectQuery($this->connection, 'articles');
+        $query->where(['OR' => [['deleted IS' => null], ['created' => greaterThanOrEquals('2021-01-01')]]]);
+
+        $this->assertFilter(
+            ['$or' => [['deleted' => ['$exists' => false]], ['created' => ['$gte' => '2021-01-01']]]],
+            $query->compile(),
+        );
     }
 
     /**

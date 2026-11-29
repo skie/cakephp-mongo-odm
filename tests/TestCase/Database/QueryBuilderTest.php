@@ -7,10 +7,10 @@ use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Expression\QueryExpression;
 use Crustum\Mongo\Database\FunctionsBuilder;
 use Crustum\Mongo\Database\QueryBuilder;
-use InvalidArgumentException;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use function Crustum\Mongo\Database\Expression\comparison;
 use function Crustum\Mongo\Database\Expression\greaterThan;
 use function Crustum\Mongo\Database\Expression\in;
@@ -167,8 +167,8 @@ class QueryBuilderTest extends TestCase
     }
 
     /**
-     * Test parse compiles like() and comparison('$regex') the same way find filters do,
-     * and rejects operator-bearing keys.
+     * Test parse compiles LIKE and REGEX the same way find filters do,
+     * for both legacy keys and predicate spellings.
      *
      * @return void
      */
@@ -178,21 +178,65 @@ class QueryBuilderTest extends TestCase
 
         $this->assertSame(
             ['title' => ['$regex' => '^Title.*$']],
+            $builder->parse(['title LIKE' => 'Title%']),
+        );
+        $this->assertSame(
+            ['title' => ['$regex' => '^Title #2$']],
+            $builder->parse(['title REGEX' => '^Title #2$']),
+        );
+        $this->assertSame(
+            ['title' => ['$regex' => '^Title.*$']],
             $builder->parse(['title' => like('Title%')]),
         );
         $this->assertSame(
             ['title' => ['$regex' => '^Title #2$']],
             $builder->parse(['title' => comparison('$regex', '^Title #2$')]),
         );
+    }
 
-        foreach (['title LIKE', 'title REGEX', 'age >', 'id IN', 'deleted IS'] as $key) {
-            try {
-                $builder->parse([$key => 'x']);
-                $this->fail(sprintf('Expected InvalidArgumentException for key `%s`.', $key));
-            } catch (InvalidArgumentException $invalidArgumentException) {
-                $this->assertStringContainsString('no longer supported', $invalidArgumentException->getMessage());
-            }
-        }
+    /**
+     * Supplies legacy operator-bearing keys and their BSON shapes.
+     *
+     * Mirrors the upstream operator-key matrix: legacy spelling keeps
+     * working alongside predicates.
+     *
+     * @return array<string, array{array<string, mixed>, array<string, mixed>}>
+     */
+    public static function legacyOperatorKeyProvider(): array
+    {
+        return [
+            'greater than' => [['age >' => 18], ['age' => ['$gt' => 18]]],
+            'greater than or equals' => [['age >=' => 18], ['age' => ['$gte' => 18]]],
+            'less than' => [['age <' => 18], ['age' => ['$lt' => 18]]],
+            'less than or equals' => [['age <=' => 18], ['age' => ['$lte' => 18]]],
+            'not equals' => [['author_id !=' => 1], ['author_id' => ['$ne' => 1]]],
+            'not equals ansi' => [['author_id <>' => 1], ['author_id' => ['$ne' => 1]]],
+            'like' => [['name LIKE' => 'pat%'], ['name' => ['$regex' => '^pat.*$']]],
+            'not like' => [['name NOT LIKE' => 'pat%'], ['name' => ['$not' => ['$regex' => '^pat.*$']]]],
+            'in' => [['id IN' => [1, 2]], ['id' => ['$in' => [1, 2]]]],
+            'not in' => [['id NOT IN' => [1, 2]], ['id' => ['$nin' => [1, 2]]]],
+            'between' => [['age between' => [1, 10]], ['age' => ['$gte' => 1, '$lte' => 10]]],
+            'is null' => [['deleted IS' => null], ['deleted' => ['$exists' => false]]],
+            'is not null' => [['deleted IS NOT' => null], ['deleted' => ['$exists' => true]]],
+            'is not with value' => [['deleted IS NOT' => 5], ['deleted' => ['$ne' => 5]]],
+            'is with value' => [['deleted IS' => 5], ['deleted' => 5]],
+            'regex' => [['title REGEX' => '^Title'], ['title' => ['$regex' => '^Title']]],
+        ];
+    }
+
+    /**
+     * Test legacy operator-bearing keys keep parsing to BSON filters.
+     *
+     * @param array<string, mixed> $conditions The legacy conditions.
+     * @param array<string, mixed> $expected The expected filter.
+     * @return void
+     */
+    #[DataProvider('legacyOperatorKeyProvider')]
+    public function testLegacyOperatorKeys(array $conditions, array $expected): void
+    {
+        $builder = new QueryBuilder();
+
+        $this->assertSame($expected, $builder->parse($conditions));
     }
 
     /**

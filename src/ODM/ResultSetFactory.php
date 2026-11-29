@@ -224,10 +224,10 @@ class ResultSetFactory
     {
         if (!isset(self::$dtoHydrators[$dtoClass])) {
             if (method_exists($dtoClass, 'createFromArray')) {
-                self::$dtoHydrators[$dtoClass] = (static fn(array $row): object => $dtoClass::createFromArray($row, true));
+                self::$dtoHydrators[$dtoClass] = static fn(array $row): object => $dtoClass::createFromArray($row, true);
             } else {
                 $mapper = $this->getDtoMapper();
-                self::$dtoHydrators[$dtoClass] = (fn(array $row): object => $mapper->map($this->normalizeDtoRow($row, $dtoClass), $dtoClass));
+                self::$dtoHydrators[$dtoClass] = fn(array $row): object => $mapper->map($this->normalizeDtoRow($row, $dtoClass), $dtoClass);
             }
         }
 

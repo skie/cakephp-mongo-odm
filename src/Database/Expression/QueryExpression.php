@@ -507,8 +507,9 @@ class QueryExpression extends AbstractExpression implements Countable
      * Predicate values resolve against their field key before storage so
      * compiled output never carries unresolved predicate objects. `$or`
      * -rooted fragments merge as standalone list items; anything else
-     * stays under its field key. Operator-bearing string keys are
-     * rejected — use a predicate function instead.
+     * stays under its field key. Combining an operator in the key with
+     * a predicate value throws; plain operator-bearing keys pass
+     * through for the condition parser to interpret.
      *
      * @param array<int|string, mixed> $conditions Conditions to resolve.
      * @return array<int|string, mixed>
@@ -516,16 +517,6 @@ class QueryExpression extends AbstractExpression implements Countable
     private static function resolvePredicates(array $conditions): array
     {
         foreach ($conditions as $key => $value) {
-            if (is_string($key) && !is_numeric($key) && !self::isBypassKey($key)) {
-                [, $operator] = QueryBuilder::splitConditionKey($key);
-                if ($operator !== '=') {
-                    throw new InvalidArgumentException(sprintf(
-                        'Operator-bearing condition key `%s` is no longer supported. '
-                        . 'Use the field name as key with a predicate function from Crustum\\Mongo\\Database\\Expression.',
-                        $key,
-                    ));
-                }
-            }
             if ($value instanceof Predicate) {
                 if (!is_string($key)) {
                     throw new InvalidArgumentException(
@@ -557,24 +548,6 @@ class QueryExpression extends AbstractExpression implements Countable
         }
 
         return $conditions;
-    }
-
-    /**
-     * Whether a condition key bypasses operator detection.
-     *
-     * Logical group keys (`OR`, `$and`, …) and raw BSON operator keys
-     * (`$or`, `$nor`, …) are structural, not field comparisons.
-     *
-     * @param string $key The condition key.
-     * @return bool
-     */
-    private static function isBypassKey(string $key): bool
-    {
-        if (str_starts_with($key, '$')) {
-            return true;
-        }
-
-        return QueryBuilder::isLogicalKey($key);
     }
 
     /**
