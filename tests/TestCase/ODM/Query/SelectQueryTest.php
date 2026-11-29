@@ -3073,7 +3073,10 @@ class SelectQueryTest extends TestCase
         $this->assertNotSame($copy, $query);
         $copyLoader = $copy->getEagerLoader();
         $loader = $query->getEagerLoader();
-        $this->assertEquals($copyLoader, $loader, 'should be equal');
+        $this->assertSame($loader->getContain(), $copyLoader->getContain());
+        $this->assertSame($loader->getMatching(), $copyLoader->getMatching());
+        // Unlike core, cleanCopy() drops auto fields on the copy by design.
+        $this->assertFalse($copy->isAutoFieldsEnabled());
         $this->assertNotSame($copyLoader, $loader, 'should be clones');
 
         $reflect = new ReflectionProperty($loader, 'matching');

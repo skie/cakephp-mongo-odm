@@ -1139,7 +1139,7 @@ class HasManyTest extends TestCase
 
         $this->assertSame($document, $association->saveAssociated($document));
         $this->assertEquals($value, $document->get('comments'));
-        $this->assertEquals($comments, $association->find());
+        $this->assertEquals($comments->toArray(), $association->find()->toArray());
     }
 
     /**
@@ -1194,7 +1194,7 @@ class HasManyTest extends TestCase
 
         $this->assertSame($document, $association->saveAssociated($document));
         $this->assertEquals($value, $document->get('comments'));
-        $this->assertEquals($comments, $association->find());
+        $this->assertEquals($comments->toArray(), $association->find()->toArray());
     }
 
     /**

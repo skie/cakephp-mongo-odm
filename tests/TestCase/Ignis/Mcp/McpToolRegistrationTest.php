@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Test\TestCase\Ignis\Mcp;
 
 use Cake\Core\Configure;
 use Cake\TestSuite\TestCase;
+use Crustum\Mcp\Server\Tool;
 use Crustum\Mongo\Ignis\Mcp\Tools\MongoDatabaseQuery;
 use Crustum\Mongo\Ignis\Mcp\Tools\MongoDatabaseSchema;
 use Crustum\Mongo\MongoPlugin;
@@ -18,7 +19,7 @@ class McpToolRegistrationTest extends TestCase
 {
     public static function setUpBeforeClass(): void
     {
-        if (!class_exists('Crustum\Mcp\Server\Tool')) {
+        if (!class_exists(Tool::class)) {
             self::markTestSkipped('crustum/mcp not installed');
         }
     }

@@ -70,6 +70,7 @@ class EmbedStrategy implements TranslateStrategyInterface
      * the "translation collection" is the source collection itself.
      *
      * @param \Crustum\Mongo\ODM\BaseCollection $collection Collection instance
+     * @param array<string, mixed> $config Strategy configuration
      */
     public function __construct(BaseCollection $collection, array $config = [])
     {

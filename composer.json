@@ -31,18 +31,16 @@
         "cakephp/mago-rules": "dev-main",
         "crustum/explorator": "2.x-dev",
         "crustum/debug-bar": "2.x-dev",
+        "crustum/ignis": "2.x-dev",
         "crustum/plugin-manifest": "2.x-dev",
         "mockery/mockery": "^1.6.12",
         "phpstan/phpstan": "^2.3",
-        "phpunit/phpunit": "^10.5 || ^11.1 || ^12.5",
+        "phpunit/phpunit": "^13.0|^14.0",
         "rector/rector": "^2.7",
         "brianium/paratest": "^7.20"
     },
     "require-dev-skip": {
-        "crustum/essentia": "^1.0",
-        "crustum/explorator": "^1.0",
-        "crustum/ignis": "^1.0",
-        "crustum/debug-bar": "dev-main"
+        "crustum/essentia": "2.x-dev"
     },
     "autoload": {
         "psr-4": {

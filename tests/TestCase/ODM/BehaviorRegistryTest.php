@@ -5,11 +5,13 @@ namespace Crustum\Mongo\Test\TestCase\ODM;
 
 use BadMethodCallException;
 use Cake\Core\Exception\CakeException;
+use Closure;
 use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\ODM\BehaviorRegistry;
 use Crustum\Mongo\ODM\Exception\MissingBehaviorException;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use ReflectionFunction;
 use TestApp\Model\MongoBehavior\SluggableBehavior;
 use TestPlugin\Model\MongoBehavior\PersisterOneBehavior;
 
@@ -80,7 +82,12 @@ class BehaviorRegistryTest extends TestCase
 
         $sluggable = $this->Behaviors->load('Sluggable');
         $result = $eventManager->listeners('Collection.beforeFind');
-        $this->assertEquals([['callable' => $sluggable->beforeFind(...)]], $result);
+        $this->assertSame([0], array_keys($result));
+        $this->assertSame(['callable'], array_keys($result[0]));
+        $this->assertInstanceOf(Closure::class, $result[0]['callable']);
+        $callback = new ReflectionFunction($result[0]['callable']);
+        $this->assertSame($sluggable, $callback->getClosureThis());
+        $this->assertSame('beforeFind', $callback->getName());
     }
 
     public function testLoadEnabledFalse(): void
@@ -260,10 +267,13 @@ class BehaviorRegistryTest extends TestCase
 
     public function testGetFinder(): void
     {
-        $this->Behaviors->load('Sluggable');
+        $sluggable = $this->Behaviors->load('Sluggable');
 
         $return = $this->Behaviors->getFinder('noSlug');
-        $this->assertEquals($this->Behaviors->get('Sluggable')->findNoSlug(...), $return);
+        $this->assertInstanceOf(Closure::class, $return);
+        $callback = new ReflectionFunction($return);
+        $this->assertSame($sluggable, $callback->getClosureThis());
+        $this->assertSame('findNoSlug', $callback->getName());
     }
 
     public function testGetFinderError(): void

@@ -10,6 +10,7 @@ use Cake\Datasource\SchemaInterface;
 use Cake\TestSuite\TestCase;
 use Crustum\Mcp\Request;
 use Crustum\Mcp\Response;
+use Crustum\Mcp\Server\Tool;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Schema\CollectionSchema;
 use Crustum\Mongo\Database\Schema\Validator;
@@ -32,7 +33,7 @@ class MongoDatabaseSchemaTest extends TestCase
 {
     public static function setUpBeforeClass(): void
     {
-        if (!class_exists('Crustum\Mcp\Server\Tool')) {
+        if (!class_exists(Tool::class)) {
             self::markTestSkipped('crustum/mcp not installed');
         }
     }
