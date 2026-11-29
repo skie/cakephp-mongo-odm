@@ -14,7 +14,7 @@ class TypeNarrowingTest extends TypeInferenceTestCase
      */
     public function testNarrowing(): void
     {
-        foreach (self::gatherAssertTypes(__DIR__ . '/data/Narrowing.php') as $assert) {
+        foreach (self::gatherAssertTypes(__DIR__ . '/Data/Narrowing.php') as $assert) {
             $this->assertFileAsserts(...$assert);
         }
     }
