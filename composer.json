@@ -77,16 +77,16 @@
         "analyse": [
             "@stan"
         ],
-        "cs-check": "phpcs -p --standard=phpcs.xml src/ tests/",
-        "cs-fix": "phpcbf --standard=phpcs.xml src/ tests/",
-        "test": "phpunit",
+        "cs-check": "vendor/bin/phpcs -p --standard=phpcs.xml src/ tests/",
+        "cs-fix": "vendor/bin/phpcbf --standard=phpcs.xml src/ tests/",
+        "test": "vendor/bin/phpunit",
         "test:parallel": "paratest -p4",
-        "test:unit": "phpunit --testsuite=Unit",
-        "test:integration": "phpunit --testsuite=Integration",
+        "test:unit": "vendor/bin/phpunit --testsuite=Unit",
+        "test:integration": "vendor/bin/phpunit --testsuite=Integration",
         "rector-check": "vendor/bin/rector process --dry-run",
         "rector-fix": "vendor/bin/rector process",
-        "stan": "phpstan analyse src/",
-        "stan-baseline": "phpstan analyse --generate-baseline",
+        "stan": "vendor/bin/phpstan analyse src/",
+        "stan-baseline": "vendor/bin/phpstan analyse --generate-baseline",
         "structarmed": "vendor/bin/structarmed analyze src"
     },
     "extra": {
