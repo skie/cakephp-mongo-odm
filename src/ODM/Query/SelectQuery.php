@@ -722,6 +722,7 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
             $builder->getGroup() !== [] ||
             $builder->getHaving() !== [] ||
             $builder->getDistinct() !== [] ||
+            $builder->getPipeline() !== [] ||
             $this->getEagerLoader()->hasInPipelineLoads()
         );
 
@@ -1022,6 +1023,33 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
         $this->dirty();
 
         return $this;
+    }
+
+    /**
+     * Rejects eager-loaded associations on a correlated subquery.
+     *
+     * `contain()` / `matching()` stages attach when the subquery itself is
+     * compiled or executed, which never happens for a semi-join subquery —
+     * the stages would be silently dropped. The explicit `join()` facade
+     * (leading `$lookup` / `$unwind` / `$match` stages) is the supported
+     * spelling instead.
+     *
+     * @param \Crustum\Mongo\Database\Query\SelectQuery $sub Correlated subquery.
+     * @return void
+     */
+    protected function assertSemiJoinable(DatabaseSelectQuery $sub): void
+    {
+        parent::assertSemiJoinable($sub);
+
+        if (
+            $sub instanceof SelectQuery
+            && ($sub->getEagerLoader()->getContain() !== [] || $sub->getEagerLoader()->getMatching() !== [])
+        ) {
+            throw new InvalidArgumentException(
+                'Correlated subquery must not use contain()/matching(); express the join ' .
+                'with join() or filter the junction collection directly.',
+            );
+        }
     }
 
     /**

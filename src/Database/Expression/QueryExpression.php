@@ -148,12 +148,31 @@ class QueryExpression extends AbstractExpression implements Countable
      * Compiles to `$expr` (`{$expr: {$eq: ['$leftField', '$rightField']}}`),
      * the Mongo analog of cake's `equalFields` for SQL join conditions.
      *
-     * @param string $leftField The left field name.
-     * @param string $rightField The right field name.
+     * Exactly one side may be an `outerRef()` marker: the marker is the
+     * outer row, the plain side is the inner field. That form stores the
+     * canonical correlated shape (`[$innerField => $outerRef]`), the same
+     * shape the array spelling (`['author_id' => outerRef('_id')]`)
+     * produces, so both spellings compile through one path.
+     *
+     * @param \Crustum\Mongo\Database\Expression\OuterRef|string $leftField The left field name or outer reference.
+     * @param \Crustum\Mongo\Database\Expression\OuterRef|string $rightField The right field name or outer reference.
      * @return $this
      */
-    public function equalFields(string $leftField, string $rightField): static
+    public function equalFields(string|OuterRef $leftField, string|OuterRef $rightField): static
     {
+        if ($leftField instanceof OuterRef && $rightField instanceof OuterRef) {
+            throw new InvalidArgumentException(
+                'equalFields() accepts at most one outerRef() side; the other side must be an inner field name.',
+            );
+        }
+
+        if ($leftField instanceof OuterRef || $rightField instanceof OuterRef) {
+            $outer = $leftField instanceof OuterRef ? $leftField : $rightField;
+            $inner = $leftField instanceof OuterRef ? $rightField : $leftField;
+
+            return $this->add([$inner => $outer]);
+        }
+
         return $this->add(new ComparisonExpression(
             new IdentifierExpression($leftField),
             new IdentifierExpression($rightField),

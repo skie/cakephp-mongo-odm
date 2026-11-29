@@ -84,7 +84,8 @@ class InExpression extends AbstractExpression
     {
         if (!is_array($this->values)) {
             throw new InvalidArgumentException(
-                'IN conditions require a value list. Resolve sub-finds to lists before use.',
+                'IN conditions require a value list. Resolve sub-finds to lists before use, ' .
+                'or scope the subquery with whereExists()/whereInQuery() for a server-side semi-join.',
             );
         }
 

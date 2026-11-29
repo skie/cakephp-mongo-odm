@@ -11,6 +11,7 @@ use Crustum\Mongo\Database\Driver\MongoDriver;
 use Crustum\Mongo\Database\Expression\MongoExpressionInterface;
 use Crustum\Mongo\Database\Expression\OrderByExpression;
 use Crustum\Mongo\Database\Expression\OrderClauseExpression;
+use Crustum\Mongo\Database\Expression\OuterRef;
 use Crustum\Mongo\Database\Expression\Predicate;
 use Crustum\Mongo\Database\QueryBuilder as ExpressionBuilder;
 use Crustum\Mongo\Database\Type\TypeFactory;
@@ -754,11 +755,62 @@ class QueryCompiler
      */
     public function compile(): array
     {
+        $this->assertNoUnresolvedOuterRefs();
+
         if ($this->pipeline !== [] || $this->group !== [] || $this->having !== [] || $this->distinct !== [] || $this->hasComputedProjection()) {
             return $this->compileAggregate();
         }
 
         return $this->compileFind();
+    }
+
+    /**
+     * Rejects compiled filters carrying unresolved `outerRef()` markers.
+     *
+     * Markers are only meaningful inside a `whereExists()` /
+     * `whereNotExists()` / `whereInQuery()` / `whereNotInQuery()` subquery,
+     * where the outer query resolves them to `$lookup` `let` variables.
+     * Compiling or executing such a subquery standalone throws here instead
+     * of degrading into an unencodable fragment downstream.
+     *
+     * @return void
+     * @throws \InvalidArgumentException When the filter holds an `OuterRef`.
+     */
+    protected function assertNoUnresolvedOuterRefs(): void
+    {
+        if (self::containsOuterRef($this->filter)) {
+            throw new InvalidArgumentException(
+                'Unresolved outerRef() in query filter. outerRef() markers are only valid ' .
+                'inside a whereExists()/whereNotExists()/whereInQuery()/whereNotInQuery() subquery.',
+            );
+        }
+    }
+
+    /**
+     * Checks whether a compiled filter fragment holds an `OuterRef` marker.
+     *
+     * @param mixed $node The fragment to scan.
+     * @return bool Whether an `OuterRef` marker was found.
+     */
+    public static function containsOuterRef(mixed $node): bool
+    {
+        if ($node instanceof OuterRef) {
+            return true;
+        }
+
+        if (is_array($node)) {
+            foreach ($node as $value) {
+                if (self::containsOuterRef($value)) {
+                    return true;
+                }
+            }
+        }
+
+        if ($node instanceof MongoExpressionInterface) {
+            return self::containsOuterRef($node->getConditions());
+        }
+
+        return false;
     }
 
     /**
@@ -1100,6 +1152,18 @@ class QueryCompiler
     protected function castConditions(array $conditions, array $types): array
     {
         foreach ($conditions as $key => $value) {
+            if ($value instanceof Query) {
+                throw new InvalidArgumentException(
+                    'Query objects cannot be used as where() values. Scope the subquery with ' .
+                    'whereExists()/whereInQuery() for a server-side semi-join, or execute it ' .
+                    'and pass a value list via whereInList().',
+                );
+            }
+
+            if ($value instanceof OuterRef) {
+                continue;
+            }
+
             if ($value instanceof Predicate && is_string($key)) {
                 [$field, $operator] = ExpressionBuilder::splitConditionKey($key);
                 if ($operator !== '=') {
@@ -1171,6 +1235,10 @@ class QueryCompiler
      */
     protected function castValue(mixed $value, string $type): mixed
     {
+        if ($value instanceof OuterRef) {
+            return $value;
+        }
+
         if (!$this->driver instanceof MongoDriver) {
             return $value;
         }

@@ -1262,6 +1262,94 @@ query matches the database. The SQL `['field' => $list, ['field' => 'integer[]']
 type-suffix form has no analog — an unmarked list value is treated as an
 exact-array match, not `$in`.
 
+### Correlated EXISTS / IN Filters
+
+A subquery object is never a valid `where()` value: `where(['author_id' => $sub])`
+throws and names the explicit API. Pick one of the three patterns:
+
+- **Same database, filter without an association** — `whereExists()` /
+  `whereNotExists()` (general) or `whereInQuery()` / `whereNotInQuery()`
+  (single-equality alias: exactly one `outerRef()` equality, no extra
+  conditions). The subquery is scoped fully before the call;
+  the correlation is an `outerRef()` marker inside its filter, so there is
+  no direction to flip: the marker is always the outer row, the key is
+  always the inner field:
+
+```php
+use function Crustum\Mongo\Database\Expression\outerRef;
+
+$sub = $orders->find()
+    ->where(['status' => 'active'])
+    ->where(['author_id' => outerRef('_id')]);
+
+$authors->find()->whereExists($sub);
+$authors->find()->whereNotExists($sub);
+```
+
+```php
+// IN spelling needs the single-equality shape.
+$sub = $orders->find()->where(['author_id' => outerRef('_id')]);
+
+$authors->find()->whereInQuery($sub);
+$authors->find()->whereNotInQuery($sub);
+```
+
+```php
+// Fluent spelling of the same correlation.
+$sub = $orders->find()->where(
+    fn($exp) => $exp
+        ->equalFields('author_id', outerRef('_id'))
+        ->equals('status', 'active'),
+);
+$authors->find()->whereExists($sub);
+```
+
+Both compile to a `$lookup` semi-join (`let` + pipeline capped with
+`$limit: 1`, `$match` on a non-empty temp, `$unset` of the temp): no
+`$unwind`, no fan-out, no duplicates, nothing added to the result.
+Compound keys are multiple markers ANDed in one `$expr`; operator
+correlations (`['stock >' => outerRef('min_stock')]`) work the same way.
+The subquery holds `where()` conditions plus an optional leading `join()`
+run (see the junction case below) — `limit`/`skip`/`sort`, projections,
+grouping, later pipeline stages (including nested semi-joins) and
+`contain()`/`matching()` on the subquery throw loudly instead of being
+silently dropped, as does a subquery with no `outerRef()` at all.
+The semi-join runs inside the outer aggregate: same transaction, same
+connection, same database.
+
+Correlated filters compose with associations on the **outer** query:
+`matching()` / `contain()` / `join()` stages simply run alongside the
+semi-join triple in the same pipeline:
+
+```php
+$withComments = $comments->find()->where(['article_id' => outerRef('_id')]);
+
+$articles->find()
+    ->matching('Authors')
+    ->whereExists($withComments);
+```
+
+- **Small sets or cross-connection** — execute the inner find in userland
+  (`pluck()` the keys) and pass a plain list to `whereInList()`. This is
+  also the named alternative when the same-database guard throws.
+- **Declared association** — keep `matching()` / `innerJoinWith()` /
+  `leftJoinWith()`; they own the association path (including junction hops
+  for `BelongsToMany`, which one `$lookup` cannot reach). Exception: when
+  `matching()` duplicates are the problem, filter the junction through a
+  joined `whereExists()` subquery instead — the semi-join caps the inner
+  pipeline with `$limit: 1`, so to-many links never fan out:
+
+```php
+$sub = $tags->find()
+    ->join(['jt' => 'authors_tags'], fn($q) => $q->where(
+        fn($exp) => $exp->equalFields('tags._id', 'jt.tag_id'),
+    ))
+    ->where(['name' => 'tag2'])
+    ->where(['jt.author_id' => outerRef('_id')]);
+
+$authors->find()->whereExists($sub);
+```
+
 ### Automatic IS NULL Creation
 
 When a condition value is expected to be `null` or any other value, you can
