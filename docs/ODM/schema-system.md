@@ -204,9 +204,7 @@ the schema feeds directly into `TypeFactory::build()`.
 
 `class` Crustum\\Mongo\\Database\\Schema\\**SchemaManager**
 
-There is no SQL `CREATE TABLE`/`DROP TABLE`. DDL is performed by the
-`SchemaManager`, which wraps the MongoDB driver's collection/index/validator
-operations in a Cake-friendly surface:
+DDL is performed by the `SchemaManager`, which wraps the MongoDB driver's collection/index/validator operations in a Cake-friendly surface:
 
 ```php
 use Crustum\Mongo\Database\Schema\SchemaManager;

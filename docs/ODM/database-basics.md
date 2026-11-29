@@ -42,10 +42,12 @@ Select queries are built with the query builder. Nothing is sent to MongoDB
 until the query is executed or iterated:
 
 ```php
+use function Crustum\Mongo\Database\Expression\greaterThan;
+
 $results = $connection
     ->selectQuery()
     ->from('articles')
-    ->where(['created >' => new DateTime('1 day ago')], ['created' => 'datetime'])
+    ->where(['created' => greaterThan(new DateTime('1 day ago'))], ['created' => 'datetime'])
     ->orderBy(['title' => 'DESC'])
     ->execute();
 
@@ -60,11 +62,12 @@ through the type map before reaching Mongo, so a `DateTimeInterface` becomes a
 
 ```php
 use DateTime;
+use function Crustum\Mongo\Database\Expression\greaterThan;
 
 $results = $connection
     ->selectQuery()
     ->from('articles')
-    ->where(['created >' => new DateTime('1 day ago')], ['created' => 'datetime'])
+    ->where(['created' => greaterThan(new DateTime('1 day ago'))], ['created' => 'datetime'])
     ->all();
 ```
 
@@ -286,10 +289,6 @@ as follows:
 
 - `read` / `write`: Role sub-configurations (see
   [Read and Write Connections](#read-and-write-connections)).
-
-There is no `persistent`, `encoding`, `timezone`, `quoteIdentifiers`, `flags`,
-`init`, `schema`, or `unix_socket` — those are SQL-driver concepts and do not
-apply to MongoDB.
 
 At this point, you might want to take a look at the
 [CakePHP Conventions](../intro/conventions). The correct naming for your
@@ -719,7 +718,7 @@ We then have two ways to use our datatype in our models.
 1. The first path is to point a schema field at the new type so the database
    layer automatically converts the data when creating queries. Because MongoDB
    has no SQL DDL (no `CREATE TABLE`), there is no `ColumnSchemaAwareInterface`
-   generating SQL column definitions; instead the field type is declared on the
+   generating SQL column definitions. Instead the field type is declared on the
    collection schema (see the [schema system](schema-system.md)):
    ```php
    $schema->addField('mutation', ['type' => 'point_mutation']);

@@ -29,8 +29,9 @@ When building a document with validation enabled the following occurs:
 
 1. The validator object is created.
 2. The `collection` and `default` validation provider are attached.
-3. The named validation method is invoked. For example `validationDefault`.
-4. The `Collection.buildValidator` event will be triggered.
+3. The `Collection.buildValidator` event is triggered, allowing behaviors and
+   other listeners to register validation providers.
+4. The named validation method is invoked. For example `validationDefault`.
 5. Request data will be validated.
 6. Request data will be type-cast into types that match the field types.
 7. Errors will be set into the document.
@@ -195,8 +196,10 @@ contain the validation rules declared in the `default` set.
 Validation rules can use functions defined on any known providers. By default
 Crustum sets up a few providers:
 
-1. Methods on the collection class or its behaviors are available on the
-    `collection` provider.
+1. Methods on the collection class are available on the `collection` provider.
+   Methods provided by behaviors are available on this provider as well, but
+   only when the behavior is attached with the `implementedMethods`
+   configuration enabled, see [Calling behavior methods](../ODM/behaviors#calling-behavior-methods).
 2. The core `Cake\Validation\Validation` class is setup as the `default`
     provider.
 

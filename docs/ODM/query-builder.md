@@ -7,10 +7,14 @@ and running queries. By composing queries together, you can create advanced
 queries using unions and subqueries with ease.
 
 Underneath the covers, the query builder compiles to a **MongoDB aggregation
-pipeline** (or a find filter) — there is no SQL string building, so the classic
-SQL-injection class does not exist here. The injection surface moves to field
+pipeline** (or a find filter). The injection surface moves to field
 paths and operator/function names, see
 [Injection Prevention](#sql-injection-prevention).
+
+For comparisons in condition arrays, you can import the predicate functions from
+`Crustum\Mongo\Database\Expression` with `use function`. The array key supplies
+the field, and the predicate supplies the operator and values. See
+[Predicate Functions](#predicate-functions) for the available functions.
 
 ## The SelectQuery Object
 
@@ -94,9 +98,11 @@ You can execute a query directly without having to use `foreach` on it.
 The easiest way is to either call the `all()` or `toList()` methods:
 
 ```php
+use function Crustum\Mongo\Database\Expression\greaterThan;
+
 $resultsIteratorObject = $articles
     ->find()
-    ->where(['_id >' => '000000000000000000000001'])
+    ->where(['_id' => greaterThan('000000000000000000000001')])
     ->all();
 
 foreach ($resultsIteratorObject as $article) {
@@ -105,7 +111,7 @@ foreach ($resultsIteratorObject as $article) {
 
 $resultsArray = $articles
     ->find()
-    ->where(['_id >' => '000000000000000000000001'])
+    ->where(['_id' => greaterThan('000000000000000000000001')])
     ->all()
     ->toList();
 
@@ -176,13 +182,15 @@ improve your skills in efficiently traversing the results. The ResultSet
 collection interface:
 
 ```php
+use function Crustum\Mongo\Database\Expression\greaterThan;
+
 // Use the combine() method from the collections library
 // This is equivalent to find('list')
 $keyValueList = $articles->find()->all()->combine('_id', 'title');
 
 // An advanced example
 $results = $articles->find()
-    ->where(['_id >' => '000000000000000000000001'])
+    ->where(['_id' => greaterThan('000000000000000000000001')])
     ->orderBy(['title' => 'DESC'])
     ->all()
     ->map(function ($row) {
@@ -273,7 +281,7 @@ anonymous function will receive an instance of
 ```php
 $query = $articles->find();
 $query->where(function (QueryExpression $exp, SelectQuery $q) {
-    return $exp->eq('published', true);
+    return $exp->equals('published', true);
 });
 ```
 
@@ -492,13 +500,15 @@ When using aggregate functions like `count` and `sum` you may want to use
 `group by` and `having` clauses:
 
 ```php
+use function Crustum\Mongo\Database\Expression\greaterThan;
+
 $query = $articles->find();
 $query->select([
     'count' => $query->func()->count(),
     'published_date' => $query->func()->datePart('year', $query->identifier('created')),
 ])
 ->groupBy('published_date')
-->having(['count >' => 3]);
+->having(['count' => greaterThan(3)]);
 ```
 
 `groupBy()` compiles to the `$group` stage's `_id`, and `having()` filters the
@@ -827,6 +837,126 @@ The above would generate a filter like:
 ]
 ```
 
+### Predicate Functions
+
+Use the functions in `Crustum\Mongo\Database\Expression` to build comparisons
+in condition arrays. Plain values still create equality conditions:
+
+```php
+use function Crustum\Mongo\Database\Expression\{between, greaterThan, lessThan, like};
+
+$query = $articles->find()->where([
+    'published' => true,
+    'view_count' => greaterThan(1000),
+    'price' => lessThan(50),
+    'title' => like('%cake%'),
+]);
+```
+
+This generates a filter equivalent to:
+
+```php
+[
+    'published' => true,
+    'view_count' => ['$gt' => 1000],
+    'price' => ['$lt' => 50],
+    'title' => ['$regex' => '^.*cake.*$'],
+]
+```
+
+`LIKE` patterns (`%`, `_`) are converted to MongoDB regex on resolve.
+Pass a value list to `in()` / `notIn()` — resolve sub-finds to lists first,
+expressions are rejected with a clear error.
+
+Operators in condition-array keys, such as `'view_count >'` or `'title LIKE'`,
+remain supported. You can mix both styles:
+
+```php
+use function Crustum\Mongo\Database\Expression\greaterThan;
+
+$query = $articles->find()->where([
+    'view_count' => greaterThan(1000),
+    'title LIKE' => '%cake%',
+]);
+```
+
+When the value is a predicate, the key must contain only the field. Combining
+an operator in the key with a predicate, such as
+`['view_count >' => greaterThan(1000)]`, raises an `InvalidArgumentException`.
+
+The following predicate functions are available:
+
+| Function | Comparison |
+| --- | --- |
+| `equals($value)` | `=`, or `IS NULL` when the value is `null` |
+| `notEquals($value)` | `!=`, or `IS NOT NULL` when the value is `null` |
+| `greaterThan($value)` | `>` (`$gt`) |
+| `greaterThanOrEquals($value)` | `>=` (`$gte`) |
+| `lessThan($value)` | `<` (`$lt`) |
+| `lessThanOrEquals($value)` | `<=` (`$lte`) |
+| `like($value)` | `LIKE` (`$regex`, `%`/`_` wildcards) |
+| `notLike($value)` | `NOT LIKE` |
+| `in($values)` | `$in`, accepting a list of values |
+| `notIn($values)` | `$nin`, accepting a list of values |
+| `inOrNull($values)` | `$in (...) OR field IS NULL` |
+| `notInOrNull($values)` | `NOT IN (...) OR field IS NULL` |
+| `between($from, $to)` | Inclusive `$gte`/`$lte` |
+| `notBetween($from, $to)` | `NOT BETWEEN` |
+| `isNull()` | `IS NULL` |
+| `isNotNull()` | `IS NOT NULL` |
+| `isDistinctFrom($value)` | Null-safe inequality |
+| `isNotDistinctFrom($value)` | Null-safe equality |
+| `comparison($operator, $value)` | A custom, trusted BSON operator (for example `$gt`) |
+
+Predicates work wherever the query builder accepts condition arrays, including
+`where()`, `having()`, join conditions, and `case()->when()`. They must be
+assigned to field keys, rather than passed as numeric array entries or directly
+as the value of `AND`, `OR`, or `NOT`.
+
+Use nested arrays to combine predicates with boolean operators. If you need more
+than one condition on the same field, put each condition in its own array to
+avoid PHP overwriting duplicate keys:
+
+```php
+use function Crustum\Mongo\Database\Expression\{greaterThan, isNull, lessThan, like};
+
+$query = $articles->find()->where([
+    'OR' => [
+        ['title' => like('%cake%')],
+        ['published_at' => isNull()],
+    ],
+    'AND' => [
+        ['view_count' => greaterThan(100)],
+        ['view_count' => lessThan(1000)],
+    ],
+    'NOT' => ['archived' => true],
+]);
+```
+
+Predicates infer binding types from the surrounding query's type map, including
+field types from the collection schema. Every function except `isNull()` and
+`isNotNull()` accepts an optional `type` argument to override the inferred type.
+With array types such as `integer[]`, `equals()` produces `$in` and
+`notEquals()` produces `$nin`.
+
+Each function returns an immutable `Crustum\Mongo\Database\Expression\Predicate`.
+Its field and binding type are resolved independently each time it is used, so you
+can reuse a predicate across fields and queries.
+
+For a database-specific operator without a dedicated function, use
+`comparison()` with a trusted BSON operator:
+
+```php
+use function Crustum\Mongo\Database\Expression\comparison;
+
+$query = $articles->find()->where(['view_count' => comparison('$gt', 1000)]);
+```
+
+Only values are bound. Field expressions and the operator passed to
+`comparison()` are query structure and must never come from untrusted input.
+
+### Building Conditions with Expressions
+
 If you'd prefer to avoid deeply nested arrays, you can use the callback form of
 `where()` to build your queries. The callback accepts a QueryExpression which
 allows you to use the expression builder interface to build more complex
@@ -882,10 +1012,10 @@ The `QueryExpression` passed to the callback function defaults to `$and`:
 $query = $articles->find()
     ->where(function (QueryExpression $exp) {
         return $exp
-            ->eq('author_id', '000000000000000000000002')
-            ->eq('published', true)
-            ->notEq('spam', true)
-            ->gt('view_count', 10);
+            ->equals('author_id', '000000000000000000000002')
+            ->equals('published', true)
+            ->notEquals('spam', true)
+            ->greaterThan('view_count', 10);
     });
 ```
 
@@ -911,12 +1041,12 @@ following:
 $query = $articles->find()
     ->where(function (QueryExpression $exp) {
         $orConditions = $exp->or(['author_id' => '000000000000000000000002'])
-            ->eq('author_id', '000000000000000000000005');
+            ->equals('author_id', '000000000000000000000005');
 
         return $exp
             ->add($orConditions)
-            ->eq('published', true)
-            ->gte('view_count', 10);
+            ->equals('published', true)
+            ->greaterThanOrEquals('view_count', 10);
     });
 ```
 
@@ -927,13 +1057,13 @@ expression object as a parameter if you want to separate the method chaining:
 $query = $articles->find()
     ->where(function (QueryExpression $exp) {
         $orConditions = $exp->or(function (QueryExpression $or) {
-            return $or->eq('author_id', '000000000000000000000002')
-                ->eq('author_id', '000000000000000000000005');
+            return $or->equals('author_id', '000000000000000000000002')
+                ->equals('author_id', '000000000000000000000005');
         });
 
         return $exp
             ->not($orConditions)
-            ->lte('view_count', 10);
+            ->lessThanOrEquals('view_count', 10);
     });
 ```
 
@@ -943,11 +1073,11 @@ You can negate sub-expressions using `not()`:
 $query = $articles->find()
     ->where(function (QueryExpression $exp) {
         $orConditions = $exp->or(['author_id' => '000000000000000000000002'])
-            ->eq('author_id', '000000000000000000000005');
+            ->equals('author_id', '000000000000000000000005');
 
         return $exp
             ->not($orConditions)
-            ->lte('view_count', 10);
+            ->lessThanOrEquals('view_count', 10);
     });
 ```
 
@@ -970,21 +1100,21 @@ Which will generate a filter similar to:
 When using the expression objects you can use the following methods to create
 conditions:
 
-- `eq()` Creates an equality condition:
+- `equals()` Creates an equality condition:
 
   ```php
   $query = $cities->find()
       ->where(function (QueryExpression $exp, SelectQuery $q) {
-          return $exp->eq('population', 10000);
+          return $exp->equals('population', 10000);
       });
   ```
 
-- `notEq()` Creates an inequality condition:
+- `notEquals()` Creates an inequality condition:
 
   ```php
   $query = $cities->find()
       ->where(function (QueryExpression $exp, SelectQuery $q) {
-          return $exp->notEq('population', 10000);
+          return $exp->notEquals('population', 10000);
       });
   ```
 
@@ -1038,39 +1168,39 @@ conditions:
       });
   ```
 
-- `gt()` Create a `$gt` condition:
+- `greaterThan()` Create a `$gt` condition:
 
   ```php
   $query = $cities->find()
       ->where(function (QueryExpression $exp, SelectQuery $q) {
-          return $exp->gt('population', 10000);
+          return $exp->greaterThan('population', 10000);
       });
   ```
 
-- `gte()` Create a `$gte` condition:
+- `greaterThanOrEquals()` Create a `$gte` condition:
 
   ```php
   $query = $cities->find()
       ->where(function (QueryExpression $exp, SelectQuery $q) {
-          return $exp->gte('population', 10000);
+          return $exp->greaterThanOrEquals('population', 10000);
       });
   ```
 
-- `lt()` Create a `$lt` condition:
+- `lessThan()` Create a `$lt` condition:
 
   ```php
   $query = $cities->find()
       ->where(function (QueryExpression $exp, SelectQuery $q) {
-          return $exp->lt('population', 10000);
+          return $exp->lessThan('population', 10000);
       });
   ```
 
-- `lte()` Create a `$lte` condition:
+- `lessThanOrEquals()` Create a `$lte` condition:
 
   ```php
   $query = $cities->find()
       ->where(function (QueryExpression $exp, SelectQuery $q) {
-          return $exp->lte('population', 10000);
+          return $exp->lessThanOrEquals('population', 10000);
       });
   ```
 
@@ -1174,29 +1304,25 @@ $query->select([
         'year' => $query->func()->datePart('year', $query->identifier('created')),
     ])
     ->where(function ($exp, $query) {
-        return $exp->gt('population', 100000);
+        return $exp->greaterThan('population', 100000);
     });
 ```
 
 You can use `identifier()` in comparisons to aggregations too:
 
 ```php
+use function Crustum\Mongo\Database\Expression\greaterThanOrEquals;
+
 $query = $this->Orders->find();
 $query->select(['Customers.customer_name', 'total_orders' => $query->func()->count()])
     ->contain('Customers')
     ->groupBy(['Customers.customer_name'])
-    ->having(['total_orders >=' => $query->identifier('Customers.minimum_order_count')]);
+    ->having(['total_orders' => greaterThanOrEquals($query->identifier('Customers.minimum_order_count'))]);
 ```
 
 > [!WARNING]
 > Identifier expressions should never have untrusted data passed into them —
 > they are field paths in the compiled pipeline.
-
-### Collation
-
-Collation in Mongo is a collection/server-level setting, not a per-comparison
-feature. There is no per-expression collation on identifiers — the SQL
-`name COLLATE ...` construct has no analog here.
 
 ### Automatically Creating IN Clauses
 
@@ -1213,6 +1339,16 @@ $query = $articles->find()
 // Or whereInList().
 $query = $articles->find()
     ->whereInList('_id', $ids);
+```
+
+When you already have a list of values, use the `in()` or `notIn()` predicates
+directly:
+
+```php
+use function Crustum\Mongo\Database\Expression\in;
+
+$query = $articles->find()
+    ->where(['_id' => in($ids)]);
 ```
 
 Hex `_id` strings in the value list are converted to `ObjectId` values so the
@@ -1310,34 +1446,41 @@ $authors->find()->whereExists($sub);
 
 ### Automatic IS NULL Creation
 
-When a condition value is expected to be `null` or any other value, you can
-use the `IS` operator to automatically create the correct expression:
+When a condition value can be `null` or a non-null value, use `equals()` to
+automatically create the correct expression:
 
 ```php
+use function Crustum\Mongo\Database\Expression\equals;
+
 $query = $categories->find()
-    ->where(['parent_id IS' => $parentId]);
+    ->where(['parent_id' => equals($parentId)]);
 ```
 
 The above will generate `parent_id = :value` or `parent_id: {$exists: false}`
-depending on the type of `$parentId`.
+depending on whether `$parentId` is `null`. Use `isNull()` for an unconditional
+null check. You can also use an explicit `IS` operator, such as
+`['parent_id IS' => $parentId]`.
 
 ### Automatic IS NOT NULL Creation
 
-When a condition value is expected not to be `null` or any other value, you
-can use the `IS NOT` operator to automatically create the correct expression:
+Use `notEquals()` to compare against a value that can be `null`:
 
 ```php
+use function Crustum\Mongo\Database\Expression\notEquals;
+
 $query = $categories->find()
-    ->where(['parent_id IS NOT' => $parentId]);
+    ->where(['parent_id' => notEquals($parentId)]);
 ```
 
 The above will generate `parent_id != :value` or `parent_id: {$exists: true}`
-depending on the type of `$parentId`.
+depending on whether `$parentId` is `null`. Use `isNotNull()` for an
+unconditional non-null check. You can also use an explicit `IS NOT` operator,
+such as `['parent_id IS NOT' => $parentId]`.
 
 ### Raw Expressions
 
-There is no raw SQL in ODM — expressions are built from typed values and
-operators only. Field-to-field comparisons use `equalFields()`, conditional
+Expressions are built from typed values and operators only.
+Field-to-field comparisons use `equalFields()`, conditional
 values use `func()->cond()`. Building a raw pipeline fragment is only possible
 through the Database-layer `AggregationBuilder` / `RawStage` escape hatch (see
 `docs/reference/50-aggregation-builder-comparison-proposals.md`).
@@ -1432,8 +1575,7 @@ Optimizer hints are an SQL database feature and are not applicable to MongoDB.
 
 ### Getting the Driver
 
-There is no `getDriver()` on the query — the Mongo driver is the server client
-exposed through the `Connection` object (see
+The Mongo driver is the server client exposed through the `Connection` object (see
 [Database basics](../ODM/Database-basics#connections)).
 
 ## Getting Results
