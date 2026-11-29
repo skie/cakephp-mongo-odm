@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Database\Expression;
 
+use Crustum\Mongo\Database\Enum\PredicateOperation;
 use Crustum\Mongo\Database\QueryBuilder;
 use InvalidArgumentException;
 
@@ -26,7 +27,7 @@ final readonly class Predicate
     /**
      * Creates a reusable description of a supported predicate operation.
      *
-     * @param \Crustum\Mongo\Database\Expression\PredicateOperation $operation The predicate operation, rather than a raw operator.
+     * @param \Crustum\Mongo\Database\Enum\PredicateOperation $operation The predicate operation, rather than a raw operator.
      * @param array<mixed> $values The operands supplied to the operation.
      * @param string|null $type An explicit binding type, overriding the inferred type.
      */
@@ -149,7 +150,7 @@ final readonly class Predicate
      *
      * @param \Crustum\Mongo\Database\Expression\QueryExpression $builder The expression builder.
      * @param string $field The field the predicate applies to.
-     * @param \Crustum\Mongo\Database\Expression\PredicateOperation $operation The LIKE-family operation.
+     * @param \Crustum\Mongo\Database\Enum\PredicateOperation $operation The LIKE-family operation.
      * @param mixed $value The SQL pattern value.
      * @return \Crustum\Mongo\Database\Expression\QueryExpression
      */

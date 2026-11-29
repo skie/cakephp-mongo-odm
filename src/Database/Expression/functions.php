@@ -18,6 +18,8 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Database\Expression;
 
+use Crustum\Mongo\Database\Enum\PredicateOperation;
+
 /**
  * Creates an equality predicate, using IS NULL when the value is null.
  *

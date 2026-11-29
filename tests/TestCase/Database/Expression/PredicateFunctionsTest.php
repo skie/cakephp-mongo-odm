@@ -4,8 +4,8 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\Database\Expression;
 
 use Cake\TestSuite\TestCase;
+use Crustum\Mongo\Database\Enum\PredicateOperation;
 use Crustum\Mongo\Database\Expression\Predicate;
-use Crustum\Mongo\Database\Expression\PredicateOperation;
 use Crustum\Mongo\Database\Expression\QueryExpression;
 use Error;
 use InvalidArgumentException;
