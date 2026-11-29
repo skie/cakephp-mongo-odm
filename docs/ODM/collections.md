@@ -273,8 +273,10 @@ will be copied onto the root query.
 
 `method` Crustum\Mongo\ODM\BaseCollection::**buildValidator**(EventInterface $event, Validator $validator, $name): void
 
-The `Collection.buildValidator` event is fired when `$name` validator is
-created. Behaviors can use this hook to add in validation methods.
+The `Collection.buildValidator` event is fired when the `$name` validator is created,
+before the collection's `validationDefault()` or other named validation method runs.
+Behaviors and other listeners can register providers here so that their rules
+are available when the validation method calls `Validator::add()`.
 
 ### buildRules
 

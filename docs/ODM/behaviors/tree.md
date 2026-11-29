@@ -69,6 +69,12 @@ $categories = FactoryLocator::get('Collection')->get('Categories');
 $categories->getBehavior('Tree')->recover();
 ```
 
+> [!NOTE]
+> `recover()` is a method provided by the `TreeBehavior`. Behavior methods are
+> only callable on the collection instance when the behavior has been attached
+> with the `implementedMethods` configuration enabled, see
+> [Calling behavior methods](../ODM/behaviors#calling-behavior-methods).
+
 You can verify it works by getting any document from the collection and asking
 for the count of descendants it has:
 
@@ -92,9 +98,11 @@ foreach ($descendants as $category) {
 If you need to pass conditions you do so as per normal:
 
 ```php
+use function Crustum\Mongo\Database\Expression\like;
+
 $descendants = $categories
     ->find('children', for: '000000000000000000000001')
-    ->where(['name LIKE' => '%Foo%'])
+    ->where(['name' => like('%Foo%')])
     ->all();
 
 foreach ($descendants as $category) {

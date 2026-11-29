@@ -155,17 +155,10 @@ Public methods on behaviors can be called as normal methods:
 $articles->getBehavior('Sluggable')->slug($value);
 ```
 
-The ODM registry also exposes behavior methods explicitly through `call()`.
-There is no magic `$articles->slug()` mixin forwarding — method dispatch is
-always explicit:
-
-```php
-$articles->behaviors()->call('slug', $value);
-```
-
-If two behaviors expose the same method through the registry an exception is
-raised when the second is loaded. For example, if our SluggableBehavior defined
-the following method:
+Public methods defined on behaviors can also be exposed as 'mixin' methods on
+the collection object they are attached to, so they can be called directly on
+the collection. For example, if our SluggableBehavior defined the following
+method:
 
 ```php
 public function slug(string $value): string
@@ -174,18 +167,39 @@ public function slug(string $value): string
 }
 ```
 
-It could be invoked using:
+Exposing behavior methods on the collection instance is opt-in. Nothing is
+proxied until you set the `implementedMethods` configuration key when
+attaching the behavior.
+
+To proxy all of a behavior's public methods, set `implementedMethods` to
+`true` when adding the behavior:
 
 ```php
-$slug = $articles->getBehavior('Sluggable')->slug('My article');
+// In a collection's initialize() method.
+$this->addBehavior('Sluggable', [
+    'implementedMethods' => true,
+]);
 ```
 
-#### Limiting or Renaming Exposed Methods
+The method could then be invoked using:
 
-When creating behaviors, there may be situations where you don't want to expose
-public methods through the registry. In these cases you can use the
-`implementedMethods` configuration key to rename or exclude methods. For
-example if we wanted to prefix our slug() method we could do the following:
+```php
+$slug = $articles->slug('My article');
+```
+
+If you attach two behaviors that provide the same method an
+exception will be raised. If a behavior provides the same method as a collection
+class, the behavior method will not be callable from the collection.
+
+#### Limiting or Renaming Exposed Mixin Methods
+
+When creating behaviors, there may be situations where you don't want to
+expose all public methods as mixin methods. Instead of setting
+`implementedMethods` to `true`, you can provide an array that maps the mixin
+method name to the behavior method it proxies. Providing an array both
+enables proxying and decides which methods are exposed. For example if we
+wanted to prefix our slug() method we could do the following when adding the
+behavior to a collection:
 
 ```php
 protected array $defaultConfig = [
@@ -195,22 +209,18 @@ protected array $defaultConfig = [
 ];
 ```
 
-Applying this configuration will make `behaviors()->call('slug')` raise an
-error, however it will add a `superSlug()` method to the registry. Notably if
-our behavior implemented other public methods they would **not** be available
-with the above configuration.
+Applying this configuration will make `slug()` not callable, however it will
+add a `superSlug()` mixin method to the collection. Notably if our behavior
+implemented other public methods they would **not** be available as mixin
+methods with the above configuration.
 
-Since the exposed methods are decided by configuration you can also
-rename/remove methods when adding a behavior to a collection. For example:
+The array can also be a numerically indexed list of method names, in which
+case each method is proxied under its own name, so
+`'implementedMethods' => ['slug']` is equivalent to
+`'implementedMethods' => ['slug' => 'slug']`.
 
-```php
-// In a collection's initialize() method.
-$this->addBehavior('Sluggable', [
-    'implementedMethods' => [
-        'superSlug' => 'slug',
-    ],
-]);
-```
+Method names are matched case-insensitively, and setting
+`implementedMethods` to an empty array disables mixin methods entirely.
 
 ### Defining Event Listeners
 
@@ -388,6 +398,10 @@ $articles->behaviors()->has('CounterCache');
 // Get a loaded behavior
 // Remember to omit plugin prefixes
 $articles->behaviors()->get('CounterCache');
+
+// Check if any loaded behavior exposes a mixin method.
+// Only methods enabled through the `implementedMethods` config match.
+$articles->behaviors()->hasMethod('slug');
 ```
 
 ### Re-configuring Loaded Behaviors

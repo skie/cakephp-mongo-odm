@@ -102,10 +102,12 @@ $articlesCollection->Tags->link($article, [$tag1, $tag2]);
 Unlinking many to many records is done via the `unlink()` method:
 
 ```php
+use function Crustum\Mongo\Database\Expression\in;
+
 $tags = $articlesCollection
     ->Tags
     ->find()
-    ->where(['name IN' => ['crustum', 'awesome']])
+    ->where(['name' => in(['crustum', 'awesome'])])
     ->all()
     ->toList();
 
@@ -623,12 +625,13 @@ execute a batch delete for those not in the list:
 ```php
 // In a controller.
 use Cake\Collection\Collection;
+use function Crustum\Mongo\Database\Expression\notIn;
 
 $comments = $this->fetchCollection('Comments');
 $present = (new Collection($document->comments))->extract('_id')->filter()->toList();
 $comments->deleteAll([
     'article_id' => $article->_id,
-    '_id NOT IN' => $present,
+    '_id' => notIn($present),
 ]);
 ```
 
