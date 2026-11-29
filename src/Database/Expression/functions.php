@@ -275,3 +275,20 @@ function comparison(string $operator, mixed $value, ?string $type = null): Predi
 {
     return new Predicate(PredicateOperation::COMPARISON, [$operator, $value], $type);
 }
+
+/**
+ * Marks a reference to the outer query row inside a subquery filter.
+ *
+ * The marker is only valid inside a `whereExists()` / `whereNotExists()` /
+ * `whereInQuery()` / `whereNotInQuery()` subquery, where it compiles to a
+ * `$lookup` `let` variable (`$$name`). The correlation is always explicit:
+ * the marker is the outer side, the condition key (or the plain side of
+ * `equalFields()`) is the inner side.
+ *
+ * @param string $path Bare outer field path (for example `_id`).
+ * @return \Crustum\Mongo\Database\Expression\OuterRef
+ */
+function outerRef(string $path): OuterRef
+{
+    return new OuterRef($path);
+}

@@ -27,6 +27,7 @@ use Traversable;
 class SelectQuery extends Query implements IteratorAggregate
 {
     use AggregationQueryTrait;
+    use SemiJoinTrait;
 
     /**
      * A list of callbacks to be called to alter each row from the result set
