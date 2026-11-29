@@ -5,6 +5,7 @@ on:
     branches:
       - 'main'
       - '5.x'
+      - '6.x'
   pull_request:
     branches:
       - '*'
@@ -20,9 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - php-version: '8.4'
-            dependencies: highest
           - php-version: '8.5'
+            dependencies: highest
+          - php-version: '8.6'
             dependencies: highest
 
     services:
@@ -100,7 +101,7 @@ jobs:
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
       with:
-        php-version: '8.4'
+        php-version: '8.5'
         extensions: mbstring, intl, mongodb, sqlite
         coverage: none
 
