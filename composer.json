@@ -1,12 +1,15 @@
 {
     "name": "crustum/cakephp-mongo-odm",
-    "description": "Mongo ODM layer for CakePHP",
+    "description": "MongoDB ODM for CakePHP: Cake-style collections, documents, fluent query builder over aggregation pipelines, associations, behaviors, validation, migrations, Bake code generation and an ORM bridge",
     "type": "cakephp-plugin",
     "license": "MIT",
     "keywords": [
         "cakephp",
         "crustum",
-        "mongo"
+        "mongo",
+        "mongodb",
+        "odm",
+        "database"
     ],
     "authors": [
         {
