@@ -13,6 +13,7 @@ use Crustum\Mongo\ODM\Behavior;
 use Crustum\Mongo\ODM\Query\DeleteQuery;
 use Crustum\Mongo\ODM\Query\SelectQuery;
 use Crustum\Mongo\ODM\Query\UpdateQuery;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * Hierarchical tree behavior backed by the **Ancestry Array** pattern.
@@ -159,7 +160,7 @@ class TreeBehavior extends Behavior
         $ids = $node->get($config['ancestors']);
         $ids[] = $node->get($primaryKey);
 
-        $query = $this->scope($query)->where([$primaryKey . ' IN' => $ids]);
+        $query = $this->scope($query)->where([$primaryKey => in($ids)]);
 
         return $query->formatResults(
             fn(CollectionInterface $results): array => $this->orderPathRows($results, $ids, $primaryKey),

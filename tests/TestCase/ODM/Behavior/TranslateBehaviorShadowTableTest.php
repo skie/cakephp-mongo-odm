@@ -13,6 +13,8 @@ use Crustum\Mongo\ODM\Document;
 use Override;
 use TestApp\Model\Document\TranslateArticle;
 use TestApp\Model\Document\TranslateBakedArticle;
+use function Crustum\Mongo\Database\Expression\comparison;
+use function Crustum\Mongo\Database\Expression\like;
 
 /**
  * TranslateBehavior test case
@@ -321,14 +323,14 @@ class TranslateBehaviorShadowTableTest extends TranslateBehaviorTestBase
         $collection->addBehavior('Translate');
         $collection->getBehavior('Translate')->setLocale('eng');
 
-        $like = $collection->find()->select(['id'])->where(['title LIKE' => 'Title%']);
+        $like = $collection->find()->select(['id'])->where(['title' => like('Title%')]);
         $this->assertStringContainsString(
             'articles_translations',
             $like->sql(),
             'LIKE on a translated field still requires the translations join',
         );
 
-        $regex = $collection->find()->select(['id'])->where(['title REGEX' => '^Title']);
+        $regex = $collection->find()->select(['id'])->where(['title' => comparison('$regex', '^Title')]);
         $this->assertStringContainsString(
             'articles_translations',
             $regex->sql(),
@@ -377,7 +379,7 @@ class TranslateBehaviorShadowTableTest extends TranslateBehaviorTestBase
         $collection->addBehavior('Translate');
         $collection->getBehavior('Translate')->setLocale('eng');
 
-        $query = $collection->find()->select()->where(fn(ExpressionInterface $exp) => $exp->lt(new QueryExpression('1'), 50));
+        $query = $collection->find()->select()->where(fn(ExpressionInterface $exp) => $exp->lessThan(new QueryExpression('1'), 50));
 
         $this->assertStringContainsString(
             'articles_translations',

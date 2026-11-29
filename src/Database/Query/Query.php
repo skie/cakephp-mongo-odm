@@ -16,6 +16,9 @@ use Crustum\Mongo\Database\TypeMapTrait;
 use InvalidArgumentException;
 use Stringable;
 use Throwable;
+use function Crustum\Mongo\Database\Expression\equals;
+use function Crustum\Mongo\Database\Expression\in;
+use function Crustum\Mongo\Database\Expression\notIn;
 
 /**
  * Base query class for MongoDB.
@@ -340,7 +343,7 @@ abstract class Query implements Stringable
      *     ->join('author_audits', function (SelectQuery $q) {
      *         $q->where(fn($exp) => $exp
      *             ->equalFields('authors.user_id', 'author_audits.foreign_key')
-     *             ->eq('author_audits.model', 'Author'));
+     *             ->equals('author_audits.model', 'Author'));
      *     });
      * ```
      *
@@ -610,37 +613,49 @@ abstract class Query implements Stringable
     /**
      * Adds an IS NULL condition for the given field(s).
      *
-     * Compiles to `$exists => false` (Mongo has no null-equality semantics).
+     * Null-aware equality: matches documents where the field is null
+     * or missing.
      *
      * @param array<int, string>|string $fields A single field or list of fields.
      * @return $this
      */
     public function whereNull(array|string $fields): static
     {
-        $conditions = [];
-        foreach (is_array($fields) ? $fields : [$fields] as $field) {
-            $conditions[$field . ' IS'] = null;
+        if (!is_array($fields)) {
+            $fields = [$fields];
         }
 
-        return $this->where($conditions);
+        $exp = $this->expr();
+
+        foreach ($fields as $field) {
+            $exp->isNull($field);
+        }
+
+        return $this->where($exp);
     }
 
     /**
      * Adds an IS NOT NULL condition for the given field(s).
      *
-     * Compiles to `$exists => true` (Mongo has no null-equality semantics).
+     * Null-aware inequality: matches documents where the field holds
+     * a non-null value.
      *
      * @param array<int, string>|string $fields A single field or list of fields.
      * @return $this
      */
     public function whereNotNull(array|string $fields): static
     {
-        $conditions = [];
-        foreach (is_array($fields) ? $fields : [$fields] as $field) {
-            $conditions[$field . ' IS NOT'] = null;
+        if (!is_array($fields)) {
+            $fields = [$fields];
         }
 
-        return $this->where($conditions);
+        $exp = $this->expr();
+
+        foreach ($fields as $field) {
+            $exp->isNotNull($field);
+        }
+
+        return $this->where($exp);
     }
 
     /**
@@ -665,7 +680,7 @@ abstract class Query implements Stringable
             return $this->whereAlways(false);
         }
 
-        return $this->where([$field . ' IN' => $values], $options['types']);
+        return $this->where([$field => in($values)], $options['types']);
     }
 
     /**
@@ -690,7 +705,7 @@ abstract class Query implements Stringable
             return $this->whereAlways(true);
         }
 
-        return $this->where([$field . ' NOT IN' => $values], $options['types']);
+        return $this->where([$field => notIn($values)], $options['types']);
     }
 
     /**
@@ -717,7 +732,7 @@ abstract class Query implements Stringable
 
         return $this->where(
             [
-                'OR' => [$field . ' NOT IN' => $values, $field . ' IS' => null],
+                'OR' => [[$field => notIn($values)], [$field => equals(null)]],
             ],
             $options['types'],
         );

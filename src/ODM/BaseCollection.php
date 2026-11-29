@@ -1724,15 +1724,18 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
             return $row;
         }
 
-        $data = $search;
-        if (is_array($callback) && !is_callable($callback)) {
-            $data = $callback + $search;
+        $data = null;
+        if (!is_callable($search) && is_array($search)) {
+            $data = $search;
+        }
+        if (!is_callable($callback) && is_array($callback)) {
+            $data = array_merge($data ?? [], $callback);
             $callback = null;
         }
 
         /** @var \Cake\Datasource\EntityInterface $document */
         $document = $this->newEmptyDocument();
-        if ($options['defaults'] && is_array($data)) {
+        if ($options['defaults'] && $data !== null) {
             $accessibleFields = array_combine(array_keys($data), array_fill(0, count($data), true));
             $document = $this->patchDocument($document, $data, ['accessibleFields' => $accessibleFields]);
         }
@@ -3252,7 +3255,7 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
         $event = defined(static::class . '::BUILD_VALIDATOR_EVENT')
             ? static::BUILD_VALIDATOR_EVENT
             : 'Model.buildValidator';
-        $this->dispatchEvent($event, compact('validator', 'name'));
+        $this->dispatchEvent($event, ['validator' => $validator, 'name' => $name]);
 
         $validator = $this->$method($validator);
 

@@ -7,6 +7,7 @@ use Cake\Datasource\EntityInterface;
 use Cake\Utility\Inflector;
 use Override;
 use function Cake\Core\pluginSplit;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * DBRef cross-boundary association (Direction 1).
@@ -36,7 +37,7 @@ class DBRef extends Association
         $documents = $ids === []
             ? []
             : $collection->find()
-                ->where([$bindingKey . ' IN' => array_values($ids)])
+                ->where([$bindingKey => in(array_values($ids))])
                 ->toArray();
 
         $map = [];

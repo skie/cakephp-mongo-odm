@@ -42,7 +42,7 @@ class AddAssociationSetClassNameVisitor extends NodeVisitorAbstract
         if (!$node instanceof MethodCall || !$node->name instanceof Node\Identifier) {
             return null;
         }
-        if ($this->optionsSet === null && $node->name->name === 'setClassName') {
+        if (!$this->optionsSet instanceof Expr && $node->name->name === 'setClassName') {
             $arg = $node->args[0] ?? null;
             $this->optionsSet = $arg instanceof Arg ? $arg->value : null;
         }

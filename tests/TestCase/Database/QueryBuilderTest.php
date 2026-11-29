@@ -10,6 +10,13 @@ use Crustum\Mongo\Database\QueryBuilder;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use function Crustum\Mongo\Database\Expression\comparison;
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\in;
+use function Crustum\Mongo\Database\Expression\like;
+use function Crustum\Mongo\Database\Expression\notEquals;
+use function Crustum\Mongo\Database\Expression\notLike;
 
 /**
  * Tests QueryBuilder condition parsing helpers used by find and aggregation.
@@ -81,8 +88,8 @@ class QueryBuilderTest extends TestCase
         $builder = new QueryBuilder();
         $builder->where(
             (new QueryExpression())
-                ->eq('_id', $id)
-                ->eq('created', $date),
+                ->equals('_id', $id)
+                ->equals('created', $date),
         );
 
         $conditions = $builder->getConditions();
@@ -110,8 +117,8 @@ class QueryBuilderTest extends TestCase
         });
 
         $fields = $builder->conditionFields([
-            'Tags.name LIKE' => 'tag%',
-            'Tags.age >' => 18,
+            'Tags.name' => like('tag%'),
+            'Tags.age' => greaterThan(18),
             'OR' => ['Tags.name' => 'x'],
             '$and' => [['Tags.name' => 'y']],
         ]);
@@ -135,32 +142,33 @@ class QueryBuilderTest extends TestCase
         );
         $this->assertSame(
             ['$gt' => ['$$item.age', 18]],
-            $compiler->aggregationCompare($func, '$$item.age', 'age >', 18)->getConditions(),
+            $compiler->aggregationCompare($func, '$$item.age', 'age', greaterThan(18))->getConditions(),
         );
         $this->assertSame(
             ['$in' => ['$$item._id', [1, 2]]],
-            $compiler->aggregationCompare($func, '$$item._id', '_id IN', [1, 2])->getConditions(),
+            $compiler->aggregationCompare($func, '$$item._id', '_id', in([1, 2]))->getConditions(),
         );
         $this->assertSame(
             ['$regexMatch' => ['input' => '$$item.name', 'regex' => '^tag.*$']],
-            $compiler->aggregationCompare($func, '$$item.name', 'name LIKE', 'tag%')->getConditions(),
+            $compiler->aggregationCompare($func, '$$item.name', 'name', like('tag%'))->getConditions(),
         );
         $this->assertSame(
             ['$not' => ['$regexMatch' => ['input' => '$$item.name', 'regex' => '^foo.*$']]],
-            $compiler->aggregationCompare($func, '$$item.name', 'name NOT LIKE', 'foo%')->getConditions(),
+            $compiler->aggregationCompare($func, '$$item.name', 'name', notLike('foo%'))->getConditions(),
         );
         $this->assertSame(
             ['$ne' => ['$$item.status', 'draft']],
-            $compiler->aggregationCompare($func, '$$item.status', 'status !=', 'draft')->getConditions(),
+            $compiler->aggregationCompare($func, '$$item.status', 'status', notEquals('draft'))->getConditions(),
         );
         $this->assertSame(
             ['$regexMatch' => ['input' => '$$item.title', 'regex' => '^Title #2$']],
-            $compiler->aggregationCompare($func, '$$item.title', 'title REGEX', '^Title #2$')->getConditions(),
+            $compiler->aggregationCompare($func, '$$item.title', 'title', comparison('$regex', '^Title #2$'))->getConditions(),
         );
     }
 
     /**
-     * Test parse compiles LIKE and REGEX the same way find filters do.
+     * Test parse compiles LIKE and REGEX the same way find filters do,
+     * for both legacy keys and predicate spellings.
      *
      * @return void
      */
@@ -176,6 +184,59 @@ class QueryBuilderTest extends TestCase
             ['title' => ['$regex' => '^Title #2$']],
             $builder->parse(['title REGEX' => '^Title #2$']),
         );
+        $this->assertSame(
+            ['title' => ['$regex' => '^Title.*$']],
+            $builder->parse(['title' => like('Title%')]),
+        );
+        $this->assertSame(
+            ['title' => ['$regex' => '^Title #2$']],
+            $builder->parse(['title' => comparison('$regex', '^Title #2$')]),
+        );
+    }
+
+    /**
+     * Supplies legacy operator-bearing keys and their BSON shapes.
+     *
+     * Mirrors the upstream operator-key matrix: legacy spelling keeps
+     * working alongside predicates.
+     *
+     * @return array<string, array{array<string, mixed>, array<string, mixed>}>
+     */
+    public static function legacyOperatorKeyProvider(): array
+    {
+        return [
+            'greater than' => [['age >' => 18], ['age' => ['$gt' => 18]]],
+            'greater than or equals' => [['age >=' => 18], ['age' => ['$gte' => 18]]],
+            'less than' => [['age <' => 18], ['age' => ['$lt' => 18]]],
+            'less than or equals' => [['age <=' => 18], ['age' => ['$lte' => 18]]],
+            'not equals' => [['author_id !=' => 1], ['author_id' => ['$ne' => 1]]],
+            'not equals ansi' => [['author_id <>' => 1], ['author_id' => ['$ne' => 1]]],
+            'like' => [['name LIKE' => 'pat%'], ['name' => ['$regex' => '^pat.*$']]],
+            'not like' => [['name NOT LIKE' => 'pat%'], ['name' => ['$not' => ['$regex' => '^pat.*$']]]],
+            'in' => [['id IN' => [1, 2]], ['id' => ['$in' => [1, 2]]]],
+            'not in' => [['id NOT IN' => [1, 2]], ['id' => ['$nin' => [1, 2]]]],
+            'between' => [['age between' => [1, 10]], ['age' => ['$gte' => 1, '$lte' => 10]]],
+            'is null' => [['deleted IS' => null], ['deleted' => ['$exists' => false]]],
+            'is not null' => [['deleted IS NOT' => null], ['deleted' => ['$exists' => true]]],
+            'is not with value' => [['deleted IS NOT' => 5], ['deleted' => ['$ne' => 5]]],
+            'is with value' => [['deleted IS' => 5], ['deleted' => 5]],
+            'regex' => [['title REGEX' => '^Title'], ['title' => ['$regex' => '^Title']]],
+        ];
+    }
+
+    /**
+     * Test legacy operator-bearing keys keep parsing to BSON filters.
+     *
+     * @param array<string, mixed> $conditions The legacy conditions.
+     * @param array<string, mixed> $expected The expected filter.
+     * @return void
+     */
+    #[DataProvider('legacyOperatorKeyProvider')]
+    public function testLegacyOperatorKeys(array $conditions, array $expected): void
+    {
+        $builder = new QueryBuilder();
+
+        $this->assertSame($expected, $builder->parse($conditions));
     }
 
     /**

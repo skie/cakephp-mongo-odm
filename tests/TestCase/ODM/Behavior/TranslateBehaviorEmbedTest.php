@@ -8,6 +8,8 @@ use Crustum\Mongo\ODM\Behavior\Translate\ShadowCollectionStrategy;
 use Crustum\Mongo\ODM\Behavior\TranslateBehavior;
 use Override;
 use TestApp\Model\Document\TranslateArticle;
+use function Crustum\Mongo\Database\Expression\comparison;
+use function Crustum\Mongo\Database\Expression\like;
 
 /**
  * TranslateBehavior test case for the embed strategy.
@@ -184,7 +186,7 @@ class TranslateBehaviorEmbedTest extends TranslateBehaviorTestBase
         $collection->getBehavior('Translate')->setLocale('eng');
 
         $likeIds = $collection->find()
-            ->where(['title LIKE' => 'Title%'])
+            ->where(['title' => like('Title%')])
             ->orderBy(['_id' => 'ASC'])
             ->enableHydration(false)
             ->all()
@@ -196,7 +198,7 @@ class TranslateBehaviorEmbedTest extends TranslateBehaviorTestBase
         );
 
         $regex = $collection->find()
-            ->where(['title REGEX' => '^Title #2$'])
+            ->where(['title' => comparison('$regex', '^Title #2$')])
             ->enableHydration(false)
             ->first();
         $this->assertSame('000000000000000000000002', $regex['_id']);

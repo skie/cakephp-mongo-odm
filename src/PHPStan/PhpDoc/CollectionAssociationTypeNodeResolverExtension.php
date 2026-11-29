@@ -74,13 +74,13 @@ class CollectionAssociationTypeNodeResolverExtension implements TypeNodeResolver
             if ($className === null) {
                 continue;
             }
-            if ($config['association'] === null && in_array($className, $this->associationTypes, true)) {
+            if (!$config['association'] instanceof Type && in_array($className, $this->associationTypes, true)) {
                 $config['association'] = $type;
-            } elseif ($config['collection'] === null && str_ends_with($className, 'Collection')) {
+            } elseif (!$config['collection'] instanceof Type && str_ends_with($className, 'Collection')) {
                 $config['collection'] = $type;
             }
         }
-        if ($config['collection'] !== null && $config['association'] !== null) {
+        if ($config['collection'] instanceof Type && $config['association'] instanceof Type) {
             return new GenericObjectType(
                 $config['association']->getObjectClassNames()[0],
                 [$config['collection']],

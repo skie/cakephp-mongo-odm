@@ -155,18 +155,18 @@ class QueryExpressionTest extends TestCase
     }
 
     /**
-     * Test the eq()/notEq() helpers compile comparisons.
+     * Test the equals()/notEquals() helpers compile comparisons.
      *
      * @return void
      */
     public function testEqAndNotEq(): void
     {
         $expression = new QueryExpression();
-        $expression->eq('author_id', 1);
+        $expression->equals('author_id', 1);
         $this->assertEquals(['author_id' => 1], $expression->getConditions());
 
         $expression = new QueryExpression();
-        $expression->notEq('author_id', 1);
+        $expression->notEquals('author_id', 1);
         $this->assertEquals(['author_id' => ['$ne' => 1]], $expression->getConditions());
     }
 
@@ -178,7 +178,7 @@ class QueryExpressionTest extends TestCase
     public function testComparisonHelpers(): void
     {
         $expression = new QueryExpression();
-        $expression->gt('min_age', 18)->gte('from_age', 18)->lt('max_age', 65)->lte('to_age', 65);
+        $expression->greaterThan('min_age', 18)->greaterThanOrEquals('from_age', 18)->lessThan('max_age', 65)->lessThanOrEquals('to_age', 65);
 
         $this->assertEquals([
             'min_age' => ['$gt' => 18],
@@ -231,6 +231,8 @@ class QueryExpressionTest extends TestCase
     /**
      * Test the like()/notLike() helpers compile regex conditions.
      *
+     * Empty options are omitted from the wire shape.
+     *
      * @return void
      */
     public function testLikeAndNotLike(): void
@@ -238,13 +240,19 @@ class QueryExpressionTest extends TestCase
         $expression = new QueryExpression();
         $expression->like('name', '^j');
         $this->assertEquals([
-            'name' => ['$regex' => '^j', '$options' => ''],
+            'name' => ['$regex' => '^j'],
         ], $expression->getConditions());
 
         $expression = new QueryExpression();
         $expression->notLike('name', '^j');
         $this->assertEquals([
-            'name' => ['$not' => ['$regex' => '^j', '$options' => '']],
+            'name' => ['$not' => ['$regex' => '^j']],
+        ], $expression->getConditions());
+
+        $expression = new QueryExpression();
+        $expression->like('name', '^j', 'i');
+        $this->assertEquals([
+            'name' => ['$regex' => '^j', '$options' => 'i'],
         ], $expression->getConditions());
     }
 
@@ -306,7 +314,7 @@ class QueryExpressionTest extends TestCase
         $expression = new QueryExpression();
         $this->assertSame(0, count($expression));
 
-        $expression->eq('author_id', 1)->gt('age', 18);
+        $expression->equals('author_id', 1)->greaterThan('age', 18);
         $this->assertSame(2, count($expression));
     }
 

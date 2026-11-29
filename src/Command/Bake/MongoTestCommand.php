@@ -25,6 +25,7 @@ use Cake\View\View;
 use Crustum\Mongo\ODM\BaseCollection;
 use Override;
 use ReflectionClass;
+use ReflectionMethod;
 use UnexpectedValueException;
 use function Cake\Core\namespaceSplit;
 
@@ -609,7 +610,7 @@ class MongoTestCommand extends BakeCommand
             if (class_exists($fullClassName)) {
                 $reflection = new ReflectionClass($fullClassName);
                 $constructor = $reflection->getConstructor();
-                if (!$constructor || $constructor->getNumberOfRequiredParameters() === 0) {
+                if (!$constructor instanceof ReflectionMethod || $constructor->getNumberOfRequiredParameters() === 0) {
                     $construct = "new {$className}();";
                 }
             } else {

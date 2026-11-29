@@ -7,6 +7,7 @@ use Cake\Database\Exception\DatabaseException;
 use Cake\Datasource\EntityInterface;
 use Cake\Datasource\RepositoryInterface;
 use Crustum\Mongo\ODM\Association;
+use function Crustum\Mongo\Database\Expression\equals;
 
 /**
  * Checks that referenced MongoDB documents exist.
@@ -131,13 +132,13 @@ class ExistsIn
 
         $primary = array_map(
             fn(string $key): string => method_exists($target, 'aliasField')
-                ? $target->aliasField($key) . ' IS'
-                : $key . ' IS',
+                ? $target->aliasField($key)
+                : $key,
             $bindingKey,
         );
         $conditions = array_combine(
             $primary,
-            $document->extract($fields),
+            array_map(equals(...), $document->extract($fields)),
         );
 
         return $target->exists($conditions);

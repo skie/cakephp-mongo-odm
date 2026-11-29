@@ -5,6 +5,8 @@ namespace Crustum\Mongo\Test\TestCase\ODM\Association;
 
 use Cake\Database\Expression\OrderClauseExpression;
 use Crustum\Mongo\Test\TestCase\ODM\TestCase;
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * Isolated coverage for the ODM query-layer field resolution:
@@ -160,7 +162,7 @@ class SelectOrderGroupClauseTest extends TestCase
         $articles = $this->getCollectionLocator()->get('Articles');
 
         $result = $articles->find()
-            ->where(fn($exp) => $exp->eq('Articles._id', '000000000000000000000002'))
+            ->where(fn($exp) => $exp->equals('Articles._id', '000000000000000000000002'))
             ->firstOrFail();
 
         $this->assertSame('Second Article', $result->title);
@@ -391,7 +393,7 @@ class SelectOrderGroupClauseTest extends TestCase
 
         $rows = $articles->find()
             ->select(['Articles._id', 'Articles.title'])
-            ->where(fn($e) => $e->or(fn($e2) => $e2->eq('Articles.title', 'First Article')))
+            ->where(fn($e) => $e->or(fn($e2) => $e2->equals('Articles.title', 'First Article')))
             ->all()
             ->toArray();
 
@@ -407,7 +409,7 @@ class SelectOrderGroupClauseTest extends TestCase
             ->select(['Articles._id', 'Articles.title'])
             ->where(fn($e) => $e->and(
                 fn($e2) => $e2
-                    ->not(fn($e3) => $e3->eq('Articles.title', 'First Article')),
+                    ->not(fn($e3) => $e3->equals('Articles.title', 'First Article')),
             ))
             ->orderBy(['Articles.title' => 'ASC'])
             ->all()
@@ -423,7 +425,7 @@ class SelectOrderGroupClauseTest extends TestCase
 
         $rows = $articles->find()
             ->select(['Articles._id', 'Articles.title'])
-            ->where(['Articles.published >' => 'N'])
+            ->where(['Articles.published' => greaterThan('N')])
             ->orderBy(['Articles.title' => 'ASC'])
             ->all()
             ->toArray();
@@ -439,7 +441,7 @@ class SelectOrderGroupClauseTest extends TestCase
 
         $rows = $articles->find()
             ->select(['Articles._id', 'Articles.title'])
-            ->where(['Articles._id IN' => ['000000000000000000000001', '000000000000000000000003']])
+            ->where(['Articles._id' => in(['000000000000000000000001', '000000000000000000000003'])])
             ->orderBy(['Articles.title' => 'ASC'])
             ->all()
             ->toArray();
@@ -550,7 +552,7 @@ class SelectOrderGroupClauseTest extends TestCase
             ->join('profiles', function ($q): void {
                 $q->where(fn($exp) => $exp
                     ->equalFields('Users.username', 'profiles.first_name')
-                    ->eq('profiles.is_active', false));
+                    ->equals('profiles.is_active', false));
             }, ['asArray' => true])
             ->where(['Users.username' => 'nate'])
             ->firstOrFail();
@@ -638,7 +640,7 @@ class SelectOrderGroupClauseTest extends TestCase
             ->join('audits', function ($q): void {
                 $q->where(fn($exp) => $exp
                     ->equalFields('Users._id', 'audits.foreign_key')
-                    ->eq('audits.model', 'Users'));
+                    ->equals('audits.model', 'Users'));
             }, ['asArray' => true])
             ->where(['Users._id' => '000000000000000000000002'])
             ->firstOrFail();

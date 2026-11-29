@@ -10,6 +10,8 @@ use MongoDB\BSON\Binary;
 use SessionHandlerInterface;
 use Throwable;
 use UnexpectedValueException;
+use function Crustum\Mongo\Database\Expression\greaterThanOrEquals;
+use function Crustum\Mongo\Database\Expression\lessThan;
 
 /**
  * MongoDB session save handler.
@@ -142,7 +144,7 @@ class MongoSessionHandler implements SessionHandlerInterface
         $result = $this->collection
             ->unhydratedFind()
             ->select(['data'])
-            ->where([$pkField => $id, 'expires >=' => time()])
+            ->where([$pkField => $id, 'expires' => greaterThanOrEquals(time())])
             ->first();
 
         if (!$result) {
@@ -218,7 +220,7 @@ class MongoSessionHandler implements SessionHandlerInterface
      */
     public function gc(int $max_lifetime): int|false
     {
-        return $this->collection->deleteAll(['expires <' => time()]);
+        return $this->collection->deleteAll(['expires' => lessThan(time())]);
     }
 
     /**

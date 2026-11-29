@@ -132,14 +132,14 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
                 continue;
             }
             $parameterType = $this->getExpectedType($name, $scope, $specificFinderOptions);
-            $error = $parameterType !== null ? $this->processPropertyTypeCheck(
+            $error = $parameterType instanceof Type ? $this->processPropertyTypeCheck(
                 $parameterType,
                 $scope->getType($item),
                 $details,
                 $name,
             ) : null;
 
-            if ($error !== null) {
+            if ($error instanceof RuleError) {
                 if (!$error instanceof IdentifierRuleError) {
                     throw new ShouldNotHappenException(sprintf(
                         'Expected error message to be instance of "%s", but got instance of "%s" instead.',
@@ -309,7 +309,7 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
     {
         assert($node->name instanceof Node\Identifier);
         $methodReflection = $scope->getMethodReflection($scope->getType($node->var), $node->name->toString());
-        if ($methodReflection === null) {
+        if (!$methodReflection instanceof ExtendedMethodReflection) {
             return [];
         }
 
@@ -399,7 +399,7 @@ class OdmSelectQueryFindMatchOptionsTypesRule implements Rule
     {
         if (isset($this->queryOptionsMap[$name])) {
             $methodReflection = $this->getTargetMethod($scope, $this->queryOptionsMap[$name]);
-            if ($methodReflection === null) {
+            if (!$methodReflection instanceof ExtendedMethodReflection) {
                 return null;
             }
             $parameter = $methodReflection->getVariants()[0]->getParameters()[0];

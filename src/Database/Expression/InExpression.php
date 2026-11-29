@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Database\Expression;
 
 use Closure;
+use InvalidArgumentException;
 use Override;
 
 class InExpression extends AbstractExpression
@@ -16,11 +17,16 @@ class InExpression extends AbstractExpression
     protected string $field;
 
     /**
-     * The values to compare against
+     * The values to compare against.
      *
-     * @var array<int, mixed>
+     * Stays uncompiled until `compile()` runs so a non-list value
+     * (for example a subquery, which BSON cannot express inline)
+     * fails there with a clear message instead of degrading
+     * silently during traversal.
+     *
+     * @var \Crustum\Mongo\Database\Expression\MongoExpressionInterface|array<int, mixed>
      */
-    protected array $values;
+    protected array|MongoExpressionInterface $values;
 
     /**
      * The Mongo operator (`$in` or `$nin`)
@@ -33,10 +39,10 @@ class InExpression extends AbstractExpression
      * Constructor
      *
      * @param string $field Field name
-     * @param array<int, mixed> $values Array of values
+     * @param \Crustum\Mongo\Database\Expression\MongoExpressionInterface|array<int, mixed> $values Array of values, or an expression the BSON layer resolves
      * @param string $operator The Mongo operator (`$in` or `$nin`)
      */
-    public function __construct(string $field, array $values, string $operator = '$in')
+    public function __construct(string $field, array|MongoExpressionInterface $values, string $operator = '$in')
     {
         $this->field = $field;
         $this->values = $values;
@@ -54,9 +60,11 @@ class InExpression extends AbstractExpression
     {
         $callback($this);
 
-        foreach ($this->values as $value) {
-            if ($value instanceof MongoExpressionInterface) {
-                $value->traverse($callback);
+        if (is_array($this->values)) {
+            foreach ($this->values as $value) {
+                if ($value instanceof MongoExpressionInterface) {
+                    $value->traverse($callback);
+                }
             }
         }
 
@@ -64,12 +72,22 @@ class InExpression extends AbstractExpression
     }
 
     /**
-     * Compile the expression to MongoDB query format
+     * Compile the expression to MongoDB query format.
+     *
+     * A non-list value (for example a subquery, which has no BSON
+     * `$in` form) fails here with a clear message instead of
+     * degrading into an unencodable fragment downstream.
      *
      * @return array<string, mixed>
      */
     protected function compile(): array
     {
+        if (!is_array($this->values)) {
+            throw new InvalidArgumentException(
+                'IN conditions require a value list. Resolve sub-finds to lists before use.',
+            );
+        }
+
         $values = array_map(
             function (mixed $value): mixed {
                 if ($value instanceof MongoExpressionInterface) {

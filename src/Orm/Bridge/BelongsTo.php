@@ -7,6 +7,7 @@ use Cake\Datasource\EntityInterface;
 use Cake\Utility\Inflector;
 use Override;
 use function Cake\Core\pluginSplit;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * BelongsTo cross-boundary association (Direction 1).
@@ -25,7 +26,7 @@ class BelongsTo extends Association
         $collection = $this->getTarget();
         $bindingKey = $this->bindingKey();
 
-        $query = $collection->find()->where([$bindingKey . ' IN' => $keys]);
+        $query = $collection->find()->where([$bindingKey => in($keys)]);
         if ($this->getConditions() !== []) {
             $query->where($this->getConditions());
         }

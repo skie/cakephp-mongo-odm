@@ -41,7 +41,7 @@ class CollectionFindByPropertyMethodReflection implements MethodReflection
         $this->name = $name;
 
         $this->declaringClass = $declaringClass;
-        $params = array_map(fn($field) => new DummyParameter(
+        $params = array_map(fn($field): DummyParameter => new DummyParameter(
             $field,
             new MixedType(),
             false,

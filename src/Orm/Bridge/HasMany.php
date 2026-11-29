@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Orm\Bridge;
 
 use Cake\Datasource\EntityInterface;
 use Override;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * HasMany cross-boundary association (Direction 1).
@@ -25,7 +26,7 @@ class HasMany extends Association
         $collection = $this->getTarget();
         $foreignKey = $this->foreignKey();
 
-        $query = $collection->find()->where([$foreignKey . ' IN' => $keys]);
+        $query = $collection->find()->where([$foreignKey => in($keys)]);
         if ($this->getConditions() !== []) {
             $query->where($this->getConditions());
         }

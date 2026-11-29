@@ -12,6 +12,7 @@ use Crustum\Mongo\Database\Type\TypeFactory;
 use Crustum\Mongo\ODM\Association\BelongsToMany;
 use InvalidArgumentException;
 use RuntimeException;
+use function Crustum\Mongo\Database\Expression\in;
 
 /**
  * Contains the logic for converting request data into MongoDB documents.
@@ -331,13 +332,13 @@ class Marshaller
 
             $property = $association->getProperty();
 
-            if (($options['isMerge'] ?? false)) {
-                $map[$alias] = $map[$property] = (fn(mixed $value, Document $document): mixed => $this->mergeAssociation(
+            if ($options['isMerge'] ?? false) {
+                $map[$alias] = $map[$property] = fn(mixed $value, Document $document): mixed => $this->mergeAssociation(
                     $document,
                     $association,
                     $value,
                     $this->nestedAssociationOptions($association, $nestedOptions),
-                ));
+                );
 
                 continue;
             }
@@ -757,7 +758,7 @@ class Marshaller
 
         $column = $primaryKey[0];
 
-        return array_values($target->find()->where([$column . ' IN' => $ids])->all()->toArray());
+        return array_values($target->find()->where([$column => in($ids)])->all()->toArray());
     }
 
     /**

@@ -5,6 +5,7 @@ namespace TestApp\Model\Collection;
 
 use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\ODM\Query\SelectQuery;
+use function Crustum\Mongo\Database\Expression\greaterThan;
 
 class PaginatorPostsCollection extends BaseCollection
 {
@@ -19,7 +20,7 @@ class PaginatorPostsCollection extends BaseCollection
     public function findPopular(SelectQuery $query): SelectQuery
     {
         $field = $this->getAlias() . '.' . $this->getPrimaryKey();
-        $query->where([$field . ' >' => '1']);
+        $query->where([$field => greaterThan('1')]);
 
         return $query;
     }
