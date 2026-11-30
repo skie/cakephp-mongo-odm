@@ -262,6 +262,10 @@ in-pipeline eager load (`matching()` / `contain()` via `$lookup`), grouping or
 filtered rows are counted correctly; otherwise a fast collection-level count is
 used.
 
+Hex-string `_id` values in `where()` filters are converted to `ObjectId`
+automatically, so `count()` with `['_id' => $hex]` matches. See
+[Documents](../ODM/documents#id-to-_id-mapping) for the `id` ↔ `_id` mapping.
+
 See [Query Count](./query-builder#query-count) for additional usage of the `count()` method.
 
 <a id="table-find-list"></a>

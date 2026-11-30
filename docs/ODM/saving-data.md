@@ -864,17 +864,20 @@ $articles->save($article);
 
 When saving, ODM will [apply your rules](../ODM/validation#application-rules), and wrap the save
 operation in a database transaction (a Mongo session). It will also only update
-properties that have changed. The above `save()` call would generate an update
-operation like:
+properties that have changed. The above `save()` call would issue a Mongo update
+like:
 
-```
-update articles SET title = 'My new title' WHERE _id = 0x...002
+```php
+$collection->updateOne(
+    ['_id' => new ObjectId('000000000000000000000002')],
+    ['$set' => ['title' => 'My new title']],
+);
 ```
 
-If you had a new document, the following insert would be generated:
+If you had a new document, an insert would be issued instead:
 
-```
-insert into articles (title) values ('My new title')
+```php
+$collection->insertOne(['title' => 'My new title']);
 ```
 
 When a document is saved a few things happen:
@@ -918,6 +921,16 @@ When you are saving a document, you can also choose to save some or all the
 associated documents. By default, all first level documents will be saved. For
 example saving an Article, will also automatically update any dirty documents
 that are directly related to articles collection.
+
+Use a reference association (`belongsTo` / `hasOne` / `hasMany` /
+`belongsToMany`) when the related data lives in another collection. Use an
+embedded association (`embedOne` / `embedMany`) when the related data lives
+inside the same MongoDB document — no junction, no foreign key. See
+[Embedded Associations](../ODM/associations#embedded-associations) for the
+full boundary. Embedded children save through the parent (`$users->save($user)`
+after `$user->addresses[] = ...`, or `$users->save($addressChild)` for a
+positional `$set`); the parent `saveStrategy` (`replace` by default, `append`
+to merge) decides the write shape.
 
 You can fine tune which associations are saved by using the `associated`
 option:

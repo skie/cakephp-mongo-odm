@@ -420,8 +420,10 @@ the fields listed are used in the rule. The unique set of rules will be found
 with `find('all')`. This means that setting `$user->account->id` will not
 trigger the above rule.
 
-Many database engines allow NULLs to be unique values in UNIQUE indexes. To
-simulate this, set the `allowMultipleNulls` options to true:
+MongoDB treats `null` as an ordinary value in a unique index, while missing fields
+are indexed as `null` unless the index is `sparse` or `partial`. To allow
+multiple documents with `null` (the ODM default), set the `allowMultipleNulls`
+option to true:
 
 ```php
 $rules->add($rules->isUnique(
@@ -479,10 +481,10 @@ $rules->add($rules->existsInNullable(
 Use `existsInNullable()` instead of `existsIn()` when you want to permit null
 values in foreign keys without requiring the `allowNullableNulls` option.
 
-In most SQL databases multi-column `UNIQUE` indexes allow multiple null values
-to exist as `NULL` is not equal to itself. While, allowing multiple null values
-is the default behavior of Crustum, you can include null values in your unique
-checks using `allowMultipleNulls`:
+MongoDB unique indexes compare `null` by value, unlike SQL where `NULL != NULL`.
+Allowing multiple null values is the default behavior of Crustum. To forbid
+duplicates that contain `null`, include null values in your unique checks
+using `allowMultipleNulls`:
 
 ```php
 // Only one null value can exist in `parent_id` and `site_id`

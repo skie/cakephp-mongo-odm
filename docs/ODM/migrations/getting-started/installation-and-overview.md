@@ -23,6 +23,15 @@ Configure the Mongo connection in `config/mongo.php` (loaded through
 `Configure::load('mongo')`). Migration files live in `config/MongoMigrations/`
 by default and seed files in `config/MongoSeeds/`.
 
+Every migration command defaults to the `mongo` connection. A different
+connection is selected with `--connection <name>`; passing a DSN string fails
+fast with a clear message instead of silently misbehaving.
+
+Applied migrations are recorded in the `cake_migrations` collection (one
+unified ledger, unique on `(version, plugin)`), seed runs in the `_seeds`
+collection. Plugin migrations share the same ledger and are isolated by the
+`plugin` tag — no per-plugin journal collections.
+
 ## Overview
 
 A migration is a PHP file that describes the changes to apply to your database.
@@ -74,10 +83,10 @@ bin/cake mongo migrations migrate
 
 ## Next Steps
 
-- Use [Creating Migrations](../migrations/getting-started/creating-migrations)
+- Use [Creating Migrations](creating-migrations)
   to generate migration files with `bake`
 - Use [Running and Managing
-  Migrations](../migrations/getting-started/running-and-managing-migrations) to
+  Migrations](running-and-managing-migrations) to
   apply, roll back, and inspect migrations
-- Use [Writing Migrations](../migrations/guides/writing-migrations) for the full
+- Use [Writing Migrations](../guides/writing-migrations) for the full
   collection API and migration authoring reference

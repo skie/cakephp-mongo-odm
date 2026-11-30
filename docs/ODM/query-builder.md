@@ -533,10 +533,9 @@ $query->select([
 ```
 
 > [!NOTE]
-> The multi-branch `case()`/`addCase()` chain and its `$switch` equivalent are
-> **pending doc 50** (P1.4 conditional operator expansion). For now compose
-> nested `$cond` calls, or build the stage directly with a raw
-> `new FunctionExpression('$switch', [...])` and pass it through `select()`.
+> Multi-branch conditionals use `func()->switchExpr($branches, $default)` for
+> `$switch`. The cake-style `case()`/`addCase()` chaining does not exist —
+> compose nested `func()->cond()` calls or `switchExpr()` directly.
 
 ## Fetching Arrays Instead of Documents
 
@@ -861,7 +860,8 @@ Pass a value list to `in()` / `notIn()` — resolve sub-finds to lists first,
 expressions are rejected with a clear error.
 
 Operators in condition-array keys, such as `'view_count >'` or `'title LIKE'`,
-remain supported. You can mix both styles:
+remain supported. `LIKE` / `NOT LIKE` translate SQL `%` / `_` wildcards,
+`REGEX` / `NOT REGEX` match a verbatim pattern. You can mix both styles:
 
 ```php
 use function Crustum\Mongo\Database\Expression\greaterThan;
@@ -869,6 +869,8 @@ use function Crustum\Mongo\Database\Expression\greaterThan;
 $query = $articles->find()->where([
     'view_count' => greaterThan(1000),
     'title LIKE' => '%cake%',
+    'slug REGEX' => '^[a-z0-9-]+$',
+    'code NOT REGEX' => '^tmp-',
 ]);
 ```
 
@@ -888,6 +890,8 @@ The following predicate functions are available:
 | `lessThanOrEquals($value)` | `<=` (`$lte`) |
 | `like($value)` | `LIKE` (`$regex`, `%`/`_` wildcards) |
 | `notLike($value)` | `NOT LIKE` |
+| `regex($value, $options = '')` | Verbatim `$regex`, no `%`/`_` translation |
+| `notRegex($value, $options = '')` | Verbatim negated `$regex` |
 | `in($values)` | `$in`, accepting a list of values |
 | `notIn($values)` | `$nin`, accepting a list of values |
 | `inOrNull($values)` | `$in (...) OR field IS NULL` |
@@ -1110,24 +1114,34 @@ conditions:
       });
   ```
 
-- `like()` Creates a condition using a regex comparison. The pattern is used
-  verbatim as a `$regex` pattern (SQL `%`/`_` wildcards are not translated —
-  write regex directly):
+- `like()` Creates an SQL `LIKE` condition (`%` / `_` wildcards are translated —
+  Cake parity). For a verbatim regex use `regex()`:
 
   ```php
   $query = $cities->find()
       ->where(function (QueryExpression $exp, SelectQuery $q) {
-          return $exp->like('name', '^A.*$');
+          return $exp->like('name', 'A%');
       });
   # {name: {$regex: '^A.*$'}}
   ```
 
-- `notLike()` Creates a negated regex condition:
+- `regex()` Creates a verbatim regex condition (no `%` / `_` translation):
 
   ```php
   $query = $cities->find()
       ->where(function (QueryExpression $exp, SelectQuery $q) {
-          return $exp->notLike('name', '^A.*$');
+          return $exp->regex('name', '^A.*$');
+      });
+  # {name: {$regex: '^A.*$'}}
+  ```
+
+- `notLike()` Creates a negated SQL `LIKE` condition. `notRegex()` is the
+  verbatim negated variant:
+
+  ```php
+  $query = $cities->find()
+      ->where(function (QueryExpression $exp, SelectQuery $q) {
+          return $exp->notLike('name', 'A%');
       });
   ```
 

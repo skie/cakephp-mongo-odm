@@ -17,7 +17,7 @@ bin/cake bake mongo_migration CreateProducts
 
 This creates an empty migration that you can edit to add any fields, indexes,
 and validators you need. See [Writing
-Migrations](../migrations/guides/writing-migrations) for more information on
+Migrations](../guides/writing-migrations) for more information on
 using `Collection` objects to define schema changes.
 
 > [!NOTE]
@@ -108,14 +108,17 @@ Fields on the command line follow this pattern:
 
 ```text
 fieldName:fieldType?[length]:default[value]:unique
+fieldName:fieldType?[length]:index[:indexName]
 ```
 
 Examples of valid field definitions:
 
 - `email:string?`
-- `email:string:unique`
+- `email:string:unique` (unique index named `unique_email`)
 - `email:string?[50]`
 - `email:string[120]:unique`
+- `email:string:index` (non-unique index named `index_email`)
+- `email:string:index:email_lookup` (non-unique index with a custom name)
 
 While defining decimal fields, the `length` can include precision and scale:
 
@@ -135,7 +138,8 @@ Supported value types include:
 - Strings: `'hello'` or `"world"` such as `status:string:default['pending']`
 - Null: `null` or `NULL` such as `description:text?:default[null]`
 
-The `:unique` part marks the field with a unique index.
+The `:unique` part marks the field with a unique index. Use `:index` (or
+`:index:NAME`) for a non-unique index instead.
 
 There are some heuristics for choosing field types when left unspecified or set
 to an invalid value. The default field type is `string`:
@@ -143,6 +147,10 @@ to an invalid value. The default field type is `string`:
 - `id` and any `*_id` field: `objectid`
 - `created`, `modified`, `updated`: `datetime` (stored as Mongo `date`)
 - `latitude`, `longitude`, `lat`, `lng`: `decimal` (stored as `decimal128`)
+
+Unknown types and unknown option keys are rejected: migration-time definitions
+throw instead of silently defaulting, so typos fail loudly at bake/record time
+rather than at runtime.
 
 Additionally, you can create an empty migration file if you want full control
 over what needs to be executed by omitting column definitions:
@@ -280,6 +288,11 @@ class AlterPriceOnProducts extends BaseMigration
 }
 ```
 
+When hand-writing migrations, prefer the explicit
+`$collection->changeField('price', 'decimal128', [...])` node: unlike a plain
+re-add it records the change intent and inverts to the previous definition on
+rollback. See [Writing Migrations](../guides/writing-migrations).
+
 > [!WARNING]
 > Changing the type of a field can result in data loss if the current and
 > target field type are not compatible. For example, converting a string to a
@@ -304,7 +317,7 @@ use Crustum\Mongo\Migration\BaseMigration;
 
 class RemovePriceFromProducts extends BaseMigration
 {
-    public function up(): void
+    public function change(): void
     {
         $collection = $this->collection('products');
         $collection->removeField('price');
@@ -314,5 +327,9 @@ class RemovePriceFromProducts extends BaseMigration
 ```
 
 > [!NOTE]
-> `removeField()` is not reversible, so it must be called in the `up()` method.
-> Add a corresponding `addColumn()` call to the `down()` method.
+> `removeField()` in `change()` rolls forward by dropping the property from
+> the validator, but rolls back only when the field was declared in the same
+> migration (the pre-image is captured at record time). Rolling back the
+> removal of a pre-existing field throws `IrreversibleMigrationException` —
+> write a follow-up migration with a corresponding `addColumn()` call instead
+> of relying on automatic reversal.
