@@ -8,6 +8,7 @@ use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\Orm\Bridge\BelongsToMany;
 use Crustum\Mongo\Orm\Bridge\MongoCollectionAwareInterface;
 use Crustum\Mongo\Test\TestCase\ODM\TestCase;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use TestApp\Model\Entity\Order;
 use TestApp\Model\Table\BridgeOrdersTable;
@@ -162,5 +163,94 @@ class BelongsToManyTest extends TestCase
         $this->assertSame('bridge_orders_tags', $association->getJunctionCollectionName());
         $this->assertSame('bridge_order_id', $association->getSourceForeignKey());
         $this->assertSame('tag_id', $association->getTargetForeignKey());
+    }
+
+    /**
+     * Tests that the junction falls back to the conventional collection.
+     *
+     * @return void
+     */
+    public function testLoadViaDefaultJunction(): void
+    {
+        $junction = $this->getCollectionLocator()->get('bridge_orders_bridge_tags');
+        $junction->deleteAll([]);
+        $junction->saveOrFail($junction->newDocument(['bridge_order_id' => 1, 'tag_id' => '000000000000000000000001']));
+        $junction->saveOrFail($junction->newDocument(['title' => 'orphan link']));
+
+        try {
+            $association = new BelongsToMany('Tags', $this->Orders, [
+                'className' => 'BridgeTags',
+                'pivot' => BelongsToMany::PIVOT_JUNCTION,
+                'sourceForeignKey' => 'bridge_order_id',
+                'targetForeignKey' => 'tag_id',
+            ]);
+
+            $this->assertSame('bridge_orders_bridge_tags', $association->getJunctionCollectionName());
+
+            $order = new Order(['id' => 1, 'customer_name' => 'alice']);
+            $association->load([$order]);
+
+            $this->assertCount(1, $order->tags);
+            $this->assertSame('urgent', $order->tags[0]->get('name'));
+        } finally {
+            $junction->deleteAll([]);
+        }
+    }
+
+    /**
+     * Tests that an explicit junction collection instance is used as-is.
+     *
+     * @return void
+     */
+    public function testExplicitJunctionInstance(): void
+    {
+        $tags = $this->getCollectionLocator()->get('Tags');
+        $tags->saveOrFail($tags->newDocument(['_id' => '0000000000000000000000a2', 'name' => 'urgent']));
+
+        $junction = $this->getCollectionLocator()->get('OrdersTags');
+        $junction->deleteAll([]);
+        $junction->saveOrFail($junction->newDocument(['bridge_order_id' => 1, 'tag_id' => '0000000000000000000000a2']));
+
+        try {
+            $association = new BelongsToMany('Tags', $this->Orders, [
+                'pivot' => BelongsToMany::PIVOT_JUNCTION,
+                'through' => $junction,
+                'sourceForeignKey' => 'bridge_order_id',
+                'targetForeignKey' => 'tag_id',
+            ]);
+
+            $this->assertSame('orders_tags', $association->getJunctionCollectionName());
+
+            $order = new Order(['id' => 1, 'customer_name' => 'alice']);
+            $association->load([$order]);
+
+            $this->assertCount(1, $order->tags);
+            $this->assertSame('urgent', $order->tags[0]->get('name'));
+        } finally {
+            $tags->deleteAll(['_id' => '0000000000000000000000a2']);
+            $junction->deleteAll([]);
+        }
+    }
+
+    /**
+     * Tests that the junction must resolve to a BaseCollection.
+     *
+     * @return void
+     */
+    public function testJunctionRequiresCollection(): void
+    {
+        $this->getCollectionLocator()->set('OrdersTags', new Table(['alias' => 'OrdersTags']));
+
+        $association = new BelongsToMany('Tags', $this->Orders, [
+            'pivot' => BelongsToMany::PIVOT_JUNCTION,
+            'junctionCollection' => 'OrdersTags',
+            'sourceForeignKey' => 'bridge_order_id',
+            'targetForeignKey' => 'tag_id',
+        ]);
+
+        $order = new Order(['id' => 1, 'customer_name' => 'alice']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $association->load([$order]);
     }
 }

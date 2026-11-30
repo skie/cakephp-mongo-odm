@@ -155,4 +155,47 @@ class HasManyTest extends TestCase
         $this->assertInstanceOf(SelectQuery::class, $query);
         $this->assertCount(3, $query->all()->toList());
     }
+
+    /**
+     * Tests that load() applies target conditions.
+     *
+     * @return void
+     */
+    public function testLoadWithConditions(): void
+    {
+        $association = new HasMany('Posts', $this->Orders, [
+            'className' => 'BridgePosts',
+            'foreignKey' => 'order_id',
+            'property' => 'posts',
+            'conditions' => ['title' => 'order one post'],
+        ]);
+
+        $match = new Order(['id' => 1, 'customer_name' => 'alice']);
+        $miss = new Order(['id' => 2, 'customer_name' => 'bob']);
+        $association->load([$match, $miss]);
+
+        $this->assertCount(1, $match->posts);
+        $this->assertSame([], $miss->posts);
+    }
+
+    /**
+     * Tests that save() skips non-array rows.
+     *
+     * @return void
+     */
+    public function testSaveSkipsNonArrayRows(): void
+    {
+        $association = new HasMany('Posts', $this->Orders, [
+            'className' => 'BridgePosts',
+            'foreignKey' => 'order_id',
+            'property' => 'posts',
+        ]);
+
+        $order = new Order(['id' => 5, 'customer_name' => 'fred']);
+        $this->assertTrue($association->save($order, [['title' => 'kept'], 'scalar']));
+
+        $docs = $this->Posts->find()->where(['order_id' => 5])->toArray();
+        $this->assertCount(1, $docs);
+        $this->assertSame('kept', $docs[0]->get('title'));
+    }
 }

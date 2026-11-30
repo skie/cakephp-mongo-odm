@@ -6,6 +6,7 @@ namespace Crustum\Mongo\Test\TestCase\ODM\Association;
 use ArrayObject;
 use Cake\Database\Exception\DatabaseException;
 use Cake\Event\Event;
+use Crustum\Mongo\ODM\Association;
 use Crustum\Mongo\ODM\Association\HasOne;
 use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\ODM\Document;
@@ -204,6 +205,26 @@ class HasOneTest extends TestCase
     }
 
     /**
+     * Tests that a lookup-strategy contain with fields injects the binding key
+     * into the sub-pipeline projection and still hydrates the association.
+     */
+    public function testLookupContainFieldsInjectsBindingKey(): void
+    {
+        $this->user->hasOne('Profiles');
+
+        $result = $this->user->find()
+            ->where(['Users._id' => '000000000000000000000003'])
+            ->contain(['Profiles' => [
+                'strategy' => Association::STRATEGY_LOOKUP,
+                'fields' => ['first_name'],
+            ]])
+            ->firstOrFail();
+
+        $this->assertNotEmpty($result->profile);
+        $this->assertSame('larry', $result->profile->first_name);
+    }
+
+    /**
      * Test that saveAssociated() ignores non entity values.
      */
     public function testSaveAssociatedOnlyEntities(): void
@@ -387,6 +408,94 @@ class HasOneTest extends TestCase
         $this->assertTrue($association->cascadeDelete($user));
         $query = $this->profile->find()->where(['user_id' => '000000000000000000000003']);
         $this->assertSame(0, $query->count(), 'Matching record was deleted.');
+    }
+
+    /**
+     * Test that saveAssociated() persists a new target and back-fills the key.
+     */
+    public function testSaveAssociatedPersistsTarget(): void
+    {
+        $users = $this->getCollectionLocator()->get('Users');
+        $users->hasOne('Profiles');
+        $assoc = $users->getAssociation('Profiles');
+
+        $user = $users->newDocument([
+            'username' => 'new-user',
+            'profile' => ['first_name' => 'New', 'last_name' => 'User'],
+        ], ['associated' => ['Profiles']]);
+        $saved = $users->saveOrFail($user, ['associated' => ['Profiles']]);
+
+        $this->assertSame($saved->get('_id'), $saved->profile->user_id);
+        $this->assertTrue($assoc->getTarget()->exists(['user_id' => $saved->get('_id')]));
+    }
+
+    /**
+     * Test that saveAssociated() returns false when the target fails to save.
+     */
+    public function testSaveAssociatedFailsWhenTargetInvalid(): void
+    {
+        $users = $this->getCollectionLocator()->get('Users');
+        $users->hasOne('Profiles');
+        $users->getAssociation('Profiles')->getTarget()->getValidator()->requirePresence('first_name', 'create');
+
+        $user = $users->newDocument([
+            'username' => 'new-user',
+            'profile' => ['last_name' => 'User'],
+        ], ['associated' => ['Profiles']]);
+
+        $this->assertFalse($users->save($user, ['associated' => ['Profiles']]));
+        $this->assertNotEmpty($user->profile->getErrors());
+        $this->assertNull($user->profile->user_id);
+    }
+
+    /**
+     * Tests that a select-strategy contain loads the associated document.
+     */
+    public function testContainSelectStrategy(): void
+    {
+        $users = $this->getCollectionLocator()->get('Users');
+        $users->hasOne('Profiles')->setStrategy('select');
+
+        $user = $users->find()
+            ->where(['Users._id' => '000000000000000000000001'])
+            ->contain('Profiles')
+            ->firstOrFail();
+
+        $this->assertSame('mariano', $user->profile->first_name);
+    }
+
+    /**
+     * Tests that matching() filters source rows through the association.
+     */
+    public function testMatchingFiltersByAssociation(): void
+    {
+        $users = $this->getCollectionLocator()->get('Users');
+        $users->hasOne('Profiles');
+
+        $result = $users->find()
+            ->matching('Profiles', fn($q) => $q->where(['Profiles.first_name' => 'mariano']))
+            ->toArray();
+
+        $this->assertCount(1, $result);
+        $this->assertSame('mariano', $result[0]->username);
+    }
+
+    /**
+     * Tests that notMatching() without conditions returns sources with no target.
+     */
+    public function testNotMatchingExcludesAssociated(): void
+    {
+        $users = $this->getCollectionLocator()->get('Users');
+        $users->hasOne('Profiles');
+
+        $users->getAssociation('Profiles')->getTarget()->deleteAll(['user_id' => '000000000000000000000004']);
+
+        $result = $users->find()
+            ->notMatching('Profiles')
+            ->toArray();
+
+        $this->assertCount(1, $result);
+        $this->assertSame('garrett', $result[0]->username);
     }
 
     /**

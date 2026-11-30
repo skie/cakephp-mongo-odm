@@ -3,9 +3,14 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\Orm\Bridge;
 
+use Cake\Datasource\EntityInterface;
 use Cake\ORM\Association as CakeAssociation;
+use Crustum\Mongo\Orm\Bridge\BelongsTo;
+use Crustum\Mongo\Orm\Bridge\DBRef as BridgeDBRef;
 use Crustum\Mongo\Orm\Bridge\Proxy\BelongsToProxy;
+use Crustum\Mongo\Orm\Bridge\Proxy\DBRefProxy;
 use Crustum\Mongo\Test\TestCase\ODM\TestCase;
+use RuntimeException;
 use TestApp\Model\Table\OrdersTable;
 
 /**
@@ -216,5 +221,171 @@ class ProxyTest extends TestCase
             $profiles->find()->count(),
             'bridge properties not listed in `associate` must be skipped',
         );
+    }
+
+    /**
+     * Tests that mongoDbref() registers a DBRef bridge and proxy.
+     *
+     * @return void
+     */
+    public function testRegistersDbref(): void
+    {
+        $bridge = $this->Orders->mongoDbref('File', ['property' => 'file']);
+
+        $this->assertInstanceOf(BridgeDBRef::class, $bridge);
+        $this->assertInstanceOf(DBRefProxy::class, $this->Orders->associations()->get('File'));
+    }
+
+    /**
+     * Tests that saveWithBridge() skips null and empty bridge values.
+     *
+     * @return void
+     */
+    public function testSaveWithBridgeSkipsNullAndEmpty(): void
+    {
+        $documents = $this->getCollectionLocator()->get('Documents');
+        $documents->deleteAll([]);
+
+        $order = $this->Orders->newEmptyEntity();
+        $order->set('customer_name', 'bridged');
+        $order->set('documents', null);
+        $order->setDirty('documents', true);
+        $order->set('profile', []);
+        $order->setDirty('profile', true);
+
+        $saved = $this->Orders->saveWithBridge($order);
+
+        $this->assertNotFalse($saved);
+        $this->assertSame(0, $documents->find()->count());
+        $this->assertFalse($saved->hasErrors());
+    }
+
+    /**
+     * Tests that saveWithBridge() returns false when the SQL save fails.
+     *
+     * @return void
+     */
+    public function testSaveWithBridgeSqlFailure(): void
+    {
+        $order = $this->Orders->newEmptyEntity();
+        $order->set('customer_name', 'bad');
+        $order->setError('customer_name', 'Invalid');
+
+        $result = $this->Orders->saveWithBridge($order);
+
+        $this->assertFalse($result);
+        $this->assertTrue($order->isNew());
+    }
+
+    /**
+     * Tests that saveWithBridge() reports a failing Mongo write on the entity.
+     *
+     * @return void
+     */
+    public function testSaveWithBridgeMongoFailure(): void
+    {
+        $bridge = new class ('Boom', $this->Orders, [
+            'property' => 'boom',
+            'foreignKey' => 'order_id',
+        ]) extends BelongsTo {
+            /**
+             * @param \Cake\Datasource\EntityInterface $entity The source entity.
+             * @param mixed $value The dirty value.
+             */
+            public function save(EntityInterface $entity, mixed $value): bool
+            {
+                throw new RuntimeException('mongo down');
+            }
+        };
+        $this->Orders->associations()->add('Boom', new BelongsToProxy('Boom', $this->Orders, $bridge));
+
+        $order = $this->Orders->newEmptyEntity();
+        $order->set('customer_name', 'bridged');
+        $order->set('boom', ['title' => 'x']);
+        $order->setDirty('boom', true);
+
+        $result = $this->Orders->saveWithBridge($order, ['associate' => ['boom']]);
+
+        $this->assertFalse($result);
+        $this->assertSame(['boom' => ['mongo down']], $order->getErrors());
+        $this->assertTrue($order->isNew());
+    }
+
+    /**
+     * Tests that deleteWithBridge() cascades to dependent Mongo documents.
+     *
+     * @return void
+     */
+    public function testDeleteWithBridgeCascades(): void
+    {
+        $profiles = $this->getCollectionLocator()->get('Profiles');
+        $profiles->deleteAll([]);
+
+        $order = $this->Orders->newEmptyEntity();
+        $order->set('customer_name', 'del me');
+        $saved = $this->Orders->save($order);
+        $this->assertNotFalse($saved);
+
+        $profiles->saveOrFail($profiles->newDocument(['order_id' => $saved->get('id'), 'username' => 'u']));
+        $this->Orders->associations()->get('Profiles')->getBridge()->setDependent(true);
+
+        $this->assertTrue($this->Orders->deleteWithBridge($saved));
+        $this->assertSame(0, $profiles->find()->where(['order_id' => $saved->get('id')])->count());
+        $this->assertFalse($this->Orders->exists(['id' => $saved->get('id')]));
+    }
+
+    /**
+     * Tests that deleteWithBridge() leaves Mongo documents without dependent.
+     *
+     * @return void
+     */
+    public function testDeleteWithBridgeWithoutDependent(): void
+    {
+        $profiles = $this->getCollectionLocator()->get('Profiles');
+        $profiles->deleteAll([]);
+        $before = $profiles->find()->count();
+
+        $order = $this->Orders->newEmptyEntity();
+        $order->set('customer_name', 'del me');
+        $saved = $this->Orders->save($order);
+        $this->assertNotFalse($saved);
+
+        $profiles->saveOrFail($profiles->newDocument(['order_id' => $saved->get('id'), 'username' => 'u']));
+
+        $this->assertTrue($this->Orders->deleteWithBridge($saved));
+        $this->assertSame($before + 1, $profiles->find()->count());
+    }
+
+    /**
+     * Tests that deleteWithBridge() reports a failing cascade on the entity.
+     *
+     * @return void
+     */
+    public function testDeleteWithBridgeCascadeFailure(): void
+    {
+        $bridge = new class ('Boom', $this->Orders, [
+            'property' => 'boom',
+            'foreignKey' => 'order_id',
+        ]) extends BelongsTo {
+            /**
+             * @param \Cake\Datasource\EntityInterface $entity The source entity.
+             * @param array<string, mixed> $options Delete options.
+             */
+            public function cascadeDelete(EntityInterface $entity, array $options = []): bool
+            {
+                return false;
+            }
+        };
+        $bridge->setDependent(true);
+        $this->Orders->associations()->add('Boom', new BelongsToProxy('Boom', $this->Orders, $bridge));
+
+        $order = $this->Orders->newEmptyEntity();
+        $order->set('customer_name', 'del me');
+        $saved = $this->Orders->save($order);
+        $this->assertNotFalse($saved);
+
+        $this->assertFalse($this->Orders->deleteWithBridge($saved));
+        $this->assertSame(['Cascade delete failed for: boom'], $saved->getError('_bridge'));
+        $this->assertTrue($this->Orders->exists(['id' => $saved->get('id')]));
     }
 }

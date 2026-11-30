@@ -155,6 +155,76 @@ class ObjectIdTypeTest extends TestCase
     }
 
     /**
+     * Test toDatabase with non-string scalar passes value through
+     *
+     * @return void
+     */
+    public function testToDatabaseWithIntegerPassthrough(): void
+    {
+        $this->assertSame(42, $this->type->toDatabase(42, $this->driver));
+    }
+
+    /**
+     * Test marshal with integer returns string
+     *
+     * @return void
+     */
+    public function testMarshalWithInteger(): void
+    {
+        $this->assertSame('42', $this->type->marshal(42));
+    }
+
+    /**
+     * Test marshal with float returns string
+     *
+     * @return void
+     */
+    public function testMarshalWithFloat(): void
+    {
+        $this->assertSame('42.5', $this->type->marshal(42.5));
+    }
+
+    /**
+     * Test marshal with invalid string returns null
+     *
+     * @return void
+     */
+    public function testMarshalWithInvalidString(): void
+    {
+        $this->assertNull($this->type->marshal('invalid'));
+    }
+
+    /**
+     * Test marshal with boolean returns string
+     *
+     * @return void
+     */
+    public function testMarshalWithBoolean(): void
+    {
+        $this->assertSame('1', $this->type->marshal(true));
+    }
+
+    /**
+     * Test marshal with array returns null
+     *
+     * @return void
+     */
+    public function testMarshalWithArray(): void
+    {
+        $this->assertNull($this->type->marshal(['507f1f77bcf86cd799439011']));
+    }
+
+    /**
+     * Test newId generates an ObjectId
+     *
+     * @return void
+     */
+    public function testNewId(): void
+    {
+        $this->assertInstanceOf(ObjectId::class, $this->type->newId());
+    }
+
+    /**
      * Test isHex accepts 24-character hex and rejects other strings.
      *
      * @return void

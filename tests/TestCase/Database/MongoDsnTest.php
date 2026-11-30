@@ -142,4 +142,57 @@ class MongoDsnTest extends TestCase
             MongoDsn::build($parsed),
         );
     }
+
+    /**
+     * A connection string without hosts is rejected.
+     *
+     * @return void
+     */
+    public function testParseRejectsMissingHosts(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('has no hosts');
+
+        MongoDsn::parse('mongodb://?retryWrites=true');
+    }
+
+    /**
+     * Non-scalar query options are skipped.
+     *
+     * @return void
+     */
+    public function testParseSkipsNonScalarOptions(): void
+    {
+        $parsed = MongoDsn::parse('mongodb://localhost:27017/mydb?flag=x&filter[a]=1');
+
+        $this->assertSame(['flag' => 'x'], $parsed['options']);
+    }
+
+    /**
+     * Build accepts a comma-separated hosts string.
+     *
+     * @return void
+     */
+    public function testBuildFromHostsString(): void
+    {
+        $built = MongoDsn::build(['hosts' => 'h1:27017, h2:27017', 'database' => 'mydb']);
+
+        $this->assertSame('mongodb://h1:27017,h2:27017/mydb', $built);
+    }
+
+    /**
+     * Build with a username but no password omits the colon.
+     *
+     * @return void
+     */
+    public function testBuildUsernameWithoutPassword(): void
+    {
+        $built = MongoDsn::build([
+            'username' => 'u',
+            'hosts' => ['h1:27017'],
+            'database' => 'mydb',
+        ]);
+
+        $this->assertSame('mongodb://u@h1:27017/mydb', $built);
+    }
 }

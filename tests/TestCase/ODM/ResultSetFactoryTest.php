@@ -7,14 +7,19 @@ use Cake\Datasource\ResultSetInterface;
 use Cake\Log\Log;
 use Cake\ORM\DtoMapper;
 use Crustum\Mongo\Database\Log\QueryLogger;
+use Crustum\Mongo\ODM\Document;
+use Crustum\Mongo\ODM\ResultSet;
 use Crustum\Mongo\ODM\ResultSetFactory;
+use InvalidArgumentException;
 use Mockery;
+use MongoDB\Model\BSONDocument;
 use PHPUnit\Framework\Attributes\CoversClass;
 use TestApp\Dto\ArticleArrayDto;
 use TestApp\Dto\ArticleDto;
 use TestApp\Dto\AuthorArrayDto;
 use TestApp\Dto\AuthorDto;
 use TestApp\Dto\CommentDto;
+use TestApp\Dto\SchemaMappedDto;
 use TestApp\Dto\SimpleArticleDto;
 use TestApp\Model\Document\ProtectedArticle;
 
@@ -563,5 +568,153 @@ class ResultSetFactoryTest extends TestCase
         $this->assertInstanceOf(SimpleArticleDto::class, $result);
         $this->assertSame('000000000000000000000003', $result->_id);
         $this->assertSame('Hydrate Test', $result->title);
+    }
+
+    /**
+     * Test createResultSet() without hydration keeps rows untouched.
+     */
+    public function testCreateResultSetWithoutHydrationKeepsRows(): void
+    {
+        $rows = [
+            ['_id' => '000000000000000000000001', 'title' => 'First Article'],
+            ['_id' => '000000000000000000000002', 'title' => 'Second Article'],
+        ];
+
+        $results = $this->factory->createResultSet($rows, ['hydrate' => false]);
+
+        $this->assertInstanceOf(ResultSet::class, $results);
+        $this->assertSame($rows, $results->toArray());
+    }
+
+    /**
+     * Test createResultSet() hydrates rows into documents with a source.
+     */
+    public function testCreateResultSetHydratesDocumentsWithSource(): void
+    {
+        $rows = [
+            ['_id' => '000000000000000000000001', 'title' => 'First Article'],
+            ['_id' => '000000000000000000000002', 'title' => 'Second Article'],
+        ];
+
+        $results = $this->factory->createResultSet($rows, ['hydrate' => true, 'source' => 'Articles']);
+
+        $this->assertInstanceOf(ResultSetInterface::class, $results);
+        $documents = $results->toArray();
+        $this->assertCount(2, $documents);
+        foreach ($documents as $i => $document) {
+            $this->assertInstanceOf(Document::class, $document);
+            $this->assertSame('Articles', $document->getSource());
+            $this->assertSame($rows[$i]['title'], $document->title);
+            $this->assertFalse($document->isNew());
+        }
+    }
+
+    /**
+     * Test createResultSet() hydrates BSON documents and nested lists.
+     */
+    public function testCreateResultSetHydratesBsonAndNestedLists(): void
+    {
+        $rows = [
+            new BSONDocument(['_id' => '000000000000000000000001', 'title' => 'First Article']),
+            ['tags' => [['_id' => '000000000000000000000001', 'name' => 'tag1']]],
+        ];
+
+        $documents = $this->factory->createResultSet($rows)->toArray();
+
+        $this->assertInstanceOf(Document::class, $documents[0]);
+        $this->assertSame('First Article', $documents[0]->title);
+        $this->assertInstanceOf(Document::class, $documents[1]);
+        $tags = $documents[1]->tags;
+        $this->assertIsArray($tags);
+        $this->assertInstanceOf(Document::class, $tags[0]);
+        $this->assertSame('tag1', $tags[0]->name);
+    }
+
+    /**
+     * Test createResultSet() passes documents and scalars through untouched.
+     */
+    public function testCreateResultSetPassesThroughDocumentsAndScalars(): void
+    {
+        $document = new Document(['title' => 'Kept'], ['source' => 'Articles']);
+        $rows = [$document, 'scalar', 42, null];
+
+        $results = $this->factory->createResultSet($rows)->toArray();
+
+        $this->assertSame($document, $results[0]);
+        $this->assertSame('scalar', $results[1]);
+        $this->assertSame(42, $results[2]);
+        $this->assertNull($results[3]);
+    }
+
+    /**
+     * Test normalizeRowForDto() converts nested documents into arrays.
+     */
+    public function testNormalizeRowForDtoConvertsEntities(): void
+    {
+        $author = new Document(['name' => 'mariano'], ['source' => 'Authors']);
+        $comment = new Document(['comment' => 'Nice'], ['source' => 'Comments']);
+        $document = new Document(
+            ['title' => 'First Article', 'author' => $author, 'comments' => [$comment], 'views' => 3],
+            ['source' => 'Articles'],
+        );
+
+        $normalized = $this->factory->normalizeRowForDto($document);
+
+        $this->assertSame(
+            [
+                'title' => 'First Article',
+                'author' => ['name' => 'mariano'],
+                'comments' => [['comment' => 'Nice']],
+                'views' => 3,
+            ],
+            $normalized,
+        );
+    }
+
+    /**
+     * Test normalizeRowForDto() casts non-array rows.
+     */
+    public function testNormalizeRowForDtoCastsNonArray(): void
+    {
+        $this->assertSame([42], $this->factory->normalizeRowForDto(42));
+    }
+
+    /**
+     * Test setResultSetClass() rejects classes outside the contract.
+     */
+    public function testSetResultSetClassRejectsInvalid(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->factory->setResultSetClass(stdClass::class);
+    }
+
+    /**
+     * Test getDtoMapper() returns the shared mapper instance.
+     */
+    public function testGetDtoMapperReturnsSharedInstance(): void
+    {
+        $mapper = $this->factory->getDtoMapper();
+
+        $this->assertInstanceOf(DtoMapper::class, $mapper);
+        $this->assertSame($mapper, $this->factory->getDtoMapper());
+    }
+
+    /**
+     * Test hydrateDto() remaps BSON field names to DTO parameters.
+     */
+    public function testHydrateDtoMapsFieldNames(): void
+    {
+        DtoMapper::clearCache();
+        ResultSetFactory::clearDtoHydratorCache();
+
+        $result = $this->factory->hydrateDto(
+            ['_id' => '000000000000000000000001', 'status' => 'active', 'title' => 'Mapped'],
+            SchemaMappedDto::class,
+        );
+
+        $this->assertInstanceOf(SchemaMappedDto::class, $result);
+        $this->assertSame('000000000000000000000001', $result->id);
+        $this->assertSame('active', $result->status);
+        $this->assertSame('Mapped', $result->title);
     }
 }

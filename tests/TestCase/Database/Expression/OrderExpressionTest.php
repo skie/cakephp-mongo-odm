@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\Database\Expression;
 
+use Cake\Database\Expression\IdentifierExpression as CakeIdentifierExpression;
 use Cake\Database\ValueBinder;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Expression\ComparisonExpression;
@@ -148,6 +149,98 @@ class OrderExpressionTest extends TestCase
         $this->assertCount(3, $visited);
         $this->assertInstanceOf(OrderByExpression::class, $visited[0]);
         $this->assertContainsOnlyInstancesOf(OrderClauseExpression::class, [$visited[1], $visited[2]]);
+    }
+
+    /**
+     * Test cloning a clause with a plain field keeps the conditions.
+     *
+     * @return void
+     */
+    public function testClauseClonePlainField(): void
+    {
+        $clause = new OrderClauseExpression('title', 'DESC');
+        $clone = clone $clause;
+
+        $this->assertSame(['title' => -1], $clone->getConditions());
+        $this->assertSame('{"title":-1}', $clone->sql(new ValueBinder()));
+    }
+
+    /**
+     * Test adding a Cake expression object wraps it in a clause.
+     *
+     * @return void
+     */
+    public function testAddExpressionObject(): void
+    {
+        $inner = new ComparisonExpression('age', 18, '>');
+        $expression = new OrderByExpression();
+        $expression->add($inner);
+
+        $clauses = $expression->getClauses();
+        $this->assertCount(1, $clauses);
+        $this->assertSame(['{"age":{"$gt":18}}' => 1], $expression->getConditions());
+    }
+
+    /**
+     * Test a map value holding a clause instance is kept as-is.
+     *
+     * @return void
+     */
+    public function testMapWithClauseValue(): void
+    {
+        $clause = new OrderClauseExpression('title', 'DESC');
+        $expression = new OrderByExpression(['title' => $clause]);
+
+        $this->assertSame([$clause], $expression->getClauses());
+        $this->assertSame(['title' => -1], $expression->getConditions());
+    }
+
+    /**
+     * Test a clause on a Mongo expression field uses its JSON shape.
+     *
+     * @return void
+     */
+    public function testClauseMongoField(): void
+    {
+        $field = new ComparisonExpression('age', 18, '>');
+        $clause = new OrderClauseExpression($field, 'asc');
+
+        $this->assertSame(['{"age":{"$gt":18}}' => 1], $clause->getConditions());
+    }
+
+    /**
+     * Test a clause on a Cake expression field uses its SQL string.
+     *
+     * @return void
+     */
+    public function testClauseCakeField(): void
+    {
+        $field = new CakeIdentifierExpression('title');
+        $clause = new OrderClauseExpression($field, 'desc');
+
+        $this->assertSame(
+            [$field->sql(new ValueBinder()) => -1],
+            $clause->getConditions(),
+        );
+    }
+
+    /**
+     * Test traversing a clause with a plain field visits only the clause.
+     *
+     * @return void
+     */
+    public function testClauseTraversePlainField(): void
+    {
+        $clause = new OrderClauseExpression('title', 'asc');
+
+        $visited = [];
+        $result = $clause->traverse(function ($node) use (&$visited): void {
+            $visited[] = $node;
+        });
+
+        $this->assertSame($clause, $result);
+        $this->assertCount(1, $visited);
+        $this->assertSame($clause, $visited[0]);
     }
 
     /**

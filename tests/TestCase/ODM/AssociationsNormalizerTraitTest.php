@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\ODM;
 
 use Crustum\Mongo\ODM\AssociationsNormalizerTrait;
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -12,7 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * @ported-from \Cake\Test\TestCase\ORM\AssociationsNormalizerTraitTest
  */
-#[CoversClass(AssociationsNormalizerTrait::class)]
+#[CoversTrait(AssociationsNormalizerTrait::class)]
 class AssociationsNormalizerTraitTest extends TestCase
 {
     /**

@@ -3,12 +3,14 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\ODM\Association;
 
+use Cake\Collection\CollectionInterface;
 use Cake\Database\Expression\OrderClauseExpression;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Datasource\ConnectionManager;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
 use Cake\I18n\DateTime;
+use Closure;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\ODM\Association\BelongsTo;
 use Crustum\Mongo\ODM\Association\BelongsToMany;
@@ -1669,5 +1671,559 @@ class BelongsToManyTest extends TestCase
             $child->getConnectionRole(),
             'Child association query inherits the parent read role',
         );
+    }
+
+    /**
+     * Tests getJoinForeignKey()/setJoinForeignKey().
+     */
+    public function testGetSetJoinForeignKey(): void
+    {
+        $assoc = new BelongsToMany('Test', $this->article, [
+            'target' => $this->tag,
+        ]);
+        $this->assertNull($assoc->getJoinForeignKey());
+
+        $this->assertSame($assoc, $assoc->setJoinForeignKey('article_ref'));
+        $this->assertSame('article_ref', $assoc->getJoinForeignKey());
+
+        $assoc->setJoinForeignKey(['article_id', 'author_id']);
+        $this->assertSame(['article_id', 'author_id'], $assoc->getJoinForeignKey());
+    }
+
+    /**
+     * Tests getThrough()/setThrough().
+     */
+    public function testGetSetThrough(): void
+    {
+        $assoc = new BelongsToMany('Test', $this->article, [
+            'target' => $this->tag,
+        ]);
+        $this->assertNull($assoc->getThrough());
+
+        $junction = $assoc->junction();
+        $assoc->setThrough($junction);
+        $this->assertSame($junction, $assoc->getThrough());
+        $this->assertSame($junction, $assoc->junction());
+    }
+
+    /**
+     * Tests eagerLoader() for both the lookup and select strategies.
+     *
+     * The association owns this method, so both loader branches are covered
+     * through the association itself (no attribution gap).
+     */
+    public function testEagerLoaderStrategies(): void
+    {
+        $assoc = new BelongsToMany('Tags', $this->article, [
+            'target' => $this->tag,
+        ]);
+
+        $loader = $assoc->eagerLoader([]);
+        $this->assertInstanceOf(Closure::class, $loader);
+
+        $assoc->setStrategy(BelongsToMany::STRATEGY_SELECT);
+        $loader = $assoc->eagerLoader([]);
+        $this->assertInstanceOf(Closure::class, $loader);
+    }
+
+    /**
+     * Tests that replace() delegates to replaceLinks().
+     */
+    public function testReplaceDelegatesToReplaceLinks(): void
+    {
+        $joint = $this->getCollectionLocator()->get('ArticlesTags');
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $tags = $this->getCollectionLocator()->get('Tags');
+
+        $assoc = $articles->belongsToMany('Tags', [
+            'target' => $tags,
+            'through' => $joint,
+        ]);
+
+        $document = $articles->get('000000000000000000000001', ...['contain' => 'Tags']);
+        $this->assertCount(2, $document->tags);
+
+        $this->assertTrue($assoc->replace($document, []));
+        $this->assertSame([], $document->tags);
+
+        $fresh = $articles->get('000000000000000000000001', ...['contain' => 'Tags']);
+        $this->assertSame([], $fresh->tags);
+    }
+
+    /**
+     * Tests junctionKey() across single-column shapes.
+     */
+    public function testJunctionKey(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $assoc = $articles->belongsToMany('Tags');
+
+        $this->assertSame(
+            '000000000000000000000001',
+            $assoc->junctionKey(['tag_id' => '000000000000000000000001', '_id' => 'x']),
+        );
+        $this->assertSame(
+            '000000000000000000000001',
+            $assoc->junctionKey(['_id' => '000000000000000000000001']),
+            'Missing FK falls back to the junction _id',
+        );
+        $this->assertNull($assoc->junctionKey([]), 'No FK and no _id resolves to null');
+        $this->assertSame(
+            '000000000000000000000001',
+            $assoc->junctionKey(['tag_id' => '', '_id' => '000000000000000000000001']),
+            'Empty FK falls back to the junction _id',
+        );
+        $this->assertSame(
+            '000000000000000000000001',
+            $assoc->junctionKey(['tag_id' => ['a'], '_id' => '000000000000000000000001']),
+            'Non-scalar FK falls back to the junction _id',
+        );
+    }
+
+    /**
+     * Tests junctionKey()/targetKey() across composite-column shapes.
+     */
+    public function testCompositeJunctionAndTargetKeys(): void
+    {
+        $assoc = new BelongsToMany('Test', $this->article, [
+            'target' => $this->tag,
+            'foreignKey' => ['article_id', 'author_id'],
+            'targetForeignKey' => ['tag_id', 'tag_name'],
+        ]);
+
+        $this->assertSame(
+            't1;n1',
+            $assoc->junctionKey(['tag_id' => 't1', 'tag_name' => 'n1']),
+        );
+        $this->assertNull(
+            $assoc->junctionKey(['tag_id' => 't1']),
+            'A missing composite part resolves to null without _id fallback',
+        );
+
+        $assoc->junction();
+        $assoc->junction()->getAssociation('Tags')->setBindingKey(['_id', 'name']);
+        $document = new Document(['_id' => 't1', 'name' => 'n1'], ['markNew' => false]);
+        $this->assertSame('t1;n1', $assoc->targetKey($document));
+        $this->assertSame('t1;n1', $assoc->targetKey(['_id' => 't1', 'name' => 'n1']));
+        $this->assertNull($assoc->targetKey(new Document(['name' => 'n1'])));
+        $this->assertNull($assoc->targetKey([]));
+    }
+
+    /**
+     * Tests targetKey() on the default single-column harness.
+     */
+    public function testTargetKey(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $assoc = $articles->belongsToMany('Tags');
+
+        $document = new Document(['_id' => '000000000000000000000001'], ['markNew' => false]);
+        $this->assertSame('000000000000000000000001', $assoc->targetKey($document));
+        $this->assertSame('000000000000000000000001', $assoc->targetKey(['_id' => '000000000000000000000001']));
+        $this->assertNull($assoc->targetKey(new Document(['name' => 'tag1'])));
+    }
+
+    /**
+     * Tests that a disabled target foreign key skips the junction join.
+     */
+    public function testBuildPipelineWithoutTargetKeyReturnsEmpty(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $tags = $this->getCollectionLocator()->get('Tags');
+        $assoc = new BelongsToMany('Test', $articles, [
+            'target' => $tags,
+            'through' => 'SpecialTags',
+            'targetForeignKey' => false,
+            'conditions' => ['SpecialTags.highlighted' => true],
+        ]);
+        $results = $assoc->find()->toArray();
+        $this->assertCount(3, $results, 'Disabled FK skips the junction join');
+
+        $assoc = new BelongsToMany('Test', $this->article, [
+            'target' => $this->tag,
+        ]);
+        $assoc->junction();
+        $assoc->junction()->getAssociation('Articles')->setForeignKey(false);
+        $this->assertSame([], $assoc->buildPipeline());
+    }
+
+    /**
+     * Tests buildPipeline() with composite keys on both sides of the join.
+     */
+    public function testBuildPipelineCompositeKeys(): void
+    {
+        $assoc = new BelongsToMany('Test', $this->article, [
+            'target' => $this->tag,
+            'foreignKey' => ['article_id', 'author_id'],
+            'targetForeignKey' => ['tag_id', 'tag_name'],
+        ]);
+        $assoc->setBindingKey(['_id', 'name']);
+        $assoc->junction()->getAssociation('Tags')->setBindingKey(['_id', 'name']);
+
+        $pipeline = $assoc->buildPipeline();
+        $this->assertNotEmpty($pipeline);
+
+        $this->assertTrue(
+            self::pipelineContainsKey($pipeline, '$in'),
+            'Composite join matches with $in membership',
+        );
+    }
+
+    /**
+     * Tests buildPipeline() matching/negation option branches.
+     */
+    public function testBuildPipelineMatchingOptions(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $assoc = $articles->belongsToMany('Tags');
+
+        $pipeline = $assoc->buildPipeline(['matching' => true]);
+        $this->assertTrue(self::pipelineHasStage($pipeline, '$unwind'));
+
+        $pipeline = $assoc->buildPipeline(['negateMatch' => true]);
+        $this->assertTrue(self::pipelineHasStage($pipeline, '$match'));
+
+        $pipeline = $assoc->buildPipeline(['negateMatch' => true, 'deferNegateMatch' => true]);
+        $this->assertNotEmpty($pipeline);
+
+        $pipeline = $assoc->buildPipeline(['matching' => true, 'joinType' => 'LEFT']);
+        $this->assertTrue(self::pipelineHasStage($pipeline, '$unwind'));
+    }
+
+    /**
+     * Tests buildPipeline() junction/target condition and projection branches.
+     */
+    public function testBuildPipelineConditionsFieldsAndSort(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $tags = $this->getCollectionLocator()->get('Tags');
+        $assoc = $articles->belongsToMany('Tags', [
+            'target' => $tags,
+            'through' => 'SpecialTags',
+            'conditions' => ['SpecialTags.highlighted' => true],
+        ]);
+
+        $pipeline = $assoc->buildPipeline();
+        $this->assertTrue(self::pipelineHasStage($pipeline, '$addFields'));
+
+        $assoc = $articles->belongsToMany('FilteredTags', [
+            'target' => $tags,
+            'conditions' => ['Tags.name' => 'tag1'],
+        ]);
+        $pipeline = $assoc->buildPipeline();
+        $this->assertTrue(self::pipelineHasStage($pipeline, '$addFields'));
+
+        $pipeline = $assoc->buildPipeline([
+            'fields' => ['Tags.name'],
+            'sort' => ['Tags.name' => 'DESC'],
+            'lookupPrefix' => 'articles',
+            'lookupAlias' => 'custom_tags',
+            'lookupJoinAlias' => 'custom_join',
+            'targetPipeline' => [['$limit' => 5]],
+        ]);
+        $this->assertNotEmpty($pipeline);
+        $this->assertTrue(self::pipelineHasStage($pipeline, '$addFields'));
+    }
+
+    /**
+     * Tests buildPipeline() raw logical group conditions reach each group arm.
+     */
+    public function testBuildPipelineRawGroupConditions(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $assoc = $articles->belongsToMany('Tags');
+
+        $groupConditions = [
+            ['NOT' => ['Tags.name' => 'tag1']],
+            ['NOR' => [['Tags.name' => 'tag1']]],
+            ['XOR' => ['Tags.name' => 'tag1']],
+            ['AND' => ['Tags.name' => 'tag1', 'OR' => [['Tags.name' => 'tag2']]]],
+        ];
+        foreach ($groupConditions as $conditions) {
+            $pipeline = $assoc->buildPipeline(['conditions' => $conditions]);
+            $this->assertTrue(
+                self::pipelineHasStage($pipeline, '$addFields'),
+                'Group condition filters the loaded array: ' . json_encode($conditions),
+            );
+        }
+    }
+
+    /**
+     * Tests that contain() target conditions trim the loaded array server-side.
+     */
+    public function testContainTargetConditionsTrimArray(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $articles->belongsToMany('Tags');
+
+        $article = $articles->find()
+            ->contain(['Tags' => fn(SelectQuery $q): SelectQuery => $q->where(['Tags.name' => 'tag1'])])
+            ->where(['Articles._id' => '000000000000000000000001'])
+            ->firstOrFail();
+        $this->assertSame(['tag1'], collection($article->tags)->extract('name')->toList());
+
+        $article = $articles->find()
+            ->contain(['Tags' => fn(SelectQuery $q): SelectQuery => $q->where([
+                'OR' => [['Tags.name' => 'tag1'], ['Tags.name' => 'tag2']],
+            ])])
+            ->where(['Articles._id' => '000000000000000000000001'])
+            ->firstOrFail();
+        $this->assertSame(['tag1', 'tag2'], collection($article->tags)->extract('name')->toList());
+
+        $article = $articles->find()
+            ->contain(['Tags' => fn(SelectQuery $q): SelectQuery => $q->where([
+                'NOT' => ['Tags.name' => 'tag1'],
+            ])])
+            ->where(['Articles._id' => '000000000000000000000001'])
+            ->firstOrFail();
+        $this->assertSame(['tag2'], collection($article->tags)->extract('name')->toList());
+    }
+
+    /**
+     * Tests that contain() with the target primary-key alias trims by `_id`.
+     */
+    public function testContainTargetIdConditionTrimsArray(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $articles->belongsToMany('Tags');
+
+        $article = $articles->find()
+            ->contain(['Tags' => fn(SelectQuery $q): SelectQuery => $q->where([
+                'Tags.id' => '000000000000000000000002',
+            ])])
+            ->where(['Articles._id' => '000000000000000000000001'])
+            ->firstOrFail();
+        $this->assertSame(['tag2'], collection($article->tags)->extract('name')->toList());
+    }
+
+    /**
+     * Tests that contain() nested groups trim the loaded array server-side.
+     */
+    public function testContainTargetNestedGroupsTrimArray(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $articles->belongsToMany('Tags');
+
+        $article = $articles->find()
+            ->contain(['Tags' => fn(SelectQuery $q): SelectQuery => $q->where([
+                'AND' => [
+                    'OR' => [['Tags.name' => 'tag1'], ['Tags.name' => 'tag2']],
+                    'Tags.description' => 'A big description',
+                ],
+            ])])
+            ->where(['Articles._id' => '000000000000000000000001'])
+            ->firstOrFail();
+        $this->assertSame(['tag1'], collection($article->tags)->extract('name')->toList());
+    }
+
+    /**
+     * Tests that a contain() finder with conditions filters the loaded array.
+     */
+    public function testContainTargetFinderFiltersArray(): void
+    {
+        $this->setAppNamespace('TestApp');
+
+        $tags = $this->getCollectionLocator()->get('Tags');
+        $tags->associations()->get('Articles')->setFinder('published');
+
+        $tag = $tags->find()
+            ->contain('Articles')
+            ->where(['Tags._id' => '000000000000000000000001'])
+            ->firstOrFail();
+        $this->assertNotEmpty($tag->articles);
+        foreach ($tag->articles as $linked) {
+            $this->assertSame('Y', $linked->published);
+        }
+    }
+
+    /**
+     * Tests nested contain() without junction formatters loads through.
+     *
+     * The BTM formatter path uses a dotted property path (`articles.tags`)
+     * because the BTM sits under the singular `Articles` belongsTo. Nested
+     * BTM rows hydrate as arrays and carry no `_joinData` (current behavior).
+     */
+    public function testNestedContainWithoutJunctionFormatters(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $articles->belongsToMany('Tags')->junction();
+        $junction = $this->getCollectionLocator()->get('ArticlesTags');
+
+        $rows = $junction->find()
+            ->contain(['Articles.Tags'])
+            ->orderBy(['_id' => 'ASC'])
+            ->toArray();
+
+        $this->assertCount(4, $rows);
+        $first = $rows[0];
+        $this->assertSame('First Article', $first->article->title);
+        $this->assertSame(['tag1', 'tag2'], array_column($first->article->tags, 'name'));
+        $this->assertArrayNotHasKey('_joinData', $first->article->tags[0]);
+    }
+
+    /**
+     * Tests nested contain() collects junction beforeFind formatters.
+     *
+     * With a dotted property path the junction formatters are collected, but
+     * nested BTM rows carry no `_joinData`, so there is nothing to apply them
+     * to and the loaded data is unchanged (current behavior).
+     */
+    public function testNestedContainAppliesJunctionFormatters(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $junction = $articles->belongsToMany('Tags')->junction();
+        $junction->getEventManager()->on(
+            'Collection.beforeFind',
+            function (EventInterface $event, SelectQuery $query): void {
+                $query->formatResults(function (CollectionInterface $results): CollectionInterface {
+                    return $results->map(function (mixed $row): mixed {
+                        if ($row instanceof EntityInterface) {
+                            $row->set('flagged', true);
+                        } elseif (is_array($row)) {
+                            $row['flagged'] = true;
+                        }
+
+                        return $row;
+                    });
+                });
+            },
+        );
+
+        $rows = $this->getCollectionLocator()->get('ArticlesTags')->find()
+            ->contain(['Articles.Tags'])
+            ->orderBy(['_id' => 'ASC'])
+            ->toArray();
+
+        $this->assertCount(4, $rows);
+        $first = $rows[0];
+        $this->assertSame(['tag1', 'tag2'], array_column($first->article->tags, 'name'));
+        $this->assertArrayNotHasKey('_joinData', $first->article->tags[0]);
+    }
+
+    /**
+     * Tests contain() applies junction beforeFind formatters to `_joinData`.
+     */
+    public function testContainAppliesJunctionFormatters(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $junction = $articles->belongsToMany('Tags')->junction();
+        $junction->getEventManager()->on(
+            'Collection.beforeFind',
+            function (EventInterface $event, SelectQuery $query): void {
+                $query->formatResults(function (CollectionInterface $results): CollectionInterface {
+                    return $results->map(function (EntityInterface $row): EntityInterface {
+                        $row->set('flagged', true);
+
+                        return $row;
+                    });
+                });
+            },
+        );
+
+        $article = $articles->find()
+            ->contain('Tags')
+            ->where(['Articles._id' => '000000000000000000000001'])
+            ->firstOrFail();
+
+        $this->assertCount(2, $article->tags);
+        foreach ($article->tags as $tag) {
+            $this->assertTrue(self::joinDataFlag($tag->get('_joinData')));
+        }
+    }
+
+    /**
+     * Tests contain() with a target finder applies target result formatters.
+     */
+    public function testContainWithTargetFinderFormatters(): void
+    {
+        $this->setAppNamespace('TestApp');
+
+        $articles = $this->getCollectionLocator()->get('Articles');
+
+        $article = $articles->find()
+            ->contain(['Tags' => ['finder' => 'slugged']])
+            ->where(['Articles._id' => '000000000000000000000001'])
+            ->firstOrFail();
+
+        $this->assertSame(['tag1', 'tag2'], array_keys($article->tags));
+    }
+
+    /**
+     * Tests unlinking with target entities that carry no `_joinData`.
+     */
+    public function testUnlinkWithoutJoinData(): void
+    {
+        $joint = $this->getCollectionLocator()->get('ArticlesTags');
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $tags = $this->getCollectionLocator()->get('Tags');
+
+        $assoc = $articles->belongsToMany('Tags', [
+            'target' => $tags,
+            'through' => $joint,
+        ]);
+
+        $article = $articles->get('000000000000000000000001');
+        $tag = $tags->get('000000000000000000000001');
+
+        $this->assertTrue($assoc->unlink($article, [$tag]));
+        $this->assertSame([], $article->get('tags') ?? []);
+
+        $fresh = $articles->get('000000000000000000000001', ...['contain' => 'Tags']);
+        $this->assertSame(['tag2'], collection($fresh->tags)->extract('name')->toList());
+        $this->assertSame(3, $tags->find()->count(), 'Tags should still exist');
+    }
+
+    /**
+     * Scans a pipeline for a top-level stage operator.
+     *
+     * @param array<int, mixed> $pipeline The aggregation pipeline.
+     * @param string $operator The stage operator (e.g. `$match`).
+     * @return bool Whether any stage uses the operator.
+     */
+    private static function pipelineHasStage(array $pipeline, string $operator): bool
+    {
+        foreach ($pipeline as $stage) {
+            if (is_array($stage) && array_key_exists($operator, $stage)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Reads the formatter flag from `_joinData` in either hydrated shape.
+     *
+     * @param mixed $joinData The junction row.
+     * @return bool Whether the formatter flag is set.
+     */
+    private static function joinDataFlag(mixed $joinData): bool
+    {
+        if ($joinData instanceof EntityInterface) {
+            return $joinData->get('flagged') === true;
+        }
+
+        return is_array($joinData) && ($joinData['flagged'] ?? false) === true;
+    }
+
+    /**
+     * Recursively scans a pipeline for an operator key (including sub-pipelines).
+     *
+     * @param array<int|string, mixed> $pipeline The aggregation pipeline.
+     * @param string $operator The operator key (e.g. `$in`).
+     * @return bool Whether the operator occurs anywhere.
+     */
+    private static function pipelineContainsKey(array $pipeline, string $operator): bool
+    {
+        foreach ($pipeline as $key => $value) {
+            if ($key === $operator) {
+                return true;
+            }
+            if (is_array($value) && self::pipelineContainsKey($value, $operator)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

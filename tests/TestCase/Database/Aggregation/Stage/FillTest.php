@@ -96,4 +96,36 @@ class FillTest extends TestCase
         $this->assertArrayHasKey('partitionBy', $fillExpr);
         $this->assertArrayHasKey('sortBy', $fillExpr);
     }
+
+    /**
+     * Test fill with a string partition expression
+     */
+    public function testFillWithPartitionByExprString(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->fill()
+            ->partitionByExpr('$category')
+            ->output('value', 'linear');
+
+        $pipeline = $builder->getPipeline();
+        $fillExpr = $pipeline[0]['$fill'];
+        $this->assertSame('$category', $fillExpr['partitionBy']);
+    }
+
+    /**
+     * Test fill with an array partition expression overriding partitionBy
+     */
+    public function testFillWithPartitionByExprArray(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new Fill($builder);
+        $stage->partitionBy(['category'])
+            ->partitionByExpr(['year' => '$year'])
+            ->output('value', ['method' => 'linear']);
+
+        $expression = $stage->getExpression();
+        $fillExpr = $expression['$fill'];
+        $this->assertSame(['year' => '$year'], $fillExpr['partitionBy']);
+        $this->assertSame(['value' => ['method' => 'linear']], $fillExpr['output']);
+    }
 }

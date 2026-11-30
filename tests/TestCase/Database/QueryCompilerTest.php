@@ -3,11 +3,18 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\Database;
 
+use Cake\Database\Expression\QueryExpression as CakeQueryExpression;
 use Cake\TestSuite\TestCase;
+use Crustum\Mongo\Database\Driver\MongoDriver;
 use Crustum\Mongo\Database\Expression\ComparisonExpression;
+use Crustum\Mongo\Database\Expression\OrderByExpression;
+use Crustum\Mongo\Database\Expression\OrderClauseExpression;
+use Crustum\Mongo\Database\Expression\OuterRef;
 use Crustum\Mongo\Database\FunctionsBuilder;
 use Crustum\Mongo\Database\Query\QueryCompiler;
+use Crustum\Mongo\Database\Query\SelectQuery;
 use Crustum\Mongo\Database\QueryBuilder;
+use InvalidArgumentException;
 use function Crustum\Mongo\Database\Expression\greaterThan;
 use function Crustum\Mongo\Database\Expression\lessThan;
 use function Crustum\Mongo\Database\Expression\notLike;
@@ -770,5 +777,639 @@ class QueryCompilerTest extends TestCase
             $result['pipeline'][0],
         );
         $this->assertSame(['$match' => ['med' => ['$gt' => 80]]], $result['pipeline'][1]);
+    }
+
+    /**
+     * Test where() with null and empty string keeps the filter unchanged.
+     *
+     * @return void
+     */
+    public function testWhereNullAndEmptyAreNoop(): void
+    {
+        $this->compiler->where(['a' => 1])->where(null)->where('');
+        $result = $this->compiler->compile();
+
+        $this->assertFilter(['a' => 1], $result);
+    }
+
+    /**
+     * Test where() with a raw string condition.
+     *
+     * @return void
+     */
+    public function testWhereStringCondition(): void
+    {
+        $this->compiler->where('title');
+        $result = $this->compiler->compile();
+
+        $this->assertFilter([0 => 'title'], $result);
+    }
+
+    /**
+     * Test where() with a non-Mongo expression throws.
+     *
+     * @return void
+     */
+    public function testWhereNonMongoExpressionThrows(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->compiler->where(new CakeQueryExpression());
+    }
+
+    /**
+     * Test where() treats a boolean types argument as overwrite.
+     *
+     * @return void
+     */
+    public function testWhereLegacyBoolOverwrite(): void
+    {
+        $this->compiler->where(['a' => 1])->where(['b' => 2], true);
+        $result = $this->compiler->compile();
+
+        $this->assertFilter(['b' => 2], $result);
+    }
+
+    /**
+     * Test where() merges operators on the same field.
+     *
+     * @return void
+     */
+    public function testWhereMergesSameFieldOperators(): void
+    {
+        $this->compiler->where(['age' => greaterThan(10)])->where(['age' => lessThan(20)]);
+        $result = $this->compiler->compile();
+
+        $this->assertFilter(['age' => ['$gt' => 10, '$lt' => 20]], $result);
+    }
+
+    /**
+     * Test andWhere() with a closure and with a string condition.
+     *
+     * @return void
+     */
+    public function testAndWhereClosureAndString(): void
+    {
+        $this->compiler->where(['a' => 1])->andWhere(fn($builder) => ['b' => 2]);
+        $result = $this->compiler->compile();
+        $this->assertFilter(['$and' => [['a' => 1], ['b' => 2]]], $result);
+
+        $compiler = new QueryCompiler();
+        $compiler->where(['a' => 1])->andWhere('b');
+        $result = $compiler->compile();
+        $this->assertFilter(['$and' => [['a' => 1], [0 => 'b']]], $result);
+    }
+
+    /**
+     * Test andWhere() with a non-Mongo expression throws.
+     *
+     * @return void
+     */
+    public function testAndWhereNonMongoExpressionThrows(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->compiler->andWhere(new CakeQueryExpression());
+    }
+
+    /**
+     * Test andWhere() casts values with a per-call type map.
+     *
+     * @return void
+     */
+    public function testAndWhereWithTypesCastsInteger(): void
+    {
+        $driver = new MongoDriver(['database' => 'test']);
+        $compiler = new QueryCompiler($driver);
+        $compiler->where(['a' => 1])->andWhere(['n' => '5'], ['n' => 'integer']);
+        $result = $compiler->compile();
+
+        $this->assertSame(5, $result['filter']['$and'][1]['n']);
+    }
+
+    /**
+     * Test select() with an integer literal uses `$literal`.
+     *
+     * @return void
+     */
+    public function testSelectIntLiteral(): void
+    {
+        $this->compiler->select(5);
+        $result = $this->compiler->compile();
+
+        $this->assertOptions(['projection' => ['_c' => ['$literal' => 5]]], $result);
+    }
+
+    /**
+     * Test select() with a non-Mongo expression throws.
+     *
+     * @return void
+     */
+    public function testSelectNonMongoExpressionThrows(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->compiler->select(new CakeQueryExpression());
+    }
+
+    /**
+     * Test select() with a Mongo expression value forces an aggregate `$project`.
+     *
+     * @return void
+     */
+    public function testSelectMongoExpressionForcesAggregate(): void
+    {
+        $this->compiler->select(new ComparisonExpression('a', 1, '>'));
+        $result = $this->compiler->compile();
+
+        $this->assertQueryType('aggregate', $result);
+        $this->assertPipeline([['$project' => ['_c' => ['a' => ['$gt' => 1]]]]], $result);
+    }
+
+    /**
+     * Test select() maps an aliased field to a `$field` reference.
+     *
+     * @return void
+     */
+    public function testSelectAliasedFieldPath(): void
+    {
+        $this->compiler->select(['nick' => 'title']);
+        $result = $this->compiler->compile();
+
+        $this->assertQueryType('aggregate', $result);
+        $this->assertPipeline([['$project' => ['nick' => '$title']]], $result);
+    }
+
+    /**
+     * Test select() with numeric keys covers literal and field-ref branches.
+     *
+     * @return void
+     */
+    public function testSelectNumericKeys(): void
+    {
+        $this->compiler->select(['title', 7, ['$literal' => 1], ['a' => 1]]);
+        $result = $this->compiler->compile();
+
+        $this->assertQueryType('aggregate', $result);
+    }
+
+    /**
+     * Test select() with find-projection operators stays on the find path.
+     *
+     * @return void
+     */
+    public function testSelectFindProjectionOperatorsStayOnFind(): void
+    {
+        $this->compiler->select(['tags' => ['$slice' => 2]]);
+        $result = $this->compiler->compile();
+
+        $this->assertQueryType('find', $result);
+        $this->assertOptions(['projection' => ['tags' => ['$slice' => 2]]], $result);
+    }
+
+    /**
+     * Test orderBy() with expression objects.
+     *
+     * @return void
+     */
+    public function testOrderByExpressions(): void
+    {
+        $compiler = new QueryCompiler();
+        $compiler->orderBy(new OrderByExpression(['title' => -1]));
+        $this->assertSame(['title' => -1], $compiler->getSort());
+
+        $compiler = new QueryCompiler();
+        $compiler->orderBy(new OrderClauseExpression('title', 'DESC'));
+        $this->assertSame(['title' => -1], $compiler->getSort());
+
+        $compiler = new QueryCompiler();
+        $compiler->orderBy(new ComparisonExpression('title', 1, '>'));
+        $this->assertSame(['title' => 1], $compiler->getSort());
+    }
+
+    /**
+     * Test orderBy() with a non-Mongo expression throws.
+     *
+     * @return void
+     */
+    public function testOrderByNonMongoExpressionThrows(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->compiler->orderBy(new CakeQueryExpression());
+    }
+
+    /**
+     * Test orderBy() normalizes list and string directions.
+     *
+     * @return void
+     */
+    public function testOrderByListAndStringDirections(): void
+    {
+        $this->compiler->orderBy(['title'])->orderBy(['name' => 'DESC']);
+        $this->assertSame(['title' => 1, 'name' => -1], $this->compiler->getSort());
+
+        $compiler = new QueryCompiler();
+        $compiler->orderBy('title DESC');
+        $this->assertSame(['title' => -1], $compiler->getSort());
+    }
+
+    /**
+     * Test distinct() accumulates, overwrites, and compiles to `$group`.
+     *
+     * @return void
+     */
+    public function testDistinct(): void
+    {
+        $this->compiler->distinct('author_id');
+        $this->assertSame(['author_id'], $this->compiler->getDistinct());
+
+        $this->compiler->distinct(['category']);
+        $this->assertSame(['author_id', 'category'], $this->compiler->getDistinct());
+
+        $this->compiler->distinct(['other'], true);
+        $this->assertSame(['other'], $this->compiler->getDistinct());
+
+        $result = $this->compiler->compile();
+        $this->assertQueryType('aggregate', $result);
+        $this->assertSame(
+            ['$group' => ['_id' => '$other', '_doc' => ['$first' => '$$ROOT']]],
+            $result['pipeline'][0],
+        );
+        $this->assertSame(['$replaceRoot' => ['newRoot' => '$_doc']], $result['pipeline'][1]);
+    }
+
+    /**
+     * Test distinct() with multiple fields groups by a document key.
+     *
+     * @return void
+     */
+    public function testDistinctMultipleFields(): void
+    {
+        $this->compiler->distinct(['a', 'b']);
+        $result = $this->compiler->compile();
+
+        $this->assertSame(
+            ['$group' => ['_id' => ['a' => '$a', 'b' => '$b'], '_doc' => ['$first' => '$$ROOT']]],
+            $result['pipeline'][0],
+        );
+    }
+
+    /**
+     * Test removePipelineStages() removes stages and ignores empty input.
+     *
+     * @return void
+     */
+    public function testRemovePipelineStages(): void
+    {
+        $stage = ['$match' => ['a' => 1]];
+        $this->compiler->pipeline([$stage, ['$sort' => ['a' => 1]]]);
+        $this->assertSame($this->compiler, $this->compiler->removePipelineStages([]));
+        $this->assertCount(2, $this->compiler->getPipeline());
+
+        $this->assertSame($this->compiler, $this->compiler->removePipelineStages([$stage]));
+        $this->assertSame([['$sort' => ['a' => 1]]], $this->compiler->getPipeline());
+    }
+
+    /**
+     * Test getSkip() exposes the configured offset.
+     *
+     * @return void
+     */
+    public function testGetSkip(): void
+    {
+        $this->assertNull($this->compiler->getSkip());
+        $this->compiler->skip(7);
+        $this->assertSame(7, $this->compiler->getSkip());
+    }
+
+    /**
+     * Test having() null and empty inputs are a no-op.
+     *
+     * @return void
+     */
+    public function testHavingNullAndEmptyAreNoop(): void
+    {
+        $this->compiler->groupBy('category')->having(['m' => 1])->having(null)->having('');
+        $result = $this->compiler->compile();
+
+        $this->assertSame(['$match' => ['m' => 1]], $result['pipeline'][1]);
+    }
+
+    /**
+     * Test having() with closure, expression, and string forms.
+     *
+     * @return void
+     */
+    public function testHavingClosureExpressionString(): void
+    {
+        $compiler = new QueryCompiler();
+        $compiler->groupBy('category')->having(fn($builder) => ['m' => 1]);
+        $this->assertSame(['m' => 1], $compiler->getHaving());
+
+        $compiler = new QueryCompiler();
+        $compiler->groupBy('category')->having(new ComparisonExpression('m', 1, '>'));
+        $this->assertSame(['m' => ['$gt' => 1]], $compiler->getHaving());
+
+        $compiler = new QueryCompiler();
+        $compiler->groupBy('category')->having('m');
+        $this->assertSame([0 => 'm'], $compiler->getHaving());
+    }
+
+    /**
+     * Test having() with a non-Mongo expression throws.
+     *
+     * @return void
+     */
+    public function testHavingNonMongoExpressionThrows(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->compiler->having(new CakeQueryExpression());
+    }
+
+    /**
+     * Test having() overwrite and same-field operator merging.
+     *
+     * @return void
+     */
+    public function testHavingOverwriteAndMerge(): void
+    {
+        $this->compiler->having(['m' => 1])->having(['n' => 2], [], true);
+        $this->assertSame(['n' => 2], $this->compiler->getHaving());
+
+        $compiler = new QueryCompiler();
+        $compiler->having(['age' => greaterThan(10)])->having(['age' => lessThan(20)]);
+        $this->assertSame(['age' => ['$gt' => 10, '$lt' => 20]], $compiler->getHaving());
+    }
+
+    /**
+     * Test andHaving() with empty and non-empty state.
+     *
+     * @return void
+     */
+    public function testAndHaving(): void
+    {
+        $compiler = new QueryCompiler();
+        $compiler->andHaving(['m' => 1]);
+        $this->assertSame(['m' => 1], $compiler->getHaving());
+
+        $compiler->andHaving(['n' => 2]);
+        $this->assertSame(['$and' => [['m' => 1], ['n' => 2]]], $compiler->getHaving());
+
+        $compiler = new QueryCompiler();
+        $compiler->andHaving(fn($builder) => ['m' => 1]);
+        $this->assertSame(['m' => 1], $compiler->getHaving());
+    }
+
+    /**
+     * Test andHaving() with a non-Mongo expression throws.
+     *
+     * @return void
+     */
+    public function testAndHavingNonMongoExpressionThrows(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->compiler->andHaving(new CakeQueryExpression());
+    }
+
+    /**
+     * Test groupBy() overwrite and expression forms.
+     *
+     * @return void
+     */
+    public function testGroupByOverwriteAndExpression(): void
+    {
+        $this->compiler->groupBy('a')->groupBy('b', true);
+        $this->assertSame(['b'], $this->compiler->getGroup());
+
+        $compiler = new QueryCompiler();
+        $compiler->groupBy(new ComparisonExpression('a', 1, '>'));
+        $this->assertSame(['a'], $compiler->getGroup());
+    }
+
+    /**
+     * Test `$group` compilation for single and multiple keys with plain fields.
+     *
+     * @return void
+     */
+    public function testGroupSingleAndMultiKeyWithPlainField(): void
+    {
+        $compiler = new QueryCompiler();
+        $compiler->select(['title'])->groupBy('category');
+        $result = $compiler->compile();
+        $this->assertSame(
+            ['$group' => ['_id' => '$category', 'title' => ['$first' => '$title']]],
+            $result['pipeline'][0],
+        );
+        $this->assertSame(['$project' => ['title' => 1, '_id' => 0]], $result['pipeline'][1]);
+
+        $compiler = new QueryCompiler();
+        $compiler->select(['title'])->groupBy(['a', 'b']);
+        $result = $compiler->compile();
+        $this->assertSame(
+            ['$group' => [
+                '_id' => ['a' => '$a', 'b' => '$b'],
+                'title' => ['$first' => '$title'],
+            ]],
+            $result['pipeline'][0],
+        );
+    }
+
+    /**
+     * Test `$group` rewrites `COUNT(*)` sugar to `$sum`.
+     *
+     * @return void
+     */
+    public function testGroupCountSugar(): void
+    {
+        $this->compiler->select(['total' => ['$count' => []]])->groupBy('category');
+        $result = $this->compiler->compile();
+
+        $this->assertSame(['$group' => ['_id' => '$category', 'total' => ['$sum' => 1]]], $result['pipeline'][0]);
+    }
+
+    /**
+     * Test `$group` keeps computed non-aggregate fields via `$first`.
+     *
+     * @return void
+     */
+    public function testGroupComputedFieldUsesFirst(): void
+    {
+        $func = new FunctionsBuilder();
+        $this->compiler->select(['doubled' => $func->add('$n', 1)])->groupBy('category');
+        $result = $this->compiler->compile();
+
+        $group = $result['pipeline'][0]['$group'];
+        $this->assertEquals(['$first' => ['$add' => ['$n', 1]]], $group['doubled']);
+    }
+
+    /**
+     * Test `$group` skips non-string and bare operators.
+     *
+     * @return void
+     */
+    public function testGroupSkipsInvalidOperators(): void
+    {
+        $this->compiler->select(['a' => [0 => 'x'], 'b' => ['plain' => 1]])->groupBy('category');
+        $result = $this->compiler->compile();
+
+        $this->assertSame(['$group' => ['_id' => '$category']], $result['pipeline'][0]);
+    }
+
+    /**
+     * Test multi-field `$group` with `_id` restores it from the key document.
+     *
+     * @return void
+     */
+    public function testGroupProjectionMultiKeyWithId(): void
+    {
+        $this->compiler->select(['_id', 'name'])->groupBy(['_id', 'name']);
+        $result = $this->compiler->compile();
+
+        $project = null;
+        foreach ($result['pipeline'] as $stage) {
+            if (isset($stage['$project'])) {
+                $project = $stage['$project'];
+            }
+        }
+        $this->assertSame(['name' => '$_id.name', '_id' => '$_id._id'], $project);
+    }
+
+    /**
+     * Test single-field `$group` on `_id` restores it from the key.
+     *
+     * @return void
+     */
+    public function testGroupProjectionSingleId(): void
+    {
+        $this->compiler->select(['_id'])->groupBy('_id');
+        $result = $this->compiler->compile();
+
+        $project = null;
+        foreach ($result['pipeline'] as $stage) {
+            if (isset($stage['$project'])) {
+                $project = $stage['$project'];
+            }
+        }
+        $this->assertSame(['_id' => '$_id'], $project);
+    }
+
+    /**
+     * Test where() with a subquery object throws.
+     *
+     * @return void
+     */
+    public function testWhereSubqueryThrows(): void
+    {
+        $sub = new SelectQuery(null, 'articles');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->compiler->where(['field' => $sub]);
+    }
+
+    /**
+     * Test where() with an OuterRef marker keeps it verbatim.
+     *
+     * @return void
+     */
+    public function testWhereOuterRefPassthrough(): void
+    {
+        $this->compiler->where(['field' => new OuterRef('other')]);
+        $this->assertEquals(['field' => new OuterRef('other')], $this->compiler->getFilter());
+    }
+
+    /**
+     * Test where() rejects an operator key combined with a predicate.
+     *
+     * @return void
+     */
+    public function testWherePredicateWithOperatorKeyThrows(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->compiler->where(['age >' => greaterThan(1)]);
+    }
+
+    /**
+     * Test where() casts predicate fragments and nested conditions.
+     *
+     * @return void
+     */
+    public function testWherePredicateAndNestedCasting(): void
+    {
+        $driver = new MongoDriver(['database' => 'test']);
+        $compiler = new QueryCompiler($driver);
+        $compiler->setTypeMap(['n' => 'integer']);
+        $compiler->where(['n' => greaterThan('5')]);
+        $this->assertSame(['n' => ['$gt' => 5]], $compiler->getFilter());
+
+        $compiler = new QueryCompiler($driver);
+        $compiler->where(['$or' => [['n' => '5']], 'AND' => ['m' => 1]], ['n' => 'integer']);
+        $filter = $compiler->getFilter();
+        $this->assertSame(5, $filter['$or'][0]['n']);
+    }
+
+    /**
+     * Test where() casts `field op` keys and null values.
+     *
+     * @return void
+     */
+    public function testWhereFieldOpKeyAndNullCasting(): void
+    {
+        $driver = new MongoDriver(['database' => 'test']);
+        $compiler = new QueryCompiler($driver);
+        $compiler->where(['n >' => '5'], ['n' => 'integer']);
+        $this->assertSame(['n' => ['$gt' => 5]], $compiler->getFilter());
+
+        $compiler = new QueryCompiler($driver);
+        $compiler->where(['n' => null], ['n' => 'integer']);
+        $this->assertSame(['n' => null], $compiler->getFilter());
+    }
+
+    /**
+     * Test castValue() branches with and without a driver.
+     *
+     * @return void
+     */
+    public function testCastValueBranches(): void
+    {
+        $driver = new MongoDriver(['database' => 'test']);
+
+        $noDriver = new QueryCompiler();
+        $noDriver->where(['n' => '5'], ['n' => 'integer']);
+        $this->assertSame(['n' => '5'], $noDriver->getFilter());
+
+        $compiler = new QueryCompiler($driver);
+        $compiler->where(['n' => '5'], ['n' => 'integer']);
+        $this->assertSame(['n' => 5], $compiler->getFilter());
+
+        $compiler = new QueryCompiler($driver);
+        $compiler->where(['tags' => ['1', '2']], ['tags' => 'integer']);
+        $this->assertSame(['tags' => [1, 2]], $compiler->getFilter());
+
+        $compiler = new QueryCompiler($driver);
+        $compiler->where(['n' => ['$gt' => '5']], ['n' => 'integer']);
+        $this->assertSame(['n' => ['$gt' => 5]], $compiler->getFilter());
+
+        $compiler = new QueryCompiler($driver);
+        $compiler->where(['doc' => 'keep'], ['doc' => 'array']);
+        $this->assertSame(['doc' => 'keep'], $compiler->getFilter());
+
+        $compiler = new QueryCompiler($driver);
+        $compiler->where(['n' => new ComparisonExpression('n', 1, '>')], ['n' => 'integer']);
+        $this->assertSame(
+            ['n' => ['$elemMatch' => ['n' => ['$gt' => 1]]]],
+            $compiler->getFilter(),
+        );
+
+        $compiler = new QueryCompiler($driver);
+        $compiler->where(['n' => new OuterRef('o')], ['n' => 'integer']);
+        $this->assertEquals(['n' => new OuterRef('o')], $compiler->getFilter());
+    }
+
+    /**
+     * Test having() flattens expressions nested in condition lists.
+     *
+     * @return void
+     */
+    public function testHavingFlattensNestedExpressions(): void
+    {
+        $this->compiler->having([[new ComparisonExpression('m', 1, '>')]]);
+        $this->assertSame(['m' => ['$gt' => 1]], $this->compiler->getHaving());
     }
 }

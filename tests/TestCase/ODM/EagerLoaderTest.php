@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\ODM;
 
+use AssertionError;
 use Cake\Database\TypeMap;
 use Cake\Datasource\ConnectionManager;
 use Crustum\Mongo\ODM\EagerLoader;
@@ -646,5 +647,190 @@ class EagerLoaderTest extends TestCase
             Mockery::mock(SelectQuery::class),
         );
         $this->assertTrue($builderCalled, 'Original queryBuilder should be preserved and called');
+    }
+
+    /**
+     * Tests the in-pipeline attach lifecycle: attach once, no duplicate
+     * stages on re-attach, and reset via clearAttachedPipeline().
+     */
+    public function testPipelineAttachedLifecycle(): void
+    {
+        $query = new SelectQuery($this->collection);
+        $query->select(['_id'])->contain('clients');
+        $loader = $query->getEagerLoader();
+
+        $this->assertFalse($loader->isPipelineAttached());
+        $this->assertFalse($loader->hasInPipelineLoads());
+
+        $loader->attachAssociations($query, $this->collection);
+
+        $this->assertTrue($loader->isPipelineAttached());
+        $first = $loader->getAttachedPipeline();
+        $this->assertNotEmpty($first);
+
+        $loader->attachAssociations($query, $this->collection);
+        $this->assertSame($first, $loader->getAttachedPipeline());
+
+        $loader->clearAttachedPipeline();
+        $this->assertFalse($loader->isPipelineAttached());
+        $this->assertSame([], $loader->getAttachedPipeline());
+
+        $loader->attachAssociations($query, $this->collection);
+        $this->assertTrue($loader->isPipelineAttached());
+        $this->assertSame($first, $loader->getAttachedPipeline());
+    }
+
+    /**
+     * Tests that hasInPipelineLoads() tracks the matching loader and that
+     * clearContain() keeps matching joins.
+     */
+    public function testHasInPipelineLoadsWithMatching(): void
+    {
+        $loader = new EagerLoader();
+        $this->assertFalse($loader->hasInPipelineLoads());
+
+        $loader->setMatching('clients');
+        $this->assertTrue($loader->hasInPipelineLoads());
+
+        $loader->clearContain();
+        $this->assertTrue($loader->hasInPipelineLoads());
+        $this->assertSame([], $loader->getExternalAssociations());
+    }
+
+    /**
+     * Tests that contain() and matching() on the same alias coexist: the
+     * contain is forced onto the external loader and matching uses a
+     * distinct lookup alias.
+     */
+    public function testContainAndMatchingSameAlias(): void
+    {
+        $query = new SelectQuery($this->collection);
+        $query->select(['_id'])
+            ->contain('clients')
+            ->matching('clients', function ($q) {
+                return $q->where(['name' => 'foo']);
+            });
+
+        $loader = $query->getEagerLoader();
+        $loader->attachAssociations($query, $this->collection);
+
+        $this->assertNotEmpty($loader->getExternalAssociations());
+        $this->assertNotEmpty($loader->associationsMap($this->collection));
+        $this->assertArrayHasKey('clients', $loader->attachableAssociations($this->collection));
+
+        $this->assertSame([], $query->toArray());
+    }
+
+    /**
+     * Tests that dotted matching select fields are mapped onto the target.
+     */
+    public function testMatchingSelectFieldsMapToTarget(): void
+    {
+        $loader = new EagerLoader();
+        $loader->setMatching('clients', fn($q) => $q->select(['clients.id', 'clients.name']));
+
+        $normalized = $loader->attachableAssociations($this->collection);
+        $fields = $normalized['clients']->getConfig()['fields'] ?? null;
+        $this->assertEquals(['_id' => 1, 'name' => 1], $fields);
+    }
+
+    /**
+     * Tests that two matching paths sharing a short alias are rejected.
+     */
+    public function testMatchingJoinAliasConflictThrows(): void
+    {
+        $companies = $this->getCollectionLocator()->get('companies');
+        $companies->belongsTo('orders');
+
+        $loader = new EagerLoader();
+        $loader->setMatching('clients.orders');
+        $loader->setMatching('clients.companies.orders');
+
+        $query = new SelectQuery($this->collection);
+        $this->expectException(AssertionError::class);
+        $this->expectExceptionMessage('You cannot join with `clients.companies.orders`');
+        $loader->attachAssociations($query, $this->collection);
+    }
+
+    /**
+     * Tests that normalized() exposes the contain tree as EagerLoadable nodes
+     * with alias, property and strategy metadata.
+     */
+    public function testNormalizedLoadableExposesContainTree(): void
+    {
+        $query = $this->collection->find()->contain(['clients.orders']);
+        $loadables = $query->getEagerLoader()->normalized($this->collection);
+
+        $this->assertArrayHasKey('clients', $loadables);
+        $clients = $loadables['clients'];
+
+        $association = $this->collection->getAssociation('clients');
+        $this->assertSame('clients', $clients->name());
+        $this->assertSame($association, $clients->instance());
+        $this->assertSame('clients', $clients->aliasPath());
+        $this->assertSame($association->getProperty(), $clients->propertyPath());
+        $this->assertTrue($clients->canBeJoined());
+        $this->assertNull($clients->forMatching());
+        $this->assertSame('clients', $clients->targetProperty());
+        $this->assertSame('lookup', $clients->getConfig()['strategy']);
+
+        $this->assertArrayHasKey('orders', $clients->associations());
+        $orders = $clients->associations()['orders'];
+        $this->assertSame('clients.orders', $orders->aliasPath());
+        $nestedAssociation = $association->getTarget()->getAssociation('orders');
+        $this->assertSame(
+            $association->getProperty() . '.' . $nestedAssociation->getProperty(),
+            $orders->propertyPath(),
+        );
+
+        $matchingQuery = $this->collection->find()->contain(['clients' => ['matching' => true]]);
+        $matchingNode = $matchingQuery->getEagerLoader()->normalized($this->collection)['clients'];
+        $this->assertTrue($matchingNode->forMatching());
+    }
+
+    /**
+     * Tests EagerLoadable config mutation, cloning and contain round-trip
+     * through a normalized contain tree.
+     */
+    public function testLoadableConfigMutationCloneAndContainRoundTrip(): void
+    {
+        $query = $this->collection->find()->contain(['clients' => ['fields' => ['name']]]);
+        $clients = $query->getEagerLoader()->normalized($this->collection)['clients'];
+        $this->assertSame(['name'], $clients->getConfig()['fields']);
+
+        $clients->setConfig(['strategy' => 'lookup'] + $clients->getConfig());
+        $this->assertSame('lookup', $clients->getConfig()['strategy']);
+        $clients->setCanBeJoined(true);
+        $this->assertTrue($clients->canBeJoined());
+
+        $clone = clone $clients;
+        $this->assertSame($clients->getConfig(), $clone->getConfig());
+        $this->assertSame($clients->aliasPath(), $clone->aliasPath());
+
+        $asContain = $clients->asContainArray();
+        $this->assertArrayHasKey('clients', $asContain);
+        $this->assertArrayHasKey('config', $asContain['clients']);
+        $this->assertArrayHasKey('associations', $asContain['clients']);
+        $this->assertSame('lookup', $asContain['clients']['config']['strategy']);
+    }
+
+    /**
+     * Tests nested association management on an EagerLoadable node.
+     */
+    public function testLoadableNestedAssociationManagement(): void
+    {
+        $query = $this->collection->find()->contain(['clients.orders']);
+        $clients = $query->getEagerLoader()->normalized($this->collection)['clients'];
+        $this->assertCount(1, $clients->associations());
+
+        $orders = $clients->associations()['orders'];
+        $clone = clone $clients;
+        $this->assertArrayHasKey('orders', $clone->associations());
+        $this->assertNotSame($orders, $clone->associations()['orders']);
+
+        $clients->setAssociations([]);
+        $this->assertSame([], $clients->associations());
+        $clients->addAssociation('orders', $orders);
+        $this->assertSame(['orders'], array_keys($clients->associations()));
     }
 }

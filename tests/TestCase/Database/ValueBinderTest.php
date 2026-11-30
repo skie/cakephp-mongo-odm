@@ -128,4 +128,20 @@ class ValueBinderTest extends TestCase
         $this->assertSame(123, $valueBinder->value('c0'));
         $this->assertSame('int', $valueBinder->type('c0'));
     }
+
+    /**
+     * Test debug info exposes the bound values.
+     *
+     * @return void
+     */
+    public function testDebugInfo(): void
+    {
+        $valueBinder = new ValueBinder();
+        $this->assertSame(['bindings' => []], $valueBinder->__debugInfo());
+
+        $valueBinder->bind('c0', 'value0', 'string');
+        $valueBinder->bind('c1', 1, 'int');
+
+        $this->assertSame(['bindings' => ['c0' => 'value0', 'c1' => 1]], $valueBinder->__debugInfo());
+    }
 }

@@ -275,6 +275,84 @@ class BelongsToTest extends TestCase
     }
 
     /**
+     * Tests that attachTo builds the surrogate query through a closure finder
+     * and loads the filtered associated document end to end.
+     */
+    public function testAttachToWithClosureFinder(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $authors = $this->getCollectionLocator()->get('Authors');
+        $association = $articles->belongsTo('Authors', ['target' => $authors]);
+
+        $query = $articles->find()->where(['Articles._id' => '000000000000000000000001']);
+        $association->attachTo($query, ['finder' => fn() => $authors->find()->where(['name' => 'mariano'])]);
+
+        $result = $query->firstOrFail();
+        $this->assertNotEmpty($result->author);
+        $this->assertSame('mariano', $result->author->name);
+    }
+
+    /**
+     * Tests that attachTo rejects a finder that does not return a select query.
+     */
+    public function testAttachToInvalidFinderThrows(): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('did not return a select query');
+
+        $association = new BelongsTo('Companies', $this->client, ['target' => $this->company]);
+        $association->attachTo($this->client->selectQuery(), ['finder' => fn() => 'not-a-query']);
+    }
+
+    /**
+     * Tests that attachTo rejects a queryBuilder that does not return a query.
+     */
+    public function testAttachToInvalidQueryBuilderThrows(): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('did not return a query');
+
+        $association = new BelongsTo('Companies', $this->client, ['target' => $this->company]);
+        $association->attachTo($this->client->selectQuery(), ['queryBuilder' => fn($q) => 'not-a-query']);
+    }
+
+    /**
+     * Tests that attachTo rejects matching loads whose surrogate query
+     * contains nested associations.
+     */
+    public function testAttachToMatchingWithContainThrows(): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('cannot contain()');
+
+        $this->company->hasMany('Clients', ['target' => $this->client, 'foreignKey' => 'company_id']);
+        $association = new BelongsTo('Companies', $this->client, ['target' => $this->company]);
+        $association->attachTo($this->client->selectQuery(), [
+            'matching' => true,
+            'queryBuilder' => fn($q) => $q->contain('Clients'),
+        ]);
+    }
+
+    /**
+     * Tests that attachTo with a disabled foreign key loads through the
+     * association conditions without join keys.
+     */
+    public function testAttachToForeignKeyFalse(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $authors = $this->getCollectionLocator()->get('Authors');
+        $association = $articles->belongsTo('Authors', ['target' => $authors]);
+        $association->setForeignKey(false)->setConditions(['Authors.name' => 'mariano']);
+
+        $query = $articles->find()->where(['Articles._id' => '000000000000000000000001']);
+        $association->attachTo($query);
+
+        $result = $query->firstOrFail();
+        $this->assertNotEmpty($result->author);
+        $this->assertSame('mariano', $result->author->name);
+    }
+
+    /**
      * Test the cascading delete of BelongsTo.
      */
     public function testCascadeDelete(): void
@@ -427,6 +505,95 @@ class BelongsToTest extends TestCase
         $this->assertNotEmpty($result->author);
         $this->assertSame('000000000000000000000001', $result->author->getId());
         $this->assertContains('author_id', $query->getAutoSelectedKeys());
+    }
+
+    /**
+     * Test that saveAssociated() persists a new target and back-fills the key.
+     */
+    public function testSaveAssociatedPersistsNewTarget(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $articles->belongsTo('Authors');
+        $assoc = $articles->getAssociation('Authors');
+
+        $article = $articles->newDocument([
+            'title' => 'Linked article',
+            'body' => 'Body',
+            'author' => ['name' => 'brand-new-author'],
+        ], ['associated' => ['Authors']]);
+        $saved = $articles->saveOrFail($article, ['associated' => ['Authors']]);
+
+        $this->assertNotEmpty($saved->author_id);
+        $this->assertSame($saved->author->get('_id'), $saved->author_id);
+        $this->assertTrue($assoc->getTarget()->exists(['_id' => $saved->author_id]));
+    }
+
+    /**
+     * Test that saveAssociated() returns false when the target fails to save.
+     */
+    public function testSaveAssociatedFailsWhenTargetInvalid(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $articles->belongsTo('Authors');
+        $assoc = $articles->getAssociation('Authors');
+        $assoc->getTarget()->getValidator()->requirePresence('name', 'create');
+
+        $article = $articles->newDocument([
+            'title' => 'Linked article',
+            'body' => 'Body',
+            'author' => ['nickname' => 'no-name'],
+        ], ['associated' => ['Authors']]);
+
+        $this->assertFalse($articles->save($article, ['associated' => ['Authors']]));
+        $this->assertNotEmpty($article->author->getErrors());
+    }
+
+    /**
+     * Tests that a select-strategy contain loads the parent document.
+     */
+    public function testContainSelectStrategy(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $articles->belongsTo('Authors')->setStrategy('select');
+
+        $article = $articles->find()
+            ->where(['Articles._id' => '000000000000000000000001'])
+            ->contain('Authors')
+            ->firstOrFail();
+
+        $this->assertSame('mariano', $article->author->name);
+    }
+
+    /**
+     * Tests that matching() filters source rows through the association.
+     */
+    public function testMatchingFiltersByParent(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $articles->belongsTo('Authors');
+
+        $result = $articles->find()
+            ->matching('Authors', fn($q) => $q->where(['Authors.name' => 'mariano']))
+            ->toArray();
+
+        $this->assertCount(2, $result);
+        $this->assertNotEmpty($result[0]->get('_matchingData'));
+    }
+
+    /**
+     * Tests that notMatching() excludes source rows with a matching association.
+     */
+    public function testNotMatchingExcludesParent(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $articles->belongsTo('Authors');
+
+        $result = $articles->find()
+            ->notMatching('Authors', fn($q) => $q->where(['Authors.name' => 'mariano']))
+            ->toArray();
+
+        $this->assertCount(1, $result);
+        $this->assertSame('Second Article', $result[0]->title);
     }
 
     /**

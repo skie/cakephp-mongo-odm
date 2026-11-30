@@ -14,6 +14,7 @@ use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessUnionReturnDocblockRector;
 use Rector\DeadCode\Rector\Property\RemoveUselessVarTagRector;
+use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\Php70\Rector\StmtsAwareInterface\IfIssetToCoalescingRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php81\Rector\Property\ReadOnlyPropertyRector;
@@ -54,6 +55,12 @@ return RectorConfig::configure()
         SafeDeclareStrictTypesRector::class,
         IssetOnPropertyObjectToPropertyExistsRector::class,
         IfIssetToCoalescingRector::class,
+        // CoversFunction() holds a FUNCTION name: '...\outerRef' matches the
+        // OuterRef class only case-insensitively, so a ::class rewrite is a
+        // false positive (and misleading — it is not a class reference).
+        StringClassNameToClassConstantRector::class => [
+            __DIR__ . '/tests/TestCase/Database/Expression/OuterRefTest.php',
+        ],
         // Event listener closures are deliberately untyped (cake6 parity): the
         // Marshaller dispatches `ArrayObject` for `$data`/`$options`, not `array`.
         \Rector\TypeDeclaration\Rector\ClassMethod\StrictArrayParamDimFetchRector::class => [

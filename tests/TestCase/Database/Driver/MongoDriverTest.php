@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Test\TestCase\Database\Driver;
 
 use Cake\Core\Exception\CakeException;
 use Cake\TestSuite\TestCase;
+use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Driver\MongoDriver;
 use Crustum\Mongo\Database\Enum\DriverFeature;
 use Crustum\Mongo\Database\Log\CommandSubscriber;
@@ -17,6 +18,8 @@ use MongoDB\Driver\Manager;
 use PHPUnit\Framework\Attributes\CoversClass;
 use ReflectionMethod;
 use ReflectionProperty;
+use RuntimeException;
+use Throwable;
 
 /**
  * Tests the MongoDriver class.
@@ -441,6 +444,200 @@ class MongoDriverTest extends TestCase
     {
         $driver = new MongoDriver(['database' => 'test_db']);
         $this->assertFalse($driver->log('noop'));
+    }
+
+    /**
+     * Test log() forwards through the logger when logging is enabled.
+     *
+     * @return void
+     */
+    public function testLogEnabledReturnsTrue(): void
+    {
+        $logger = new MemoryLogger();
+        $driver = new MongoDriver(['database' => 'test_db']);
+        $driver->setLogger($logger);
+
+        try {
+            $this->assertTrue($driver->log('hello'));
+            $this->assertCount(1, $logger->records);
+        } finally {
+            $driver->disableQueryLogging();
+        }
+    }
+
+    /**
+     * Test setLogger() replaces an already-registered subscriber logger.
+     *
+     * @return void
+     */
+    public function testSetLoggerReplacesActiveSubscriber(): void
+    {
+        $first = new MemoryLogger();
+        $driver = new MongoDriver(['database' => 'test_db', 'log' => $first]);
+        $this->assertTrue($driver->isQueryLoggingEnabled());
+
+        $second = new MemoryLogger();
+        $driver->setLogger($second);
+
+        try {
+            $this->assertSame($second, $driver->getLogger());
+            $this->assertTrue($driver->isQueryLoggingEnabled());
+        } finally {
+            $driver->disableQueryLogging();
+        }
+    }
+
+    /**
+     * Test an unknown logger class name is rejected.
+     *
+     * @return void
+     */
+    public function testConstructorRejectsUnknownLoggerClass(): void
+    {
+        $this->expectException(CakeException::class);
+
+        new MongoDriver(['database' => 'test_db', 'log' => 'MissingLoggerXyz']);
+    }
+
+    /**
+     * Test non-array options are ignored.
+     *
+     * @return void
+     */
+    public function testGetOptionsNonArray(): void
+    {
+        $driver = new MongoDriver(['database' => 'test_db', 'options' => 'bogus']);
+
+        $this->assertSame([], $driver->getOptions());
+    }
+
+    /**
+     * Test the read role defaults to secondaryPreferred.
+     *
+     * @return void
+     */
+    public function testGetOptionsReadRoleDefaultsSecondaryPreferred(): void
+    {
+        $driver = new MongoDriver(['database' => 'test_db', '_role' => Connection::ROLE_READ]);
+
+        $this->assertSame(['readPreference' => 'secondaryPreferred'], $driver->getOptions());
+    }
+
+    /**
+     * Test the read role keeps an explicit read preference.
+     *
+     * @return void
+     */
+    public function testGetOptionsReadRoleKeepsExplicitPreference(): void
+    {
+        $driver = new MongoDriver([
+            'database' => 'test_db',
+            '_role' => Connection::ROLE_READ,
+            'options' => ['readPreference' => 'primary'],
+        ]);
+
+        $this->assertSame(['readPreference' => 'primary'], $driver->getOptions());
+    }
+
+    /**
+     * Test the write role sets no default read preference.
+     *
+     * @return void
+     */
+    public function testGetOptionsWriteRoleHasNoDefaultPreference(): void
+    {
+        $driver = new MongoDriver(['database' => 'test_db']);
+
+        $this->assertSame([], $driver->getOptions());
+    }
+
+    /**
+     * Test debug info for a disconnected driver.
+     *
+     * @return void
+     */
+    public function testDebugInfoDisconnected(): void
+    {
+        $driver = new MongoDriver(['database' => 'test_db']);
+        $info = $driver->__debugInfo();
+
+        $this->assertFalse($info['connected']);
+        $this->assertNull($info['database']);
+        $this->assertFalse($info['logQueries']);
+    }
+
+    /**
+     * Test debug info for a connected driver.
+     *
+     * @return void
+     */
+    public function testDebugInfoConnected(): void
+    {
+        $driver = new MongoDriver([
+            'host' => '127.0.0.1',
+            'port' => 27017,
+            'database' => 'test_mongo_db',
+            'options' => ['serverSelectionTimeoutMS' => 2000],
+        ]);
+
+        try {
+            $driver->getManager()->selectServer();
+        } catch (Throwable $e) {
+            $this->markTestSkipped('MongoDB unavailable: ' . $e->getMessage());
+        }
+
+        $driver->getDatabase();
+        $info = $driver->__debugInfo();
+
+        $this->assertTrue($info['connected']);
+        $this->assertSame('test_mongo_db', $info['database']);
+
+        $driver->disconnect();
+    }
+
+    /**
+     * Test window support reports false when the server is unreachable.
+     *
+     * @return void
+     */
+    public function testSupportsWindowFunctionsFailureReturnsFalse(): void
+    {
+        $driver = new class (['database' => 'test_db']) extends MongoDriver {
+            public function getManager(): Manager
+            {
+                throw new RuntimeException('no server');
+            }
+        };
+
+        $this->assertFalse($driver->supports(DriverFeature::Window));
+    }
+
+    /**
+     * Test window support against a live server.
+     *
+     * @return void
+     */
+    public function testSupportsWindowFunctionsLive(): void
+    {
+        // Host/port/database come from the test environment (CI overrides
+        // TEST_MONGO_HOST/TEST_MONGO_PORT; TEST_MONGO_DATABASE carries the
+        // ParaTest token) — never hardcode them, the live dial would fail.
+        $driver = new MongoDriver([
+            'host' => mongoTestEnv('TEST_MONGO_HOST', '127.0.0.1') ?? '127.0.0.1',
+            'port' => (int)(mongoTestEnv('TEST_MONGO_PORT', '27017') ?? 27017),
+            'database' => TEST_MONGO_DATABASE,
+            'options' => ['serverSelectionTimeoutMS' => 2000],
+        ]);
+
+        try {
+            $driver->getManager()->selectServer();
+        } catch (Throwable $e) {
+            $this->markTestSkipped('MongoDB unavailable: ' . $e->getMessage());
+        }
+
+        $this->assertTrue($driver->supports(DriverFeature::Window));
+
+        $driver->disconnect();
     }
 
     /**

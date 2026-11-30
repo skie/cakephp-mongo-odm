@@ -151,4 +151,26 @@ class HasOneTest extends TestCase
         $this->assertInstanceOf(SelectQuery::class, $query);
         $this->assertCount(2, $query->all()->toList());
     }
+
+    /**
+     * Tests that load() applies target conditions.
+     *
+     * @return void
+     */
+    public function testLoadWithConditions(): void
+    {
+        $association = new HasOne('Posts', $this->Orders, [
+            'className' => 'BridgePosts',
+            'foreignKey' => 'order_id',
+            'property' => 'post',
+            'conditions' => ['title' => 'order one post'],
+        ]);
+
+        $match = new Order(['id' => 1, 'customer_name' => 'alice']);
+        $miss = new Order(['id' => 2, 'customer_name' => 'bob']);
+        $association->load([$match, $miss]);
+
+        $this->assertSame('order one post', $match->post->get('title'));
+        $this->assertNull($miss->post);
+    }
 }

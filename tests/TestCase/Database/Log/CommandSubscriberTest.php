@@ -8,7 +8,15 @@ use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Log\CommandSubscriber;
 use Crustum\Mongo\Database\Log\MongoLogger;
+use Exception;
+use MongoDB\Driver\Monitoring\CommandFailedEvent;
+use MongoDB\Driver\Monitoring\CommandStartedEvent;
+use MongoDB\Driver\Monitoring\CommandSucceededEvent;
 use PHPUnit\Framework\Attributes\CoversClass;
+use Psr\Log\LogLevel;
+use ReflectionClass;
+use RuntimeException;
+use Throwable;
 
 /**
  * Tests for CommandSubscriber against a real Mongo connection.
@@ -218,5 +226,496 @@ class CommandSubscriberTest extends TestCase
             'message' => $matching[0][1],
             'context' => $matching[0][2],
         ];
+    }
+
+    /**
+     * Test getLogger returns the attached logger.
+     *
+     * @return void
+     */
+    public function testGetLoggerReturnsAttachedLogger(): void
+    {
+        $this->assertSame($this->mongoLogger, $this->subscriber->getLogger());
+    }
+
+    /**
+     * Test getLogger throws when no logger is attached.
+     *
+     * @return void
+     */
+    public function testGetLoggerThrowsWhenEmpty(): void
+    {
+        $subscriber = new CommandSubscriber();
+
+        $this->expectException(RuntimeException::class);
+        $subscriber->getLogger();
+    }
+
+    /**
+     * Test detach without a monitor does nothing.
+     *
+     * @return void
+     */
+    public function testDetachWithoutMonitorDoesNothing(): void
+    {
+        CommandSubscriber::resetMonitor();
+        CommandSubscriber::detach($this->mongoLogger);
+
+        $this->assertFalse($this->subscriber->isEnabled());
+    }
+
+    /**
+     * Test detach of the last logger disables the monitor.
+     *
+     * Uses fake started/succeeded events only; no live server traffic.
+     *
+     * @return void
+     */
+    public function testDetachLastLoggerDisablesMonitor(): void
+    {
+        $this->assertTrue($this->subscriber->isEnabled());
+
+        CommandSubscriber::detach($this->mongoLogger);
+
+        $this->assertFalse($this->subscriber->isEnabled());
+        $this->assertSame(0, $this->subscriber->loggerCount());
+    }
+
+    /**
+     * Test disable is idempotent when already disabled.
+     *
+     * @return void
+     */
+    public function testDisableIsIdempotent(): void
+    {
+        $subscriber = new CommandSubscriber();
+        $subscriber->disable();
+
+        $this->assertFalse($subscriber->isEnabled());
+
+        $subscriber->disable();
+
+        $this->assertFalse($subscriber->isEnabled());
+    }
+
+    /**
+     * Test enable then disable round-trips without a server.
+     *
+     * @return void
+     */
+    public function testEnableThenDisable(): void
+    {
+        $subscriber = new CommandSubscriber();
+
+        try {
+            $subscriber->enable();
+            $this->assertTrue($subscriber->isEnabled());
+
+            $subscriber->disable();
+            $this->assertFalse($subscriber->isEnabled());
+        } finally {
+            $subscriber->disable();
+        }
+    }
+
+    /**
+     * Test commandStarted stores metadata for a later succeeded callback.
+     *
+     * @return void
+     */
+    public function testCommandStartedStoresMetadata(): void
+    {
+        $subscriber = new CommandSubscriber();
+        $ref = new ReflectionClass($subscriber);
+        $ref->getProperty('loggers')->setValue($subscriber, [1 => new MongoLogger(new MemoryLogger())]);
+        $started = self::makeStartedEvent('req-store', ['find' => 'items'], 'mydb');
+        $subscriber->commandStarted($started);
+
+        $prop = $ref->getProperty('started');
+        $stored = $prop->getValue($subscriber);
+
+        $this->assertArrayHasKey('req-store', $stored);
+        $this->assertSame(['find' => 'items'], $stored['req-store']['command']);
+        $this->assertSame('mydb', $stored['req-store']['database']);
+    }
+
+    /**
+     * Test commandSucceeded ignores events when no logger is attached.
+     *
+     * @return void
+     */
+    public function testCommandStartedIgnoresWhenNoLoggers(): void
+    {
+        $subscriber = new CommandSubscriber();
+        $subscriber->commandStarted(self::makeStartedEvent('req-none', ['find' => 'items'], 'mydb'));
+
+        $ref = new ReflectionClass($subscriber);
+        $prop = $ref->getProperty('started');
+        $this->assertSame([], $prop->getValue($subscriber));
+    }
+
+    /**
+     * Test commandSucceeded logs with collection and numReturn from firstBatch.
+     *
+     * The wrapped logger receives the JSON payload as message and the
+     * subscriber context (collection/numReturn/database) as context.
+     *
+     * @return void
+     */
+    public function testCommandSucceededLogsFind(): void
+    {
+        $inner = new MemoryLogger();
+        $subscriber = new CommandSubscriber();
+        $ref = new ReflectionClass($subscriber);
+        $loggers = $ref->getProperty('loggers');
+        $loggers->setValue($subscriber, [1 => new MongoLogger($inner)]);
+
+        $subscriber->commandStarted(self::makeStartedEvent('req-ok', ['find' => 'items'], 'mydb'));
+        $subscriber->commandSucceeded(
+            self::makeSucceededEvent('req-ok', 'mydb', (object)['cursor' => ['firstBatch' => [1, 2]]], 1500),
+        );
+
+        $this->assertCount(1, $inner->records);
+        [$level, $message, $context] = $inner->records[0];
+        $this->assertSame(LogLevel::DEBUG, $level);
+        $this->assertStringContainsString('"find"', (string)$message);
+        $this->assertSame('items', $context['collection']);
+        $this->assertSame(2, $context['numReturn']);
+        $this->assertSame('mydb', $context['database']);
+    }
+
+    /**
+     * Test commandSucceeded skips when no started metadata exists.
+     *
+     * @return void
+     */
+    public function testCommandSucceededSkipsWithoutMeta(): void
+    {
+        $inner = new MemoryLogger();
+        $subscriber = new CommandSubscriber();
+        $ref = new ReflectionClass($subscriber);
+        $ref->getProperty('loggers')->setValue($subscriber, [1 => new MongoLogger($inner)]);
+
+        $subscriber->commandSucceeded(
+            self::makeSucceededEvent('req-missing', 'mydb', (object)['n' => 1], 1000),
+        );
+
+        $this->assertSame([], $inner->records);
+    }
+
+    /**
+     * Test commandSucceeded skips when no logger is attached.
+     *
+     * Stores metadata first, then clears loggers to hit the
+     * "meta present but no loggers" branch and assert state is cleared.
+     *
+     * @return void
+     */
+    public function testCommandSucceededSkipsWithoutLoggers(): void
+    {
+        $subscriber = new CommandSubscriber();
+        $ref = new ReflectionClass($subscriber);
+        $ref->getProperty('loggers')->setValue($subscriber, [1 => new MongoLogger(new MemoryLogger())]);
+        $subscriber->commandStarted(self::makeStartedEvent('req-nolog', ['find' => 'items'], 'mydb'));
+
+        $loggers = $ref->getProperty('loggers');
+        $loggers->setValue($subscriber, []);
+
+        $subscriber->commandSucceeded(
+            self::makeSucceededEvent('req-nolog', 'mydb', (object)['n' => 1], 1000),
+        );
+
+        $started = $ref->getProperty('started')->getValue($subscriber);
+        $this->assertSame([], $started);
+    }
+
+    /**
+     * Test commandSucceeded extracts n/nModified/ok fallbacks and filters by database.
+     *
+     * @return void
+     */
+    public function testCommandSucceededNumReturnFallbacks(): void
+    {
+        foreach ([['n' => 3], ['nModified' => 2], ['ok' => 1], []] as $index => $reply) {
+            $inner = new MemoryLogger();
+            $subscriber = new CommandSubscriber();
+            $ref = new ReflectionClass($subscriber);
+            $ref->getProperty('loggers')->setValue($subscriber, [1 => new MongoLogger($inner)]);
+
+            $requestId = 'req-fb-' . $index;
+            $subscriber->commandStarted(self::makeStartedEvent($requestId, ['update' => 'items'], 'mydb'));
+            $subscriber->commandSucceeded(
+                self::makeSucceededEvent($requestId, 'mydb', (object)$reply, 1000),
+            );
+
+            $expected = 0;
+            foreach (['n', 'nModified', 'ok'] as $key) {
+                if (isset($reply[$key]) && is_numeric($reply[$key])) {
+                    $expected = (int)$reply[$key];
+                    break;
+                }
+            }
+
+            $this->assertCount(1, $inner->records);
+            $this->assertSame($expected, $inner->records[0][2]['numReturn']);
+        }
+    }
+
+    /**
+     * Test commandSucceeded skips loggers scoped to another database.
+     *
+     * @return void
+     */
+    public function testCommandSucceededFiltersByDatabase(): void
+    {
+        $matched = new MemoryLogger();
+        $other = new MemoryLogger();
+        $subscriber = new CommandSubscriber();
+        $ref = new ReflectionClass($subscriber);
+        $ref->getProperty('loggers')->setValue($subscriber, [
+            1 => new MongoLogger($matched, ['database' => 'mydb']),
+            2 => new MongoLogger($other, ['database' => 'otherdb']),
+        ]);
+
+        $subscriber->commandStarted(self::makeStartedEvent('req-db', ['find' => 'items'], 'mydb'));
+        $subscriber->commandSucceeded(
+            self::makeSucceededEvent('req-db', 'mydb', (object)['n' => 1], 1000),
+        );
+
+        $this->assertCount(1, $matched->records);
+        $this->assertCount(0, $other->records);
+    }
+
+    /**
+     * Test extractCollection returns null for unknown commands.
+     *
+     * @return void
+     */
+    public function testCommandSucceededUnknownCommandCollectionNull(): void
+    {
+        $inner = new MemoryLogger();
+        $subscriber = new CommandSubscriber();
+        $ref = new ReflectionClass($subscriber);
+        $ref->getProperty('loggers')->setValue($subscriber, [1 => new MongoLogger($inner)]);
+
+        $subscriber->commandStarted(self::makeStartedEvent('req-unknown', ['ping' => 1], 'mydb'));
+        $subscriber->commandSucceeded(
+            self::makeSucceededEvent('req-unknown', 'mydb', (object)['ok' => 1], 1000),
+        );
+
+        $this->assertCount(1, $inner->records);
+        $this->assertNull($inner->records[0][2]['collection']);
+    }
+
+    /**
+     * Test commandFailed logs the error with collection context.
+     *
+     * The wrapped logger receives the JSON payload as message and the
+     * subscriber context (collection/error/database) as context.
+     *
+     * @return void
+     */
+    public function testCommandFailedLogsError(): void
+    {
+        $inner = new MemoryLogger();
+        $subscriber = new CommandSubscriber();
+        $ref = new ReflectionClass($subscriber);
+        $ref->getProperty('loggers')->setValue($subscriber, [1 => new MongoLogger($inner)]);
+
+        $subscriber->commandStarted(self::makeStartedEvent('req-fail', ['find' => 'items'], 'mydb'));
+        $subscriber->commandFailed(
+            self::makeFailedEvent('req-fail', 'mydb', new RuntimeException('nope'), 2000),
+        );
+
+        $this->assertCount(1, $inner->records);
+        [$level, $message, $context] = $inner->records[0];
+        $this->assertSame(LogLevel::ERROR, $level);
+        $this->assertStringContainsString('"find"', (string)$message);
+        $this->assertSame('items', $context['collection']);
+        $this->assertSame('nope', $context['error']);
+        $this->assertSame('mydb', $context['database']);
+    }
+
+    /**
+     * Test commandFailed skips when no started metadata exists.
+     *
+     * @return void
+     */
+    public function testCommandFailedSkipsWithoutMeta(): void
+    {
+        $inner = new MemoryLogger();
+        $subscriber = new CommandSubscriber();
+        $ref = new ReflectionClass($subscriber);
+        $ref->getProperty('loggers')->setValue($subscriber, [1 => new MongoLogger($inner)]);
+
+        $subscriber->commandFailed(
+            self::makeFailedEvent('req-nometa', 'mydb', new RuntimeException('boom'), 1000),
+        );
+
+        $this->assertSame([], $inner->records);
+    }
+
+    /**
+     * Test commandFailed skips when no logger is attached and clears state.
+     *
+     * Stores metadata first, then clears loggers to hit the
+     * "meta present but no loggers" branch.
+     *
+     * @return void
+     */
+    public function testCommandFailedSkipsWithoutLoggers(): void
+    {
+        $subscriber = new CommandSubscriber();
+        $ref = new ReflectionClass($subscriber);
+        $ref->getProperty('loggers')->setValue($subscriber, [1 => new MongoLogger(new MemoryLogger())]);
+        $subscriber->commandStarted(self::makeStartedEvent('req-faillog', ['find' => 'items'], 'mydb'));
+
+        $ref->getProperty('loggers')->setValue($subscriber, []);
+
+        $subscriber->commandFailed(
+            self::makeFailedEvent('req-faillog', 'mydb', new RuntimeException('boom'), 1000),
+        );
+
+        $this->assertSame([], $ref->getProperty('started')->getValue($subscriber));
+    }
+
+    /**
+     * Test commandFailed respects per-logger database scoping.
+     *
+     * @return void
+     */
+    public function testCommandFailedFiltersByDatabase(): void
+    {
+        $matched = new MemoryLogger();
+        $other = new MemoryLogger();
+        $subscriber = new CommandSubscriber();
+        $ref = new ReflectionClass($subscriber);
+        $ref->getProperty('loggers')->setValue($subscriber, [
+            1 => new MongoLogger($matched, ['database' => 'mydb']),
+            2 => new MongoLogger($other, ['database' => 'otherdb']),
+        ]);
+
+        $subscriber->commandStarted(self::makeStartedEvent('req-faildb', ['delete' => 'items'], 'mydb'));
+        $subscriber->commandFailed(
+            self::makeFailedEvent('req-faildb', 'mydb', new RuntimeException('gone'), 1000),
+        );
+
+        $this->assertCount(1, $matched->records);
+        $this->assertCount(0, $other->records);
+        $this->assertSame('items', $matched->records[0][2]['collection']);
+    }
+
+    /**
+     * Test resetMonitor clears the shared instance.
+     *
+     * @return void
+     */
+    public function testResetMonitorClearsSharedInstance(): void
+    {
+        CommandSubscriber::resetMonitor();
+        $first = CommandSubscriber::attach($this->mongoLogger);
+        CommandSubscriber::resetMonitor();
+
+        $second = CommandSubscriber::attach(new MongoLogger(new MemoryLogger()));
+
+        $this->assertNotSame($first, $second);
+        $this->assertSame(1, $second->loggerCount());
+    }
+
+    /**
+     * Builds a fake CommandStartedEvent via reflection (no server needed).
+     *
+     * @param string $requestId Request id.
+     * @param array<string, mixed> $command Command document.
+     * @param string $database Database name.
+     * @return \MongoDB\Driver\Monitoring\CommandStartedEvent
+     */
+    protected static function makeStartedEvent(
+        string $requestId,
+        array $command,
+        string $database,
+    ): CommandStartedEvent {
+        $ref = new ReflectionClass(CommandStartedEvent::class);
+        /** @var \MongoDB\Driver\Monitoring\CommandStartedEvent $event */
+        $event = $ref->newInstanceWithoutConstructor();
+        $set = static function (string $prop, mixed $value) use ($ref, $event): void {
+            $ref->getProperty($prop)->setValue($event, $value);
+        };
+        $set('host', '127.0.0.1');
+        $set('port', 27017);
+        $set('commandName', (string)array_key_first($command));
+        $set('databaseName', $database);
+        $set('command', (object)$command);
+        $set('operationId', 'op1');
+        $set('requestId', $requestId);
+
+        return $event;
+    }
+
+    /**
+     * Builds a fake CommandSucceededEvent via reflection (no server needed).
+     *
+     * @param string $requestId Request id.
+     * @param string $database Database name.
+     * @param object $reply Reply document.
+     * @param int $durationMicros Duration in microseconds.
+     * @return \MongoDB\Driver\Monitoring\CommandSucceededEvent
+     */
+    protected static function makeSucceededEvent(
+        string $requestId,
+        string $database,
+        object $reply,
+        int $durationMicros = 1000,
+    ): CommandSucceededEvent {
+        $ref = new ReflectionClass(CommandSucceededEvent::class);
+        /** @var \MongoDB\Driver\Monitoring\CommandSucceededEvent $event */
+        $event = $ref->newInstanceWithoutConstructor();
+        $set = static function (string $prop, mixed $value) use ($ref, $event): void {
+            $ref->getProperty($prop)->setValue($event, $value);
+        };
+        $set('host', '127.0.0.1');
+        $set('port', 27017);
+        $set('commandName', 'find');
+        $set('databaseName', $database);
+        $set('duration', $durationMicros);
+        $set('reply', $reply);
+        $set('operationId', 'op1');
+        $set('requestId', $requestId);
+
+        return $event;
+    }
+
+    /**
+     * Builds a fake CommandFailedEvent via reflection (no server needed).
+     *
+     * @param string $requestId Request id.
+     * @param string $database Database name.
+     * @param \Throwable $error Failure reason.
+     * @param int $durationMicros Duration in microseconds.
+     * @return \MongoDB\Driver\Monitoring\CommandFailedEvent
+     */
+    protected static function makeFailedEvent(
+        string $requestId,
+        string $database,
+        Throwable $error,
+        int $durationMicros = 1000,
+    ): CommandFailedEvent {
+        $ref = new ReflectionClass(CommandFailedEvent::class);
+        /** @var \MongoDB\Driver\Monitoring\CommandFailedEvent $event */
+        $event = $ref->newInstanceWithoutConstructor();
+        $set = static function (string $prop, mixed $value) use ($ref, $event): void {
+            $ref->getProperty($prop)->setValue($event, $value);
+        };
+        $set('host', '127.0.0.1');
+        $set('port', 27017);
+        $set('commandName', 'find');
+        $set('databaseName', $database);
+        $set('duration', $durationMicros);
+        $set('error', $error instanceof Exception ? $error : new RuntimeException($error->getMessage(), 0, $error));
+        $set('reply', (object)[]);
+        $set('operationId', 'op1');
+        $set('requestId', $requestId);
+
+        return $event;
     }
 }

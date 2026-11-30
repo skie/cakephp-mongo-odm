@@ -3,10 +3,14 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\ODM\Behavior;
 
+use ArrayObject;
+use Cake\Collection\Collection;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Database\ExpressionInterface;
+use Cake\Event\Event;
 use Cake\I18n\I18n;
 use Cake\Utility\Hash;
+use Crustum\Mongo\ODM\Behavior\Translate\EmbedStrategy;
 use Crustum\Mongo\ODM\Behavior\Translate\ShadowCollectionStrategy;
 use Crustum\Mongo\ODM\Behavior\TranslateBehavior;
 use Crustum\Mongo\ODM\Document;
@@ -1244,5 +1248,236 @@ class TranslateBehaviorShadowTableTest extends TranslateBehaviorTestBase
         });
 
         $this->assertTrue($articles->first()->isDirty('published'));
+    }
+
+    /**
+     * Tests the default strategy class accessors via PUBLIC API.
+     *
+     * @return void
+     */
+    public function testBehaviorDefaultStrategyClassAccessors(): void
+    {
+        $original = TranslateBehavior::getDefaultStrategyClass();
+        $this->assertSame(ShadowCollectionStrategy::class, $original);
+
+        try {
+            TranslateBehavior::setDefaultStrategyClass(EmbedStrategy::class);
+            $this->assertSame(EmbedStrategy::class, TranslateBehavior::getDefaultStrategyClass());
+        } finally {
+            TranslateBehavior::setDefaultStrategyClass($original);
+        }
+
+        $this->assertSame($original, TranslateBehavior::getDefaultStrategyClass());
+    }
+
+    /**
+     * Tests setStrategy/getStrategy and __call forwarding to the strategy.
+     *
+     * @return void
+     */
+    public function testBehaviorSetStrategyAndCallForwarding(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->addBehavior('Translate', ['fields' => ['title', 'body']]);
+
+        /** @var \Crustum\Mongo\ODM\Behavior\TranslateBehavior $behavior */
+        $behavior = $collection->behaviors()->get('Translate');
+        $strategy = $behavior->getStrategy();
+        $this->assertInstanceOf(ShadowCollectionStrategy::class, $strategy);
+
+        $this->assertSame($behavior, $behavior->setStrategy($strategy));
+        $this->assertSame($strategy, $behavior->getStrategy());
+
+        // `getTranslationCollection` exists only on the strategy, so this
+        // exercises `TranslateBehavior::__call()` forwarding.
+        $this->assertSame($strategy->getTranslationCollection(), $behavior->getTranslationCollection());
+    }
+
+    /**
+     * Tests the behavior's implemented events.
+     *
+     * @return void
+     */
+    public function testBehaviorImplementedEvents(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->addBehavior('Translate', ['fields' => ['title', 'body']]);
+
+        /** @var \Crustum\Mongo\ODM\Behavior\TranslateBehavior $behavior */
+        $behavior = $collection->behaviors()->get('Translate');
+        $this->assertSame(
+            [
+                'Collection.beforeFind' => 'beforeFind',
+                'Collection.beforeMarshal' => 'beforeMarshal',
+                'Collection.beforeSave' => 'beforeSave',
+                'Collection.afterSave' => 'afterSave',
+            ],
+            $behavior->implementedEvents(),
+        );
+    }
+
+    /**
+     * Tests beforeMarshal hoisting and its early-return branches.
+     *
+     * @return void
+     */
+    public function testBehaviorBeforeMarshal(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->addBehavior('Translate', ['fields' => ['title', 'body'], 'defaultLocale' => 'eng']);
+
+        /** @var \Crustum\Mongo\ODM\Behavior\TranslateBehavior $behavior */
+        $behavior = $collection->behaviors()->get('Translate');
+        $event = new Event('Collection.beforeMarshal');
+
+        // Translations disabled: data untouched.
+        $data = new ArrayObject(['title' => 'A', '_translations' => ['eng' => ['title' => 'B']]]);
+        $behavior->beforeMarshal($event, $data, new ArrayObject(['translations' => false]));
+        $this->assertSame('A', $data['title']);
+
+        // No entry for the default locale: data untouched.
+        $data = new ArrayObject(['title' => 'A', '_translations' => ['deu' => ['title' => 'C']]]);
+        $behavior->beforeMarshal($event, $data, new ArrayObject([]));
+        $this->assertSame('A', $data['title']);
+
+        // Default locale entry hoists to the root and is removed.
+        $data = new ArrayObject([
+            'title' => 'A',
+            '_translations' => ['eng' => ['title' => 'B', 'body' => 'D'], 'deu' => ['title' => 'C']],
+        ]);
+        $behavior->beforeMarshal($event, $data, new ArrayObject([]));
+        $this->assertSame('B', $data['title']);
+        $this->assertSame('D', $data['body']);
+        $this->assertArrayNotHasKey('eng', $data['_translations']);
+        $this->assertArrayHasKey('deu', $data['_translations']);
+    }
+
+    /**
+     * Tests translationField falls back to the aliased field for the default locale.
+     *
+     * @return void
+     */
+    public function testShadowTranslationFieldDefaultLocale(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->addBehavior('Translate', ['fields' => ['title', 'body']]);
+
+        /** @var \Crustum\Mongo\ODM\Behavior\TranslateBehavior $behavior */
+        $behavior = $collection->behaviors()->get('Translate');
+        $defaultLocale = $behavior->getStrategy()->getConfig('defaultLocale');
+        $behavior->setLocale($defaultLocale);
+
+        $this->assertSame('Articles.title', $behavior->translationField('title'));
+        $this->assertSame('Articles.foo', $behavior->translationField('foo'));
+    }
+
+    /**
+     * Tests that a find in the default locale skips the translations lookup.
+     *
+     * @return void
+     */
+    public function testShadowBeforeFindDefaultLocaleSkipsLookup(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->addBehavior('Translate', ['fields' => ['title', 'body']]);
+
+        /** @var \Crustum\Mongo\ODM\Behavior\TranslateBehavior $behavior */
+        $behavior = $collection->behaviors()->get('Translate');
+        $behavior->setLocale($behavior->getStrategy()->getConfig('defaultLocale'));
+
+        $query = $collection->find();
+        $this->assertStringNotContainsString('articles_translations', $query->sql());
+
+        $article = $query->first();
+        $this->assertNotNull($article);
+        $this->assertSame('First Article', $article->get('title'));
+    }
+
+    /**
+     * Tests that a select without translated fields needs no lookup.
+     *
+     * @return void
+     */
+    public function testShadowFindNoJoinWithoutTranslatedFields(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->addBehavior('Translate', ['fields' => ['title', 'body']]);
+        $collection->getBehavior('Translate')->setLocale('eng');
+
+        $query = $collection->find()->select(['published'])->disableAutoFields();
+        $this->assertStringNotContainsString(
+            'articles_translations',
+            $query->sql(),
+            'No translated field selected, ordered or filtered: no join required',
+        );
+
+        $rows = $query->all();
+        $this->assertNotEmpty($rows);
+    }
+
+    /**
+     * Tests groupTranslations edge cases via PUBLIC API.
+     *
+     * @return void
+     */
+    public function testShadowGroupTranslationsEdgeCases(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->addBehavior('Translate', ['fields' => ['title', 'body']]);
+
+        /** @var \Crustum\Mongo\ODM\Behavior\Translate\ShadowCollectionStrategy $strategy */
+        $strategy = $collection->behaviors()->get('Translate')->getStrategy();
+        $this->assertSame('ArticlesTranslations', $strategy->getTranslationCollection()->getAlias());
+
+        // Non-entity rows pass through untouched.
+        $passthrough = $strategy->groupTranslations(new Collection([['foo' => 'bar']]))->toList();
+        $this->assertSame([['foo' => 'bar']], $passthrough);
+
+        // Entities without translations get an empty `_translations` map.
+        $entity = $collection->newEmptyDocument();
+        $mapped = $strategy->groupTranslations(new Collection([$entity]))->first();
+        $this->assertSame([], $mapped->get('_translations'));
+        $this->assertFalse($mapped->isDirty('_translations'));
+    }
+
+    /**
+     * Tests afterSave unsets the temporary `_i18n` property.
+     *
+     * @return void
+     */
+    public function testShadowAfterSaveUnsetsI18n(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->addBehavior('Translate', ['fields' => ['title', 'body']]);
+
+        /** @var \Crustum\Mongo\ODM\Behavior\Translate\ShadowCollectionStrategy $strategy */
+        $strategy = $collection->behaviors()->get('Translate')->getStrategy();
+        $entity = $collection->newEmptyDocument();
+        $entity->set('_i18n', [['locale' => 'eng']]);
+
+        $strategy->afterSave(new Event('Collection.afterSave'), $entity);
+        $this->assertFalse($entity->has('_i18n'));
+    }
+
+    /**
+     * Tests saving with `allowEmptyTranslations: false` drops empty fields.
+     *
+     * @return void
+     */
+    public function testShadowBeforeSaveAllowEmptyTranslationsFalse(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $collection->addBehavior('Translate', [
+            'fields' => ['title', 'body'],
+            'allowEmptyTranslations' => false,
+        ]);
+        $collection->getBehavior('Translate')->setLocale('spa');
+
+        $article = $collection->find()->first();
+        $article = $collection->patchDocument($article, [
+            '_translations' => ['spa' => ['title' => '', 'body' => 'Contenido']],
+        ]);
+        $this->assertNotFalse($collection->save($article));
+        $this->assertFalse($article->has('_i18n'));
     }
 }

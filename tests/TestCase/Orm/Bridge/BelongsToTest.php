@@ -176,4 +176,24 @@ class BelongsToTest extends TestCase
         $this->assertSame('author_ref', $association->getForeignKey());
         $this->assertSame('creator', $association->getProperty());
     }
+
+    /**
+     * Tests that load() applies target conditions.
+     *
+     * @return void
+     */
+    public function testLoadWithConditions(): void
+    {
+        $association = new BelongsTo('Authors', $this->Orders, [
+            'property' => 'author',
+            'conditions' => ['name' => 'nate'],
+        ]);
+
+        $match = new Order(['id' => 1, 'author_id' => '000000000000000000000002']);
+        $miss = new Order(['id' => 2, 'author_id' => '000000000000000000000001']);
+        $association->load([$match, $miss]);
+
+        $this->assertSame('nate', $match->author->get('name'));
+        $this->assertNull($miss->author);
+    }
 }

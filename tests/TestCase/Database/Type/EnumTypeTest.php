@@ -178,6 +178,39 @@ class EnumTypeTest extends TestCase
     }
 
     /**
+     * Test constructor with unknown class throws exception
+     *
+     * @return void
+     */
+    public function testConstructWithUnknownClassThrowsException(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new EnumType('enum-unknown', 'Nope\\MissingEnum');
+    }
+
+    /**
+     * Test toDatabase with wrong value type throws exception
+     *
+     * @return void
+     */
+    public function testToDatabaseWithWrongValueTypeThrowsException(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->type->toDatabase(['hearts'], $this->driver);
+    }
+
+    /**
+     * Test marshal with empty string on int-backed enum returns null
+     *
+     * @return void
+     */
+    public function testMarshalWithEmptyStringOnIntBacked(): void
+    {
+        $type = new EnumType('enum-priority', Priority::class);
+        $this->assertNull($type->marshal(''));
+    }
+
+    /**
      * Test getEnumClassName
      *
      * @return void

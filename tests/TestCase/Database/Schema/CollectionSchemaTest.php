@@ -3,11 +3,20 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\Database\Schema;
 
+use ArrayIterator;
+use Cake\Database\Exception\DatabaseException;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Schema\CollectionSchema;
+use Crustum\Mongo\Database\Schema\Index;
+use Crustum\Mongo\Database\Schema\Validator;
+use MongoDB\Collection;
+use MongoDB\Database;
+use MongoDB\Model\CollectionInfo;
+use MongoDB\Model\IndexInfo;
 use PHPUnit\Framework\Attributes\CoversClass;
+use RuntimeException;
 
 /**
  * Test case for the CollectionSchema
@@ -563,5 +572,403 @@ class CollectionSchemaTest extends TestCase
         ]);
 
         $this->assertSame('string', $schema->typeMap()['_id']);
+    }
+
+    /**
+     * Test building a schema from a field definition map.
+     *
+     * @return void
+     */
+    public function testFromFields(): void
+    {
+        $schema = CollectionSchema::fromFields('test_users', [
+            'title' => ['type' => 'string'],
+            'author_id' => 'objectid',
+        ]);
+
+        $this->assertSame('test_users', $schema->name());
+        $this->assertSame('string', $schema->fieldType('title'));
+        $this->assertSame('objectid', $schema->fieldType('author_id'));
+    }
+
+    /**
+     * Test addIndex(), getIndex(), index() and removeIndex().
+     *
+     * @return void
+     */
+    public function testAddGetIndexRemoveIndex(): void
+    {
+        $schema = new CollectionSchema('test_users');
+
+        $this->assertNull($schema->getIndex('title_1'));
+
+        $result = $schema->addIndex('title_1', ['key' => ['title' => 1]]);
+        $this->assertSame($schema, $result);
+
+        $index = $schema->getIndex('title_1');
+        $this->assertInstanceOf(Index::class, $index);
+        $this->assertSame(['title' => 1], $index->getKey());
+        $this->assertSame($index, $schema->index('title_1'));
+        $this->assertArrayHasKey('title_1', $schema->indexes());
+
+        $this->assertSame($schema, $schema->removeIndex('title_1'));
+        $this->assertNull($schema->getIndex('title_1'));
+    }
+
+    /**
+     * Test index() raises for a missing index.
+     *
+     * @return void
+     */
+    public function testIndexThrowsForMissing(): void
+    {
+        $schema = new CollectionSchema('test_users');
+
+        $this->expectException(DatabaseException::class);
+        $schema->index('missing');
+    }
+
+    /**
+     * Test fieldObject() returns the Field value object.
+     *
+     * @return void
+     */
+    public function testFieldObject(): void
+    {
+        $schema = new CollectionSchema('test_users');
+        $schema->addField('title', ['type' => 'string']);
+
+        $field = $schema->fieldObject('title');
+        $this->assertSame('title', $field->getName());
+        $this->assertSame('string', $field->getType());
+    }
+
+    /**
+     * Test fieldObject() raises for a missing field.
+     *
+     * @return void
+     */
+    public function testFieldObjectThrowsForMissing(): void
+    {
+        $schema = new CollectionSchema('test_users');
+
+        $this->expectException(DatabaseException::class);
+        $schema->fieldObject('missing');
+    }
+
+    /**
+     * Test field() reports every Mongo index direction via getIndexType().
+     *
+     * @return void
+     */
+    public function testFieldIndexTypeMapping(): void
+    {
+        $cases = [
+            'ascending' => ['title' => 1],
+            'descending' => ['title' => -1],
+            'geo2d' => ['loc' => '2d'],
+            'geo2dsphere' => ['loc' => '2dsphere'],
+            'text' => ['title' => 'text'],
+            'hashed' => ['code' => 'hashed'],
+            'unknown' => ['title' => 0],
+        ];
+
+        foreach ($cases as $expected => $key) {
+            $schema = new CollectionSchema('test_users');
+            $fieldName = (string)array_key_first($key);
+            $schema->addIndex('idx_' . $fieldName . '_' . $expected, ['key' => $key]);
+
+            $field = $schema->field($fieldName);
+            $this->assertNotNull($field);
+            $this->assertSame($expected, $field['index']['type'] ?? null);
+        }
+    }
+
+    /**
+     * Test field() merges programmatic, validator and index information.
+     *
+     * @return void
+     */
+    public function testFieldWithValidatorAndIndex(): void
+    {
+        $schema = new CollectionSchema('test_users');
+        $schema->addField('title', ['type' => 'string', 'comment' => 'Title']);
+        $schema->setValidationRules([
+            '$jsonSchema' => [
+                'bsonType' => 'object',
+                'properties' => [
+                    'title' => ['bsonType' => 'string'],
+                ],
+            ],
+        ]);
+        $schema->addIndex('title_1', ['key' => ['title' => 1], 'unique' => true]);
+
+        $field = $schema->field('title');
+        $this->assertNotNull($field);
+        $this->assertSame('string', $field['type'] ?? null);
+        $this->assertSame('string', $field['validation']['bsonType'] ?? null);
+        $this->assertSame('title_1', $field['index']['name'] ?? null);
+        $this->assertSame('ascending', $field['index']['type'] ?? null);
+        $this->assertTrue($field['index']['unique'] ?? false);
+    }
+
+    /**
+     * Test the Cake-compatible column aliases.
+     *
+     * @return void
+     */
+    public function testColumnAliases(): void
+    {
+        $schema = new CollectionSchema('test_users');
+
+        $this->assertSame($schema, $schema->addColumn('title', ['type' => 'string']));
+        $this->assertTrue($schema->hasColumn('title'));
+        $this->assertSame('string', $schema->getColumn('title')['type'] ?? null);
+        $this->assertContains('title', $schema->columns());
+        $this->assertSame('string', $schema->getColumnType('title'));
+        $this->assertSame('string', $schema->baseColumnType('title'));
+
+        $this->assertSame($schema, $schema->setColumnType('title', 'text'));
+        $this->assertSame('text', $schema->getColumnType('title'));
+
+        $this->assertSame($schema, $schema->removeColumn('title'));
+        $this->assertFalse($schema->hasColumn('title'));
+        $this->assertNull($schema->getColumn('title'));
+    }
+
+    /**
+     * Test isNullable() across validator and programmatic definitions.
+     *
+     * @return void
+     */
+    public function testIsNullable(): void
+    {
+        $schema = new CollectionSchema('test_users');
+        $schema->setValidationRules([
+            '$jsonSchema' => [
+                'bsonType' => 'object',
+                'properties' => [
+                    'nickname' => ['bsonType' => ['string', 'null']],
+                    'title' => ['bsonType' => 'string'],
+                ],
+            ],
+        ]);
+        $schema->addField('flag', ['type' => 'boolean', 'null' => true]);
+        $schema->addField('count', ['type' => 'integer']);
+
+        $this->assertTrue($schema->isNullable('nickname'));
+        $this->assertFalse($schema->isNullable('title'));
+        $this->assertTrue($schema->isNullable('flag'));
+        $this->assertFalse($schema->isNullable('count'));
+        $this->assertFalse($schema->isNullable('missing'));
+    }
+
+    /**
+     * Test defaultValues() collects programmatic field defaults.
+     *
+     * @return void
+     */
+    public function testDefaultValues(): void
+    {
+        $schema = new CollectionSchema('test_users');
+        $this->assertSame([], $schema->defaultValues());
+
+        $schema->addField('status', ['type' => 'string', 'default' => 'draft']);
+        $schema->addField('title', ['type' => 'string']);
+
+        $this->assertSame(['status' => 'draft'], $schema->defaultValues());
+    }
+
+    /**
+     * Test setOptions() / getOptions().
+     *
+     * @return void
+     */
+    public function testOptionsAccessors(): void
+    {
+        $schema = new CollectionSchema('test_users');
+        $this->assertSame([], $schema->getOptions());
+
+        $result = $schema->setOptions(['capped' => true, 'size' => 1024]);
+        $this->assertSame($schema, $result);
+        $this->assertSame(['capped' => true, 'size' => 1024], $schema->getOptions());
+    }
+
+    /**
+     * Test validator() / setValidator() and validator precedence in typeMap().
+     *
+     * @return void
+     */
+    public function testValidatorAccessors(): void
+    {
+        $schema = new CollectionSchema('test_users');
+        $this->assertInstanceOf(Validator::class, $schema->validator());
+
+        $validator = new Validator([
+            '$jsonSchema' => [
+                'bsonType' => 'object',
+                'properties' => [
+                    'title' => ['bsonType' => 'string'],
+                    'plain' => ['description' => 'no bsonType here'],
+                ],
+            ],
+        ]);
+
+        $result = $schema->setValidator($validator);
+        $this->assertSame($schema, $result);
+        $this->assertSame($validator, $schema->validator());
+        $this->assertSame('string', $schema->validationRules()['$jsonSchema']['properties']['title']['bsonType']);
+        $this->assertSame('string', $schema->typeMap()['title']);
+
+        $schema->addField('title', ['type' => 'text']);
+        $this->assertSame('text', $schema->typeMap()['title']);
+    }
+
+    /**
+     * Test __debugInfo() exposes the schema state.
+     *
+     * @return void
+     */
+    public function testDebugInfo(): void
+    {
+        $schema = new CollectionSchema('test_users');
+        $schema->addField('title', ['type' => 'string']);
+        $schema->addIndex('title_1', ['key' => ['title' => 1]]);
+        $schema->setOptions(['capped' => true]);
+
+        $info = $schema->__debugInfo();
+        $this->assertSame('test_users', $info['collection']);
+        $this->assertArrayHasKey('title', $info['fields']);
+        $this->assertArrayHasKey('title_1', $info['indexes']);
+        $this->assertArrayHasKey('$jsonSchema', $info['validator']);
+        $this->assertSame('string', $info['typeMap']['title'] ?? null);
+        $this->assertSame(['capped' => true], $info['options']);
+    }
+
+    /**
+     * Test resolveBsonType() variants through fieldType().
+     *
+     * @return void
+     */
+    public function testResolveBsonTypeVariants(): void
+    {
+        $schema = new CollectionSchema('test_users');
+        $schema->setValidationRules([
+            '$jsonSchema' => [
+                'bsonType' => 'object',
+                'properties' => [
+                    'maybe_title' => ['bsonType' => ['string', 'null']],
+                    'nothing' => ['bsonType' => ['null']],
+                    'mixed' => ['bsonType' => [42, 'string']],
+                    'broken' => ['bsonType' => 42],
+                ],
+            ],
+        ]);
+
+        $this->assertSame('string', $schema->fieldType('maybe_title'));
+        $this->assertNull($schema->fieldType('nothing'));
+        $this->assertSame('string', $schema->fieldType('mixed'));
+        $this->assertNull($schema->fieldType('broken'));
+    }
+
+    /**
+     * Test the constructor maps driver index types through processIndex().
+     *
+     * @return void
+     */
+    public function testConstructorProcessesIndexTypes(): void
+    {
+        $indexes = [
+            new IndexInfo(['key' => ['title' => 'text'], 'name' => 'title_text', 'v' => 2]),
+            new IndexInfo(['key' => ['loc' => '2d'], 'name' => 'loc_2d', 'v' => 2]),
+            new IndexInfo(['key' => ['geo' => '2dsphere'], 'name' => 'geo_2dsphere', 'v' => 2]),
+            new IndexInfo(['key' => ['code' => 'hashed'], 'name' => 'code_hashed', 'v' => 2]),
+            new IndexInfo(['key' => ['email' => 1], 'name' => 'email_1', 'v' => 2, 'unique' => true]),
+            new IndexInfo(['key' => ['nick' => 1], 'name' => 'nick_1', 'v' => 2, 'sparse' => true]),
+        ];
+        $collection = $this->createStub(Collection::class);
+        $collection->method('listIndexes')->willReturn(new ArrayIterator($indexes));
+
+        $database = $this->createStub(Database::class);
+        $database->method('listCollections')->willReturn(new ArrayIterator([
+            new CollectionInfo([
+                'name' => 'test_users',
+                'type' => 'collection',
+                'options' => [
+                    'validator' => [
+                        '$jsonSchema' => [
+                            'bsonType' => 'object',
+                            'properties' => ['title' => ['bsonType' => 'string']],
+                        ],
+                    ],
+                ],
+            ]),
+        ]));
+
+        $schema = new CollectionSchema('test_users', $collection, $database);
+
+        $mapped = $schema->indexes();
+        $this->assertSame(Index::TEXT, $mapped['title_text']->getType());
+        $this->assertSame(Index::GEO_2D, $mapped['loc_2d']->getType());
+        $this->assertSame(Index::GEO_2DSPHERE, $mapped['geo_2dsphere']->getType());
+        $this->assertSame(Index::HASHED, $mapped['code_hashed']->getType());
+        $this->assertSame(Index::UNIQUE, $mapped['email_1']->getType());
+        $this->assertTrue($mapped['email_1']->getUnique());
+        $this->assertSame(Index::INDEX, $mapped['nick_1']->getType());
+        $this->assertTrue($mapped['nick_1']->getSparse());
+
+        $this->assertSame('string', $schema->fieldType('title'));
+        $this->assertContains('title', $schema->fields());
+
+        $field = $schema->field('title');
+        $this->assertNotNull($field);
+        $this->assertSame('text', $field['index']['type'] ?? null);
+    }
+
+    /**
+     * Test the constructor keeps an empty validator when the database
+     * reports no collection info.
+     *
+     * @return void
+     */
+    public function testConstructorWithoutCollectionInfo(): void
+    {
+        $collection = $this->createStub(Collection::class);
+        $collection->method('listIndexes')->willReturn(new ArrayIterator([]));
+
+        $database = $this->createStub(Database::class);
+        $database->method('listCollections')->willReturn(new ArrayIterator([]));
+
+        $schema = new CollectionSchema('test_users', $collection, $database);
+
+        $this->assertSame([], $schema->indexes());
+        $this->assertSame(['$jsonSchema' => [
+            'bsonType' => 'object',
+            'properties' => [],
+            'additionalProperties' => true,
+        ]], $schema->validationRules());
+    }
+
+    /**
+     * Test the constructor falls back to an empty validator when
+     * introspection fails.
+     *
+     * @return void
+     */
+    public function testConstructorIgnoresDatabaseErrors(): void
+    {
+        $collection = $this->createStub(Collection::class);
+        $collection->method('listIndexes')->willReturn(new ArrayIterator([]));
+
+        $database = $this->createStub(Database::class);
+        $database->method('listCollections')->willThrowException(new RuntimeException('gone'));
+
+        $schema = new CollectionSchema('test_users', $collection, $database);
+
+        $this->assertSame(['$jsonSchema' => [
+            'bsonType' => 'object',
+            'properties' => [],
+            'additionalProperties' => true,
+        ]], $schema->validationRules());
     }
 }

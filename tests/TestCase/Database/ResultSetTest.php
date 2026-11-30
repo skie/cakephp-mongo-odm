@@ -3,10 +3,14 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\Database;
 
+use ArrayIterator;
+use Cake\ORM\Entity;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\ResultSet;
 use Generator;
 use InvalidArgumentException;
+use MongoDB\Model\BSONArray;
+use MongoDB\Model\BSONDocument;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -199,5 +203,69 @@ class ResultSetTest extends TestCase
         $this->assertCount(1, $results->toArray());
         $this->assertSame(7, $results->totalElements());
         $this->assertSame(3, $results->totalPages(3));
+    }
+
+    /**
+     * Test facet branches accept traversable docs and count branches.
+     *
+     * @return void
+     */
+    public function testFacetBranchesWithTraversableBranches(): void
+    {
+        $results = new ResultSet([
+            [
+                'docs' => new BSONArray([['n' => 1]]),
+                'count' => new BSONArray([['totalElements' => 1]]),
+            ],
+        ]);
+
+        $this->assertSame(1, $results->totalElements());
+        $this->assertSame(1, $results->totalPages(1));
+    }
+
+    /**
+     * Test non-array facet branches throw.
+     *
+     * @return void
+     */
+    public function testFacetBranchesWithNonArrayBranchesThrow(): void
+    {
+        $results = new ResultSet([['docs' => 'nope', 'count' => []]]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Application not possible, use the GetResult method.');
+
+        $results->totalElements();
+    }
+
+    /**
+     * Test row normalization across BSON, entity, traversable, and scalar shapes.
+     *
+     * @return void
+     */
+    public function testNormalizeRowVariants(): void
+    {
+        $this->assertSame(['a' => 1], ResultSet::normalizeRow(['a' => 1]));
+        $this->assertSame(['a' => 1], ResultSet::normalizeRow(new BSONDocument(['a' => 1])));
+        $this->assertSame([['a' => 1]], ResultSet::normalizeRow(new BSONArray([['a' => 1]])));
+        $this->assertSame(
+            ['a' => 1],
+            ResultSet::normalizeRow(new ArrayIterator(['a' => 1])),
+        );
+        $this->assertSame(['a' => 1], ResultSet::normalizeRow((object)['a' => 1]));
+        $this->assertSame([], ResultSet::normalizeRow('scalar'));
+        $this->assertSame([], ResultSet::normalizeRow(null));
+    }
+
+    /**
+     * Test entities normalize through toArray().
+     *
+     * @return void
+     */
+    public function testNormalizeRowEntity(): void
+    {
+        $entity = new Entity(['a' => 1], ['markNew' => false]);
+
+        $this->assertSame(['a' => 1], ResultSet::normalizeRow($entity));
     }
 }

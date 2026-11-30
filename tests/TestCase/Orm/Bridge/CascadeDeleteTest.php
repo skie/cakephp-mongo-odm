@@ -215,4 +215,26 @@ class CascadeDeleteTest extends TestCase
         $this->assertTrue($association->cascadeDelete($file));
         $this->assertCount(1, $this->collections['Files']->find()->toArray());
     }
+
+    /**
+     * Tests that cascade delete skips rows without the foreign key.
+     *
+     * @return void
+     */
+    public function testCascadeDeleteSkipsNullForeignKey(): void
+    {
+        $hasOne = new HasOne('BridgeProfiles', $this->Orders, [
+            'foreignKey' => 'order_id',
+            'property' => 'profile',
+            'dependent' => true,
+        ]);
+        $this->assertTrue($hasOne->cascadeDelete(new Order(['customer_name' => 'nokey'])));
+
+        $hasMany = new HasMany('BridgePosts', $this->Orders, [
+            'foreignKey' => 'order_id',
+            'property' => 'posts',
+            'dependent' => true,
+        ]);
+        $this->assertTrue($hasMany->cascadeDelete(new Order(['customer_name' => 'nokey'])));
+    }
 }
