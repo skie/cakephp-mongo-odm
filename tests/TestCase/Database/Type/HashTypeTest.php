@@ -113,6 +113,36 @@ class HashTypeTest extends TestCase
     }
 
     /**
+     * Test toDatabase with scalar returns null
+     *
+     * @return void
+     */
+    public function testToDatabaseWithScalar(): void
+    {
+        $this->assertNull($this->type->toDatabase('scalar', $this->driver));
+    }
+
+    /**
+     * Test toPHP with scalar returns null
+     *
+     * @return void
+     */
+    public function testToPHPWithScalar(): void
+    {
+        $this->assertNull($this->type->toPHP(123, $this->driver));
+    }
+
+    /**
+     * Test marshal with scalar returns null
+     *
+     * @return void
+     */
+    public function testMarshalWithScalar(): void
+    {
+        $this->assertNull($this->type->marshal('scalar'));
+    }
+
+    /**
      * Test marshal with array
      *
      * @return void

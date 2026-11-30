@@ -79,4 +79,41 @@ class MergeTest extends TestCase
         $this->assertEquals('insert', $mergeExpr['whenNotMatched']);
         $this->assertEquals(['var1' => '$field1'], $mergeExpr['let']);
     }
+
+    /**
+     * Test merge with a single string key field
+     */
+    public function testMergeWithOnString(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->merge('output_collection')
+            ->on('_id');
+
+        $pipeline = $builder->getPipeline();
+        $this->assertSame(['_id'], $pipeline[0]['$merge']['on']);
+    }
+
+    /**
+     * Test merge with multiple key fields
+     */
+    public function testMergeWithOnArray(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new Merge($builder, ['db' => 'reports', 'coll' => 'output']);
+        $stage->on(['_id', 'region'])
+            ->whenMatched(['$addFields' => ['merged' => true]])
+            ->whenNotMatched('discard');
+
+        $this->assertSame(
+            [
+                '$merge' => [
+                    'into' => ['db' => 'reports', 'coll' => 'output'],
+                    'on' => ['_id', 'region'],
+                    'whenMatched' => ['$addFields' => ['merged' => true]],
+                    'whenNotMatched' => 'discard',
+                ],
+            ],
+            $stage->getExpression(),
+        );
+    }
 }

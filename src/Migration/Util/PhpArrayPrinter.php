@@ -34,6 +34,10 @@ class PhpArrayPrinter
             return $this->renderArray($value, $level);
         }
 
+        if ($value === null) {
+            return 'null';
+        }
+
         return var_export($value, true);
     }
 
@@ -56,12 +60,7 @@ class PhpArrayPrinter
         $lines = [];
         foreach ($array as $key => $value) {
             $prefix = $isList ? '' : var_export($key, true) . ' => ';
-
-            if (is_array($value)) {
-                $lines[] = $pad . $prefix . $this->renderArray($value, $level + 1) . ',';
-            } else {
-                $lines[] = $pad . $prefix . var_export($value, true) . ',';
-            }
+            $lines[] = $pad . $prefix . $this->render($value, $level + 1) . ',';
         }
 
         $closePad = str_repeat('    ', $level);

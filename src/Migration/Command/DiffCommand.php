@@ -79,6 +79,12 @@ class DiffCommand extends Command
             'help' => 'The folder where your migrations are',
         ])->addOption('schema-file', [
             'help' => 'The desired schema lock file (default: <migrations folder>/schema-dump-mongo.lock)',
+        ])->addOption('dry-run', [
+            'help' => 'Preview the operations without baking a migration',
+            'boolean' => true,
+        ])->addOption('allow-drops', [
+            'help' => 'Allow baking migrations that drop collections (required when the diff drops any collection)',
+            'boolean' => true,
         ])->addOption('generate-only', [
             'help' => 'Only generate the migration file; do not mark it as migrated',
             'boolean' => true,
@@ -135,12 +141,73 @@ class DiffCommand extends Command
             return self::CODE_SUCCESS;
         }
 
+        $drops = self::dropCollections($operations);
+        if ($this->args->getOption('dry-run')) {
+            $this->io->out('<info>DRY RUN - no migration will be baked.</info>');
+            $this->io->out('');
+            foreach (self::previewLines($operations) as $line) {
+                $this->io->out($line);
+            }
+
+            return self::CODE_SUCCESS;
+        }
+
+        if ($drops !== [] && !$this->args->getOption('allow-drops')) {
+            $this->io->error(sprintf(
+                'The diff would drop collection(s): %s. Re-run with --allow-drops to bake it, or --dry-run to preview.',
+                implode(', ', $drops),
+            ));
+
+            return self::CODE_ERROR;
+        }
+
         $name = $this->args->getArgument('name');
         $className = is_string($name) && $name !== '' ? ucfirst($name) : 'SchemaDiff';
         $fileContent = $this->buildMigrationFile($className, $operations);
         $this->writeMigration($className, $fileContent, count($operations));
 
         return self::CODE_SUCCESS;
+    }
+
+    /**
+     * Returns the names of collections the operations would drop.
+     *
+     * A stale `--schema-file` pointing at the wrong database must not drop
+     * data without the explicit `--allow-drops` consent.
+     *
+     * @param list<array<string, mixed>> $operations Diff operations
+     * @return list<string> Collection names
+     */
+    public static function dropCollections(array $operations): array
+    {
+        $drops = [];
+        foreach ($operations as $op) {
+            if (($op['type'] ?? null) === 'dropCollection' && isset($op['collection'])) {
+                $drops[] = (string)$op['collection'];
+            }
+        }
+
+        return array_values(array_unique($drops));
+    }
+
+    /**
+     * Renders a human-readable preview of diff operations.
+     *
+     * @param list<array<string, mixed>> $operations Diff operations
+     * @return list<string> Preview lines
+     */
+    public static function previewLines(array $operations): array
+    {
+        $lines = [];
+        foreach ($operations as $op) {
+            $detail = (string)($op['collection'] ?? '');
+            if (isset($op['name'])) {
+                $detail .= ' ' . $op['name'];
+            }
+            $lines[] = sprintf(' - %s %s', (string)($op['type'] ?? 'unknown'), $detail);
+        }
+
+        return $lines;
     }
 
     /**
@@ -170,7 +237,7 @@ class DiffCommand extends Command
                     $lines[] = sprintf('        $this->dropIndex(%s, %s);', $collection, var_export($op['name'] ?? '', true));
                     break;
                 case 'setValidator':
-                    $lines[] = sprintf('        $this->setValidator(%s, %s);', $collection, $printer->print($op['validator'] ?? null, 1));
+                    $lines[] = sprintf('        $this->setValidator(%s, %s);', $collection, $printer->print($op['validator'] ?? [], 1));
                     break;
             }
         }

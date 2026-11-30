@@ -7,6 +7,7 @@ use Cake\Console\ConsoleIo;
 use Cake\Console\TestSuite\StubConsoleInput;
 use Cake\Console\TestSuite\StubConsoleOutput;
 use Cake\TestSuite\TestCase;
+use Crustum\Mongo\Migration\Db\Adapter\AdapterWrapper;
 use Crustum\Mongo\Migration\Db\Adapter\TimedOutputAdapter;
 use Crustum\Mongo\Test\TestCase\Migration\Stub\FakeAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * Tests the TimedOutputAdapter wrapper.
  */
 #[CoversClass(TimedOutputAdapter::class)]
+#[CoversClass(AdapterWrapper::class)]
 class TimedOutputAdapterTest extends TestCase
 {
     /**
@@ -105,6 +107,54 @@ class TimedOutputAdapterTest extends TestCase
 
         $this->assertSame([], $this->out->messages());
         $this->assertArrayHasKey('mig_articles', $this->fake->collections);
+    }
+
+    /**
+     * Test renameField, createView, and dropView log and delegate.
+     *
+     * @return void
+     */
+    public function testNewWriteMethodsLogAndDelegate(): void
+    {
+        $this->adapter->setIo($this->buildVerboseIo());
+
+        $this->adapter->renameField('mig_articles', 'name', 'full_name');
+        $this->adapter->createView('mig_published', 'mig_articles', []);
+        $this->adapter->dropView('mig_published');
+
+        $output = implode("\n", $this->out->messages());
+        $this->assertStringContainsString("renameField('mig_articles', 'name', 'full_name')", $output);
+        $this->assertStringContainsString("createView('mig_published', 'mig_articles')", $output);
+        $this->assertStringContainsString("dropView('mig_published')", $output);
+
+        $methods = array_column($this->fake->calls, 0);
+        $this->assertContains('renameField', $methods);
+        $this->assertContains('createView', $methods);
+        $this->assertContains('dropView', $methods);
+        $this->assertArrayNotHasKey('mig_published', $this->fake->collections);
+    }
+
+    /**
+     * Test drop and setValidator operations are logged and delegated.
+     *
+     * @return void
+     */
+    public function testDropAndValidatorAreLoggedAndDelegated(): void
+    {
+        $this->adapter->setIo($this->buildVerboseIo());
+
+        $this->fake->createCollection('mig_articles');
+        $this->fake->calls = [];
+
+        $this->adapter->dropIndex('mig_articles', 'ghost_1');
+        $this->adapter->setValidator('mig_articles', ['$jsonSchema' => ['bsonType' => 'object']]);
+        $this->adapter->dropCollection('mig_articles');
+
+        $output = implode("\n", $this->out->messages());
+        $this->assertStringContainsString("dropIndex('mig_articles', 'ghost_1')", $output);
+        $this->assertStringContainsString("setValidator('mig_articles')", $output);
+        $this->assertStringContainsString("dropCollection('mig_articles')", $output);
+        $this->assertArrayNotHasKey('mig_articles', $this->fake->collections);
     }
 
     /**

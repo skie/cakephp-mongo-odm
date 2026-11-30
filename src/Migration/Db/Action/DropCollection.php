@@ -12,9 +12,13 @@ class DropCollection extends Action
      * Constructor.
      *
      * @param string $name Collection name
+     * @param array<string, mixed>|null $snapshot Pre-image captured at intent-build time for inversion
+     *   (`validator` + `indexes` keys), or null when unknown
      */
-    public function __construct(protected string $name)
-    {
+    public function __construct(
+        protected string $name,
+        protected ?array $snapshot = null,
+    ) {
     }
 
     /**
@@ -33,5 +37,25 @@ class DropCollection extends Action
     public function getCollectionName(): string
     {
         return $this->name;
+    }
+
+    /**
+     * Returns the captured pre-image for inversion, if any.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getSnapshot(): ?array
+    {
+        return $this->snapshot;
+    }
+
+    /**
+     * Whether a pre-image was captured for inversion.
+     *
+     * @return bool
+     */
+    public function hasSnapshot(): bool
+    {
+        return $this->snapshot !== null;
     }
 }

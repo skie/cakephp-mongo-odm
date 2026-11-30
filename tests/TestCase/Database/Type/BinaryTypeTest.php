@@ -133,6 +133,26 @@ class BinaryTypeTest extends TestCase
     }
 
     /**
+     * Test toPHP with string value
+     *
+     * @return void
+     */
+    public function testToPHPWithString(): void
+    {
+        $this->assertSame('raw data', $this->type->toPHP('raw data', $this->driver));
+    }
+
+    /**
+     * Test marshal with non-string value returns null
+     *
+     * @return void
+     */
+    public function testMarshalWithNonString(): void
+    {
+        $this->assertNull($this->type->marshal(123));
+    }
+
+    /**
      * Test marshal with empty string
      *
      * @return void

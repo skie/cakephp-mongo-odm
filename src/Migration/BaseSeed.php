@@ -128,7 +128,7 @@ class BaseSeed implements SeedInterface
     public function getName(): string
     {
         $name = static::class;
-        if (str_starts_with($name, 'Crustum\Mongo\BaseSeed@anonymous') && preg_match('#[/\\\\](\w+)\.php:#', $name, $matches)) {
+        if (str_starts_with($name, 'Crustum\Mongo\Migration\BaseSeed@anonymous') && preg_match('#[/\\\\](\w+)\.php:#', $name, $matches)) {
             return $matches[1];
         }
 
@@ -166,8 +166,14 @@ class BaseSeed implements SeedInterface
     /**
      * @inheritDoc
      */
-    public function insertOrUpdate(string $collectionName, array $data, array $filter = []): void
+    public function insertOrUpdate(string $collectionName, array $data, array $filter = [], mixed ...$extra): void
     {
+        if ($extra !== []) {
+            throw new RuntimeException(
+                'insertOrUpdate() takes `(collection, data, filter)`: the SQL `(data, updateColumns, conflictColumns)` signature is not supported on Mongo.',
+            );
+        }
+
         $this->collection($collectionName)->updateOne(
             $filter,
             ['$set' => $data],
@@ -238,10 +244,20 @@ class BaseSeed implements SeedInterface
      */
     protected function runCall(string $seeder, array $options = []): void
     {
+        [$pluginName, $seeder] = pluginSplit($seeder);
+        $config = $this->getConfig();
+
+        $options += [
+            'connection' => $this->adapterConnection(),
+            'plugin' => $pluginName ?? (
+                $config instanceof ConfigInterface && isset($config['plugin']) ? $config['plugin'] : null
+            ),
+            'source' => $config instanceof ConfigInterface && isset($config['source']) ? $config['source'] : null,
+        ];
         $factory = new ManagerFactory([
-            'connection' => $options['connection'] ?? $this->adapterConnection(),
-            'plugin' => $options['plugin'] ?? null,
-            'source' => $options['source'] ?? null,
+            'connection' => $options['connection'],
+            'plugin' => $options['plugin'],
+            'source' => $options['source'],
         ]);
         $io = $this->getIo();
         if (!$io instanceof ConsoleIo) {

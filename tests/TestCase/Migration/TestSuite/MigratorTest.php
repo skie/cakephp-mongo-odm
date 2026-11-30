@@ -154,6 +154,15 @@ class MigratorTest extends TestCase
             {
                 return array_values($this->getNonJournalCollections($connection, $skip));
             }
+
+            /**
+             * @param list<array<string, mixed>> $group Migration sets sharing a history
+             * @return array<int|string, bool>
+             */
+            public function exposedGetSiblingMigrationIds(array $group): array
+            {
+                return $this->getSiblingMigrationIds($group);
+            }
         };
     }
 
@@ -346,5 +355,46 @@ class MigratorTest extends TestCase
         $entry = $this->connection->getCollection('cake_migrations')->findOne(['version' => 20211002000000]);
         $this->assertNotNull($entry);
         $this->assertNotSame($yesterday, $entry['end_time']);
+    }
+
+    /**
+     * Test sibling grouping shares migration ids within one history.
+     *
+     * Two sets on the same connection and plugin see each other's on-disk
+     * migrations, so neither reports the sibling's applied versions missing.
+     * A lone set has no siblings.
+     *
+     * @return void
+     */
+    public function testGetSiblingMigrationIds(): void
+    {
+        $migrator = $this->makeInspectableMigrator();
+
+        $group = [
+            ['plugin' => 'Migrator', 'connection' => 'migrator'],
+            ['plugin' => 'Migrator', 'connection' => 'migrator'],
+        ];
+        $ids = $migrator->exposedGetSiblingMigrationIds($group);
+
+        $this->assertArrayHasKey(20211001000000, $ids);
+
+        $this->assertSame(
+            [],
+            $migrator->exposedGetSiblingMigrationIds([['plugin' => 'Migrator', 'connection' => 'migrator']]),
+        );
+    }
+
+    /**
+     * Test truncate and journal helpers ignore non-Mongo connections.
+     *
+     * @return void
+     */
+    public function testNonMongoConnectionIsIgnored(): void
+    {
+        $migrator = $this->makeInspectableMigrator();
+
+        $migrator->truncate('test');
+        $this->assertSame([], $migrator->exposedGetJournalCollections('test'));
+        $this->assertSame([], $migrator->exposedGetNonJournalCollections('test', []));
     }
 }

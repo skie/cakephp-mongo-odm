@@ -8,7 +8,10 @@ use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Expression\ComparisonExpression;
+use Crustum\Mongo\Database\Expression\UpdateOperatorExpression;
 use Crustum\Mongo\Database\Query\UpdateQuery;
+use Crustum\Mongo\Database\UpdateFunctionsBuilder;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 use function Crustum\Mongo\Database\Expression\greaterThan;
@@ -720,5 +723,234 @@ class UpdateQueryTest extends TestCase
         $query = new UpdateQuery($this->connection, 'articles');
         $this->assertSame($this->connection, $query->getConnection());
         $this->assertSame('articles', $query->getCollection());
+    }
+
+    /**
+     * Test clone owns an independent update builder.
+     *
+     * @return void
+     */
+    public function testCloneIsIndependent(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $query->set('title', 'Original');
+
+        $clone = clone $query;
+        $clone->set('title', 'Cloned');
+
+        $this->assertEquals(['$set' => ['title' => 'Original']], $query->getUpdate());
+        $this->assertEquals(['$set' => ['title' => 'Cloned']], $clone->getUpdate());
+    }
+
+    /**
+     * Test set() with a single field and an inc expression routes to increment.
+     *
+     * @return void
+     */
+    public function testSetSingleFieldWithIncExpression(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $query->set('views', $query->func()->inc(2));
+
+        $this->assertEquals(['$inc' => ['views' => 2]], $query->getUpdate());
+    }
+
+    /**
+     * Test set() with a single field and a mul expression routes to multiply.
+     *
+     * @return void
+     */
+    public function testSetSingleFieldWithMulExpression(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $query->set('price', $query->func()->mul(2));
+
+        $this->assertEquals(['$mul' => ['price' => 2]], $query->getUpdate());
+    }
+
+    /**
+     * Test set() with a field map holding a mul expression.
+     *
+     * @return void
+     */
+    public function testSetMapWithMulExpression(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $query->set(['price' => $query->func()->mul(3), 'title' => 'New']);
+
+        $this->assertEquals([
+            '$mul' => ['price' => 3],
+            '$set' => ['title' => 'New'],
+        ], $query->getUpdate());
+    }
+
+    /**
+     * Test set() with an unsupported operator expression throws.
+     *
+     * @return void
+     */
+    public function testSetUnsupportedOperatorThrows(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported update operator `$set` in set().');
+        $query->set(['title' => new UpdateOperatorExpression('$set', 'x')]);
+    }
+
+    /**
+     * Test set() with a single field and an unsupported operator throws.
+     *
+     * @return void
+     */
+    public function testSetSingleFieldUnsupportedOperatorThrows(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+
+        $this->expectException(InvalidArgumentException::class);
+        $query->set('title', new UpdateOperatorExpression('$rename', 'x'));
+    }
+
+    /**
+     * Test setOnInsert() adds a `$setOnInsert` operator.
+     *
+     * @return void
+     */
+    public function testSetOnInsert(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $this->assertSame($query, $query->setOnInsert(['created' => 'now']));
+
+        $this->assertEquals(['$setOnInsert' => ['created' => 'now']], $query->getUpdate());
+    }
+
+    /**
+     * Test upsert() flag and isUpsert() accessor.
+     *
+     * @return void
+     */
+    public function testUpsertAndIsUpsert(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $this->assertFalse($query->isUpsert());
+
+        $this->assertSame($query, $query->upsert());
+        $this->assertTrue($query->isUpsert());
+
+        $query->upsert(false);
+        $this->assertFalse($query->isUpsert());
+    }
+
+    /**
+     * Test currentDate() with a field map.
+     *
+     * @return void
+     */
+    public function testCurrentDateMap(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $query->currentDate(['updated_at' => 'date', 'stamp' => 'timestamp']);
+
+        $this->assertEquals([
+            '$currentDate' => ['updated_at' => 'date', 'stamp' => 'timestamp'],
+        ], $query->getUpdate());
+    }
+
+    /**
+     * Test func() returns the update functions builder singleton.
+     *
+     * @return void
+     */
+    public function testFuncReturnsUpdateFunctionsBuilder(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+
+        $this->assertInstanceOf(UpdateFunctionsBuilder::class, $query->func());
+        $this->assertSame($query->func(), $query->func());
+    }
+
+    /**
+     * Test pipeline() compiles to aggregation-pipeline form.
+     *
+     * @return void
+     */
+    public function testPipelineCompiles(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $this->assertSame($query, $query->pipeline([['$set' => ['total' => 1]]]));
+
+        $compiled = $query->compile();
+        $this->assertSame('update', $compiled['type']);
+        $this->assertEquals([['$set' => ['total' => 1]]], $compiled['update']);
+    }
+
+    /**
+     * Test pipeline() accumulates across calls and empty input is a no-op.
+     *
+     * @return void
+     */
+    public function testPipelineAccumulatesAndEmptyIsNoop(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $query->pipeline([['$set' => ['a' => 1]]]);
+        $query->pipeline([['$unset' => 'b']]);
+        $query->pipeline([]);
+
+        $compiled = $query->compile();
+        $this->assertEquals([
+            ['$set' => ['a' => 1]],
+            ['$unset' => 'b'],
+        ], $compiled['update']);
+    }
+
+    /**
+     * Test pipeline() resolves nested aggregation expressions and scalars.
+     *
+     * @return void
+     */
+    public function testPipelineWithExpressionCompiles(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $query->pipeline([[
+            'cond' => new ComparisonExpression('a', 1, '>'),
+            'nested' => ['deep' => new ComparisonExpression('b', 2, '>')],
+            'scalar' => 5,
+        ]]);
+
+        $compiled = $query->compile();
+        $this->assertEquals([[
+            'cond' => ['a' => ['$gt' => 1]],
+            'nested' => ['deep' => ['b' => ['$gt' => 2]]],
+            'scalar' => 5,
+        ]], $compiled['update']);
+    }
+
+    /**
+     * Test pipeline() combined with operator assignments throws on compile.
+     *
+     * @return void
+     */
+    public function testPipelineCombinedWithOperatorsThrows(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $query->set('title', 'New')->pipeline([['$set' => ['a' => 1]]]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Pipeline updates cannot be combined with operator assignments.');
+        $query->compile();
+    }
+
+    /**
+     * Test compile() carries the upsert option.
+     *
+     * @return void
+     */
+    public function testCompileWithUpsertOption(): void
+    {
+        $query = new UpdateQuery($this->connection, 'articles');
+        $query->set('title', 'New')->upsert();
+
+        $compiled = $query->compile();
+        $this->assertSame(['upsert' => true], $compiled['options']);
     }
 }

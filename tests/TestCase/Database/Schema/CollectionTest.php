@@ -7,7 +7,11 @@ use Cake\Datasource\ConnectionManager;
 use Cake\Datasource\SchemaInterface;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Connection;
+use Crustum\Mongo\Database\Driver\MongoDriver;
 use Crustum\Mongo\Database\Schema\SchemaCollection;
+use MongoDB\Database;
+use MongoDB\Exception\RuntimeException;
+use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
  * Tests the SchemaCollection class.
@@ -17,6 +21,7 @@ use Crustum\Mongo\Database\Schema\SchemaCollection;
  *
  * @inspired-by \Cake\Test\TestCase\Database\Schema\CollectionTest
  */
+#[CoversClass(SchemaCollection::class)]
 class CollectionTest extends TestCase
 {
     /**
@@ -93,6 +98,27 @@ class CollectionTest extends TestCase
     {
         $schema = new SchemaCollection($this->connection);
         $schema->clearCache();
+        $schema->clearCache('posts');
         $this->addToAssertionCount(1);
+    }
+
+    /**
+     * Test listCollections returns an empty array when introspection fails.
+     *
+     * @return void
+     */
+    public function testListCollectionsReturnsEmptyOnDriverError(): void
+    {
+        $database = $this->createStub(Database::class);
+        $database->method('listCollections')
+            ->willThrowException(new RuntimeException('gone'));
+
+        $driver = $this->createStub(MongoDriver::class);
+        $driver->method('getDatabase')->willReturn($database);
+
+        $schema = new SchemaCollection(new Connection(['name' => 'collection_fake', 'driver' => $driver]));
+
+        $this->assertSame([], $schema->listCollections());
+        $this->assertSame([], $schema->listTables());
     }
 }

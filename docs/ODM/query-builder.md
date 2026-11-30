@@ -430,14 +430,6 @@ arguments become `$title` / `$Categories.name` field references.
 > Use `func()` to pass untrusted user data to any operator — values are typed
 > native values, never interpolated into operator names or field paths.
 
-> [!WARNING]
-> The SQL-oriented wrapper section of the source page (`stringAgg()`, custom
-> SQL functions such as `year()`/`date_format()`) is **pending doc 50** — the
-> explicit operator expansion in
-> `docs/reference/50-aggregation-builder-comparison-proposals.md` (P1.4). Use
-> `func()->datePart('year', ...)` for year extraction; string aggregation with
-> a separator is not yet wrapped.
-
 ### Ordering Results
 
 To apply ordering, you can use the `orderBy()` method. This compiles to a
@@ -536,10 +528,9 @@ $query->select([
 ```
 
 > [!NOTE]
-> The multi-branch `case()`/`addCase()` chain and its `$switch` equivalent are
-> **pending doc 50** (P1.4 conditional operator expansion). For now compose
-> nested `$cond` calls, or build the stage directly with a raw
-> `new FunctionExpression('$switch', [...])` and pass it through `select()`.
+> Multi-branch conditionals use `func()->switchExpr($branches, $default)` for
+> `$switch`. The cake-style `case()`/`addCase()` chaining does not exist —
+> compose nested `func()->cond()` calls or `switchExpr()` directly.
 
 ## Fetching Arrays Instead of Documents
 
@@ -864,7 +855,8 @@ Pass a value list to `in()` / `notIn()` — resolve sub-finds to lists first,
 expressions are rejected with a clear error.
 
 Operators in condition-array keys, such as `'view_count >'` or `'title LIKE'`,
-remain supported. You can mix both styles:
+remain supported. `LIKE` / `NOT LIKE` translate SQL `%` / `_` wildcards,
+`REGEX` / `NOT REGEX` match a verbatim pattern. You can mix both styles:
 
 ```php
 use function Crustum\Mongo\Database\Expression\greaterThan;
@@ -872,6 +864,8 @@ use function Crustum\Mongo\Database\Expression\greaterThan;
 $query = $articles->find()->where([
     'view_count' => greaterThan(1000),
     'title LIKE' => '%cake%',
+    'slug REGEX' => '^[a-z0-9-]+$',
+    'code NOT REGEX' => '^tmp-',
 ]);
 ```
 
@@ -891,6 +885,8 @@ The following predicate functions are available:
 | `lessThanOrEquals($value)` | `<=` (`$lte`) |
 | `like($value)` | `LIKE` (`$regex`, `%`/`_` wildcards) |
 | `notLike($value)` | `NOT LIKE` |
+| `regex($value, $options = '')` | Verbatim `$regex`, no `%`/`_` translation |
+| `notRegex($value, $options = '')` | Verbatim negated `$regex` |
 | `in($values)` | `$in`, accepting a list of values |
 | `notIn($values)` | `$nin`, accepting a list of values |
 | `inOrNull($values)` | `$in (...) OR field IS NULL` |
@@ -906,7 +902,7 @@ The following predicate functions are available:
 Predicates work wherever the query builder accepts condition arrays, including
 `where()`, `having()`, join conditions, and `case()->when()`. They must be
 assigned to field keys, rather than passed as numeric array entries or directly
-as the value of `AND`, `OR`, or `NOT`.
+as the value of `AND`, `OR`, `NOT`, or `NOR`.
 
 Use nested arrays to combine predicates with boolean operators. If you need more
 than one condition on the same field, put each condition in its own array to
@@ -996,6 +992,8 @@ to that expression are joined together.
 
 - `and()` creates new expression objects that join all conditions with `$and`.
 - `or()` creates new expression objects that join all conditions with `$or`.
+- `nor()` creates new expression objects that join all conditions with `$nor`
+  (matches documents where no branch matches).
 
 Conditions
 These are added to the expression and automatically joined together
@@ -1113,24 +1111,34 @@ conditions:
       });
   ```
 
-- `like()` Creates a condition using a regex comparison. The pattern is used
-  verbatim as a `$regex` pattern (SQL `%`/`_` wildcards are not translated —
-  write regex directly):
+- `like()` Creates an SQL `LIKE` condition (`%` / `_` wildcards are translated —
+  Cake parity). For a verbatim regex use `regex()`:
 
   ```php
   $query = $cities->find()
       ->where(function (QueryExpression $exp, SelectQuery $q) {
-          return $exp->like('name', '^A.*$');
+          return $exp->like('name', 'A%');
       });
   # {name: {$regex: '^A.*$'}}
   ```
 
-- `notLike()` Creates a negated regex condition:
+- `regex()` Creates a verbatim regex condition (no `%` / `_` translation):
 
   ```php
   $query = $cities->find()
       ->where(function (QueryExpression $exp, SelectQuery $q) {
-          return $exp->notLike('name', '^A.*$');
+          return $exp->regex('name', '^A.*$');
+      });
+  # {name: {$regex: '^A.*$'}}
+  ```
+
+- `notLike()` Creates a negated SQL `LIKE` condition. `notRegex()` is the
+  verbatim negated variant:
+
+  ```php
+  $query = $cities->find()
+      ->where(function (QueryExpression $exp, SelectQuery $q) {
+          return $exp->notLike('name', 'A%');
       });
   ```
 

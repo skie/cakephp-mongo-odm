@@ -8,7 +8,7 @@ use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\ODM\Locator\LocatorAwareTrait;
 use Crustum\Mongo\Test\TestCase\ODM\TestCase;
 use Mockery;
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversTrait;
 use TestApp\Model\Collection\PaginatorPostsCollection;
 use TestApp\Stub\LocatorAwareStub;
 use UnexpectedValueException;
@@ -18,7 +18,7 @@ use UnexpectedValueException;
  *
  * @ported-from \Cake\Test\TestCase\ORM\Locator\LocatorAwareTraitTest
  */
-#[CoversClass(LocatorAwareTrait::class)]
+#[CoversTrait(LocatorAwareTrait::class)]
 class LocatorAwareTraitTest extends TestCase
 {
     /**

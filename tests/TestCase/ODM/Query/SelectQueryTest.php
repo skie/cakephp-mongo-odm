@@ -9,8 +9,10 @@ use Cake\Cache\Engine\FileEngine;
 use Cake\Collection\CollectionInterface;
 use Cake\Database\Exception\DatabaseException;
 use Cake\Database\Expression\IdentifierExpression;
+use Cake\Database\Expression\OrderClauseExpression;
 use Cake\Database\ValueBinder;
 use Cake\Datasource\ConnectionManager;
+use Cake\Datasource\QueryCacher;
 use Cake\Datasource\ResultSetInterface;
 use Cake\Event\EventInterface;
 use Cake\I18n\DateTime;
@@ -42,6 +44,7 @@ use function Crustum\Mongo\Database\Expression\isNotNull;
 use function Crustum\Mongo\Database\Expression\isNull;
 use function Crustum\Mongo\Database\Expression\lessThanOrEquals;
 use function Crustum\Mongo\Database\Expression\notEquals;
+use function Crustum\Mongo\Database\Expression\outerRef;
 
 /**
  * Tests SelectQuery class
@@ -4465,5 +4468,256 @@ class SelectQueryTest extends TestCase
             ->toArray();
 
         $this->assertCount(1, $results);
+    }
+
+    public function testDisableHydrationAndReenable(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+        $this->assertTrue($query->isHydrationEnabled());
+
+        $this->assertSame($query, $query->disableHydration());
+        $this->assertFalse($query->isHydrationEnabled());
+
+        $row = $query
+            ->select(['_id'])
+            ->where(['_id' => '000000000000000000000001'])
+            ->first();
+        $this->assertIsArray($row);
+        $this->assertSame('000000000000000000000001', $row['_id']);
+
+        $this->assertSame($query, $query->enableHydration(true));
+        $this->assertTrue($query->isHydrationEnabled());
+
+        $this->assertSame($query, $query->hydrate(false));
+        $this->assertFalse($query->isHydrationEnabled());
+        $this->assertSame($query, $query->hydrate(true));
+        $this->assertTrue($query->isHydrationEnabled());
+    }
+
+    public function testAliasField(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+
+        $this->assertSame(
+            ['Articles.title' => 'title'],
+            $query->aliasField('title'),
+        );
+        $this->assertSame(
+            ['X.title' => 'title'],
+            $query->aliasField('title', 'X'),
+        );
+        $this->assertSame(
+            ['Articles.title' => 'Articles.title'],
+            $query->aliasField('Articles.title'),
+        );
+    }
+
+    public function testAliasFields(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+
+        $this->assertSame(
+            ['Articles.title', 'Articles.body'],
+            $query->aliasFields(['title', 'body']),
+        );
+        $this->assertSame(
+            ['X.title', 'Articles.body'],
+            $query->aliasFields(['title', 'Articles.body'], 'X'),
+        );
+        $this->assertSame(
+            ['a' => 'X.title'],
+            $query->aliasFields(['a' => 'title'], 'X'),
+        );
+    }
+
+    public function testOrderDelegatesToOrderBy(): void
+    {
+        $query = new SelectQuery($this->collection);
+
+        $this->assertSame($query, $query->order(['title' => 'ASC']));
+        $this->assertSame(['title' => 1], $query->clause('order'));
+
+        $this->assertSame($query, $query->order(['title' => 'DESC'], true));
+        $this->assertSame(['title' => -1], $query->clause('order'));
+    }
+
+    public function testOrderByWithOrderClauseExpression(): void
+    {
+        $query = new SelectQuery($this->collection);
+
+        $query->orderBy(new OrderClauseExpression('title', 'DESC'));
+        $this->assertSame(['title' => -1], $query->clause('order'));
+
+        $query->orderBy(new OrderClauseExpression('title', 'ASC'), true);
+        $this->assertSame(['title' => 1], $query->clause('order'));
+    }
+
+    public function testCacheAccessors(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+
+        $this->assertNull($query->getCache());
+
+        $this->assertSame($query, $query->cache('my_key'));
+        $this->assertInstanceOf(QueryCacher::class, $query->getCache());
+
+        $this->assertSame($query, $query->cache(false));
+        $this->assertNull($query->getCache());
+    }
+
+    public function testUnhydratedPreservesClauses(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+        $query
+            ->select(['_id', 'title'])
+            ->where(['published' => 'Y'])
+            ->orderBy(['_id' => 'ASC'])
+            ->limit(2);
+
+        $unhydrated = $query->unhydrated();
+
+        $this->assertInstanceOf(UnhydratedSelectQuery::class, $unhydrated);
+        $this->assertFalse($unhydrated->isHydrationEnabled());
+        $this->assertSame(['published' => 'Y'], $unhydrated->clause('where'));
+        $this->assertSame(2, $unhydrated->clause('limit'));
+
+        $rows = $unhydrated->toArray();
+        $this->assertCount(2, $rows);
+        $this->assertIsArray($rows[0]);
+    }
+
+    public function testMarkAutoSelectedKeysHidden(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+
+        $this->assertSame([], $query->getAutoSelectedKeys());
+
+        $query->markAutoSelected('author_id');
+        $this->assertSame(['author_id'], $query->getAutoSelectedKeys());
+
+        $query->select(['_id', 'author_id', 'title']);
+        $rows = $query->all()->toArray();
+
+        $this->assertNotEmpty($rows);
+        $this->assertContains('author_id', $rows[0]->getHidden());
+        $this->assertSame('First Article', $rows[0]->title);
+        $this->assertArrayNotHasKey('author_id', $rows[0]->toArray());
+    }
+
+    public function testProjectAsSettledBehavior(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+
+        $this->assertNull($query->getDtoClass());
+        $this->assertFalse($query->isDtoProjectionEnabled());
+
+        $this->expectException(InvalidArgumentException::class);
+        $query->projectAs('Does\\Not\\Exist\\Dto');
+    }
+
+    public function testProjectAsGetters(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+
+        $this->assertSame($query, $query->projectAs(DateTime::class));
+        $this->assertSame(DateTime::class, $query->getDtoClass());
+        $this->assertTrue($query->isDtoProjectionEnabled());
+    }
+
+    public function testSelectRegistersAliasTypes(): void
+    {
+        $collection = $this->getCollectionLocator()->get('AliasTypesArticles', [
+            'collection' => 'articles',
+            'schema' => [
+                'title' => ['type' => 'string'],
+                '_id' => ['type' => 'string'],
+            ],
+        ]);
+        $query = new SelectQuery($collection);
+
+        $query->select(['renamed_title' => 'title']);
+
+        $defaults = $query->getTypeMap()->getDefaults();
+        $this->assertArrayHasKey('renamed_title', $defaults);
+        $this->assertSame($defaults['title'], $defaults['renamed_title']);
+    }
+
+    public function testSelectAllExceptWithAssociation(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $association = $collection->belongsTo('Authors');
+
+        $result = $collection->find()->selectAllExcept($association, ['name']);
+        $selected = $result->clause('select');
+
+        $this->assertArrayHasKey('_id', $selected);
+        $this->assertArrayNotHasKey('name', $selected);
+    }
+
+    public function testMapReduceInvalidAndClear(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('$mapper can be null only when $overwrite is true.');
+        $query->mapReduce();
+    }
+
+    public function testMapReduceClearWithOverwrite(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+
+        $mapper = fn(): bool => true;
+        $query->mapReduce($mapper);
+        $this->assertCount(1, $query->getMapReducers());
+
+        $this->assertSame($query, $query->mapReduce(null, null, true));
+        $this->assertSame([], $query->getMapReducers());
+    }
+
+    public function testSetResultWithFormatter(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+
+        $query->formatResults(fn($results) => $results->extract('title')->toList());
+        $query->setResult([['_id' => '1', 'title' => 'A'], ['_id' => '2', 'title' => 'B']]);
+
+        $this->assertSame(['A', 'B'], $query->all()->toArray());
+    }
+
+    public function testWhereExistsWithMatchingSubqueryThrows(): void
+    {
+        $authors = $this->getCollectionLocator()->get('Authors');
+        $articles = $this->getCollectionLocator()->get('Articles');
+
+        $sub = $articles->find()
+            ->matching('Authors', fn($q) => $q->where(['Authors.name' => 'mariano']))
+            ->where(['author_id' => outerRef('_id')]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('contain()/matching()');
+        $authors->find()->whereExists($sub);
+    }
+
+    public function testSelectAlsoEnablesAutoFields(): void
+    {
+        $collection = $this->getCollectionLocator()->get('Articles');
+        $query = new SelectQuery($collection);
+
+        $this->assertNull($query->isAutoFieldsEnabled());
+        $query->selectAlso(['extra' => '_id']);
+        $this->assertTrue($query->isAutoFieldsEnabled());
+        $this->assertArrayHasKey('extra', $query->clause('select'));
     }
 }

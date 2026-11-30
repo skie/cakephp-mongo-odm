@@ -7,9 +7,15 @@ use Cake\Database\ValueBinder;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Expression\ComparisonExpression;
 use Crustum\Mongo\Database\Expression\MongoExpressionInterface;
+use Crustum\Mongo\Database\Expression\OuterRef;
 use Crustum\Mongo\Database\Expression\QueryExpression;
 use Crustum\Mongo\Database\QueryBuilder;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
+
+use function Crustum\Mongo\Database\Expression\greaterThan;
+use function Crustum\Mongo\Database\Expression\inOrNull;
+use function Crustum\Mongo\Database\Expression\outerRef;
 
 /**
  * Tests the QueryExpression class.
@@ -229,7 +235,8 @@ class QueryExpressionTest extends TestCase
     }
 
     /**
-     * Test the like()/notLike() helpers compile regex conditions.
+     * Test the like()/notLike() helpers compile SQL patterns,
+     * and regex()/notRegex() pass raw patterns through.
      *
      * Empty options are omitted from the wire shape.
      *
@@ -238,19 +245,31 @@ class QueryExpressionTest extends TestCase
     public function testLikeAndNotLike(): void
     {
         $expression = new QueryExpression();
-        $expression->like('name', '^j');
+        $expression->like('name', 'j%');
+        $this->assertEquals([
+            'name' => ['$regex' => '^j.*$'],
+        ], $expression->getConditions());
+
+        $expression = new QueryExpression();
+        $expression->notLike('name', 'j%');
+        $this->assertEquals([
+            'name' => ['$not' => ['$regex' => '^j.*$']],
+        ], $expression->getConditions());
+
+        $expression = new QueryExpression();
+        $expression->regex('name', '^j');
         $this->assertEquals([
             'name' => ['$regex' => '^j'],
         ], $expression->getConditions());
 
         $expression = new QueryExpression();
-        $expression->notLike('name', '^j');
+        $expression->notRegex('name', '^j');
         $this->assertEquals([
             'name' => ['$not' => ['$regex' => '^j']],
         ], $expression->getConditions());
 
         $expression = new QueryExpression();
-        $expression->like('name', '^j', 'i');
+        $expression->regex('name', '^j', 'i');
         $this->assertEquals([
             'name' => ['$regex' => '^j', '$options' => 'i'],
         ], $expression->getConditions());
@@ -500,5 +519,260 @@ class QueryExpressionTest extends TestCase
         $result = $expression->not(fn($exp) => $exp->add(['a' => 1]));
 
         $this->assertEquals(['$nor' => [['a' => 1]]], $result->getConditions());
+    }
+
+    /**
+     * Test the nor() helper joins branches with $nor.
+     *
+     * @return void
+     */
+    public function testNorHelper(): void
+    {
+        $expression = new QueryExpression();
+        $result = $expression->nor(['a' => 1]);
+
+        $this->assertInstanceOf(QueryExpression::class, $result);
+        $this->assertSame('$nor', $result->getConjunction());
+        $this->assertEquals(['$nor' => [['a' => 1]]], $result->getConditions());
+
+        $expression = new QueryExpression();
+        $result = $expression->nor(fn($exp) => $exp->add(['a' => 1])->add(['b' => 2]));
+
+        $this->assertEquals(['$nor' => [['a' => 1], ['b' => 2]]], $result->getConditions());
+    }
+
+    /**
+     * Test the distinct-from helpers compile null-safe comparisons.
+     *
+     * @return void
+     */
+    public function testDistinctFromHelpers(): void
+    {
+        $expression = new QueryExpression();
+        $expression->isDistinctFrom('status', 'draft');
+        $this->assertEquals(['status' => ['$ne' => 'draft']], $expression->getConditions());
+
+        $expression = new QueryExpression();
+        $expression->isNotDistinctFrom('status', 'draft');
+        $this->assertEquals(['status' => 'draft'], $expression->getConditions());
+    }
+
+    /**
+     * Test tupleIn compiles single-field and composite tuples.
+     *
+     * @return void
+     */
+    public function testTupleIn(): void
+    {
+        $expression = new QueryExpression();
+        $expression->tupleIn(['status'], [[1], [2]]);
+        $this->assertEquals(['status' => ['$in' => [1, 2]]], $expression->getConditions());
+
+        $expression = new QueryExpression();
+        $expression->tupleIn(['a', 'b'], [[1, 10], [2, 20]]);
+        $this->assertEquals(
+            ['$or' => [['a' => 1, 'b' => 10], ['a' => 2, 'b' => 20]]],
+            $expression->getConditions(),
+        );
+    }
+
+    /**
+     * Test inOrNull/notInOrNull compile the null-tolerant `$or` shape.
+     *
+     * @return void
+     */
+    public function testInOrNullHelpers(): void
+    {
+        $expression = new QueryExpression();
+        $expression->inOrNull('status', [1, 2]);
+        $this->assertEquals(
+            ['$or' => [['status' => ['$in' => [1, 2]]], ['status' => null]]],
+            $expression->getConditions(),
+        );
+
+        $expression = new QueryExpression();
+        $expression->notInOrNull('status', [1, 2]);
+        $this->assertEquals(
+            ['$or' => [['status' => ['$nin' => [1, 2]]], ['status' => null]]],
+            $expression->getConditions(),
+        );
+    }
+
+    /**
+     * Test add() splits mixed arrays and ignores scalar list items.
+     *
+     * @return void
+     */
+    public function testAddMixedAndScalarList(): void
+    {
+        $expression = new QueryExpression();
+        $expression->add(['a' => 1, ['b' => 2]]);
+        $this->assertEquals(['a' => 1, 'b' => 2], $expression->getConditions());
+
+        $expression = new QueryExpression();
+        $expression->add(['a' => 1]);
+        $expression->add(['raw']);
+        $this->assertEquals(['a' => 1], $expression->getConditions());
+    }
+
+    /**
+     * Test add() resolves deferred predicates before storing conditions.
+     *
+     * @return void
+     */
+    public function testAddResolvesPredicates(): void
+    {
+        $expression = new QueryExpression();
+        $expression->add(['age' => greaterThan(18)]);
+        $this->assertEquals(['age' => ['$gt' => 18]], $expression->getConditions());
+
+        $expression = new QueryExpression();
+        $expression->add(['status' => inOrNull([1, 2])]);
+        $this->assertEquals(
+            ['$or' => [['status' => ['$in' => [1, 2]]], ['status' => null]]],
+            $expression->getConditions(),
+        );
+
+        $expression = new QueryExpression();
+        $expression->add(['AND' => ['age' => greaterThan(18)]]);
+        $this->assertEquals(['AND' => ['age' => ['$gt' => 18]]], $expression->getConditions());
+    }
+
+    /**
+     * Test add() rejects predicates without a field key.
+     *
+     * @return void
+     */
+    public function testAddPredicateWithoutFieldKey(): void
+    {
+        $expression = new QueryExpression();
+
+        $this->expectException(InvalidArgumentException::class);
+        $expression->add([greaterThan(1)]);
+    }
+
+    /**
+     * Test add() rejects operator keys combined with predicates.
+     *
+     * @return void
+     */
+    public function testAddPredicateWithOperatorKey(): void
+    {
+        $expression = new QueryExpression();
+
+        $this->expectException(InvalidArgumentException::class);
+        $expression->add(['age >' => greaterThan(1)]);
+    }
+
+    /**
+     * Test equalFields compiles field-to-field and correlated comparisons.
+     *
+     * @return void
+     */
+    public function testEqualFields(): void
+    {
+        $expression = new QueryExpression();
+        $expression->equalFields('author_id', 'user_id');
+        $this->assertEquals(
+            ['$expr' => ['$eq' => ['$author_id', '$user_id']]],
+            $expression->getConditions(),
+        );
+
+        $ref = outerRef('_id');
+        $expression = new QueryExpression();
+        $expression->equalFields($ref, 'author_id');
+
+        $conditions = $expression->getConditions();
+        $this->assertSame($ref, $conditions['author_id']);
+
+        $ref = outerRef('_id');
+        $expression = new QueryExpression();
+        $expression->equalFields('author_id', $ref);
+
+        $conditions = $expression->getConditions();
+        $this->assertSame($ref, $conditions['author_id']);
+        $this->assertInstanceOf(OuterRef::class, $ref);
+    }
+
+    /**
+     * Test equalFields rejects two outer references.
+     *
+     * @return void
+     */
+    public function testEqualFieldsTwoOuterRefs(): void
+    {
+        $expression = new QueryExpression();
+
+        $this->expectException(InvalidArgumentException::class);
+        $expression->equalFields(outerRef('a'), outerRef('b'));
+    }
+
+    /**
+     * Test traverse visits nested expression objects.
+     *
+     * @return void
+     */
+    public function testTraverseNestedExpression(): void
+    {
+        $nested = new ComparisonExpression('age', 18, '>');
+        $expression = new QueryExpression();
+        $expression->add($nested);
+
+        $visited = [];
+        $expression->traverse(function ($node) use (&$visited): void {
+            $visited[] = $node;
+        });
+
+        $this->assertCount(2, $visited);
+        $this->assertSame($expression, $visited[0]);
+        $this->assertSame($nested, $visited[1]);
+    }
+
+    /**
+     * Test getConditions merges operator fragments on the same field.
+     *
+     * @return void
+     */
+    public function testGetConditionsMergesSameField(): void
+    {
+        $expression = new QueryExpression();
+        $expression->add(['age' => ['$gt' => 1]]);
+        $expression->add(['age' => ['$lt' => 5]]);
+        $this->assertEquals(['age' => ['$gt' => 1, '$lt' => 5]], $expression->getConditions());
+
+        $expression = new QueryExpression();
+        $expression->add(['a' => 1]);
+        $expression->add(['a' => 2]);
+        $this->assertEquals(['a' => 2], $expression->getConditions());
+    }
+
+    /**
+     * Test and()/or() accept expression objects.
+     *
+     * @return void
+     */
+    public function testAndOrWithExpression(): void
+    {
+        $expression = new QueryExpression();
+
+        $and = $expression->and(new ComparisonExpression('a', 1, '$eq'));
+        $this->assertEquals(['a' => 1], $and->getConditions());
+
+        $or = $expression->or(new ComparisonExpression('a', 1, '$eq'));
+        $this->assertEquals(['$or' => [['a' => 1]]], $or->getConditions());
+    }
+
+    /**
+     * Test in() accepts an expression for the value list without compiling it.
+     *
+     * @return void
+     */
+    public function testInWithExpressionValues(): void
+    {
+        $expression = new QueryExpression();
+        $result = $expression->in('status', new QueryExpression(['a' => 1]));
+
+        $this->assertSame($expression, $result);
+        $this->assertSame(1, count($expression));
     }
 }

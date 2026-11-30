@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * Test case for SearchMeta aggregation stage
  */
 #[CoversClass(SearchMeta::class)]
+#[CoversClass(SearchMetaHelper::class)]
 class SearchMetaTest extends TestCase
 {
     /**

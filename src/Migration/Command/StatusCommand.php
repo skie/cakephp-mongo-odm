@@ -73,6 +73,10 @@ class StatusCommand extends Command
         ])->addOption('format', [
             'help' => 'Format output: text or json',
             'choices' => ['text', 'json'],
+        ])->addOption('cleanup', [
+            'help' => 'Remove MISSING migrations from the migration tracking table',
+            'boolean' => true,
+            'default' => false,
         ]);
 
         return $parser;
@@ -91,6 +95,18 @@ class StatusCommand extends Command
             'connection' => $this->args->getOption('connection'),
         ]);
         $manager = $factory->createManager($this->io);
+
+        if ($this->args->getOption('cleanup')) {
+            $removed = $manager->cleanupMissingMigrations();
+            if ($removed === 0) {
+                $this->io->out('<info>No missing migrations to clean up.</info>');
+            } else {
+                $this->io->out(sprintf('<info>Removed %d missing migration(s) from migration log.</info>', $removed));
+            }
+
+            return self::CODE_SUCCESS;
+        }
+
         $format = $this->args->getOption('format');
         $status = $manager->printStatus(is_string($format) ? $format : null);
         if ($format === 'json') {

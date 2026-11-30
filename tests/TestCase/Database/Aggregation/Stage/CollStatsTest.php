@@ -89,4 +89,49 @@ class CollStatsTest extends TestCase
         $this->assertTrue($statsExpr['storageStats']);
         $this->assertTrue($statsExpr['count']);
     }
+
+    /**
+     * Test collStats with query execution statistics
+     */
+    public function testCollStatsWithQueryExecStats(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->collStats()
+            ->queryExecStats(true);
+
+        $pipeline = $builder->getPipeline();
+        $this->assertTrue($pipeline[0]['$collStats']['queryExecStats']);
+
+        $builder = new AggregationBuilder();
+        $builder->collStats()
+            ->queryExecStats(['histograms' => true]);
+
+        $pipeline = $builder->getPipeline();
+        $this->assertSame(['histograms' => true], $pipeline[0]['$collStats']['queryExecStats']);
+    }
+
+    /**
+     * Test collStats with array specifications
+     */
+    public function testCollStatsWithArraySpecs(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new CollStats($builder);
+        $stage->latencyStats(['histograms' => true])
+            ->storageStats(['scale' => 10])
+            ->showCount(false)
+            ->queryExecStats(false);
+
+        $this->assertSame(
+            [
+                '$collStats' => [
+                    'latencyStats' => ['histograms' => true],
+                    'storageStats' => ['scale' => 10],
+                    'count' => false,
+                    'queryExecStats' => false,
+                ],
+            ],
+            $stage->getExpression(),
+        );
+    }
 }

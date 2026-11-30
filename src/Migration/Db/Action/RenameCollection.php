@@ -31,6 +31,14 @@ class RenameCollection extends Action
     }
 
     /**
+     * Dual-name rename has no single target; use `getFrom()`/`getTo()`.
+     */
+    public function getCollectionName(): ?string
+    {
+        return null;
+    }
+
+    /**
      * Returns the source collection name.
      *
      * @return string

@@ -77,6 +77,8 @@ use function Crustum\Mongo\Database\Expression\in;
  */
 #[AllowMockObjectsWithoutExpectations]
 #[CoversClass(BaseCollection::class)]
+#[CoversClass(PersistenceFailedException::class)]
+#[CoversClass(CollectionRegistry::class)]
 class BaseCollectionTest extends TestCase
 {
     /**

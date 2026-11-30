@@ -221,6 +221,11 @@ plugin), so do not pass an Atlas URL as `url` to `setConfig()`:
 - `mongodb://…` with comma-separated hosts is rejected (single `host:port`
   only).
 
+> [!WARNING]
+> Pass Atlas hosts via decomposed `hosts`/`options` keys when using
+> `ConnectionManager::setConfig()`. A verbatim Atlas `url` only works when the
+> connection is constructed directly, which bypasses `ConnectionManager`.
+
 A verbatim `url` still works when the connection is constructed directly
 (`new Connection(['url' => $atlasUrl, 'database' => …])`), because
 `MongoDriver` forwards it to the MongoDB client untouched — but then the
@@ -229,7 +234,7 @@ connection bypasses `ConnectionManager`. To inspect or rebuild a URL string
 `Crustum\Mongo\Database\MongoDsn::parse()` / `::build()` instead of
 hand-rolled splits.
 
-By default, all Collection objects will use the `default` connection. To use a
+By default, all Collection objects will use the `mongo` connection. To use a
 non-default connection, see [Configuring Collection Connections](collections.md#configuring-connections).
 
 There are a number of keys supported in database configuration. A full list is

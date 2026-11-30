@@ -9,6 +9,8 @@ use Cake\Console\TestSuite\StubConsoleOutput;
 use Cake\Datasource\ConnectionManager;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Schema\SchemaManager;
+use Crustum\Mongo\Migration\BaseMigration;
+use Crustum\Mongo\Migration\BaseSeed;
 use Crustum\Mongo\Migration\Config\Config;
 use Crustum\Mongo\Migration\Migration\Environment;
 use Crustum\Mongo\Migration\Migration\Manager;
@@ -18,6 +20,7 @@ use DateTime;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use RuntimeException;
 
 /**
@@ -27,6 +30,7 @@ use RuntimeException;
  * replaced by Mongo migrations under `tests/test_app/TestApp/config/ManagerMigrations`.
  */
 #[CoversClass(Manager::class)]
+#[CoversClass(BaseSeed::class)]
 class ManagerTest extends TestCase
 {
     /**
@@ -811,5 +815,187 @@ class ManagerTest extends TestCase
         $this->assertSame([], $log);
 
         $this->connection->getCollection('_seeds')->deleteMany([]);
+    }
+
+    /**
+     * Test a fake seed run records execution without running the seeder.
+     *
+     * @return void
+     */
+    public function testExecuteSeedFakePersistsWithoutRunning(): void
+    {
+        $fake = new FakeAdapter();
+        $envStub = $this->createStub(Environment::class);
+        $envStub->method('getAdapter')->willReturn($fake);
+        $this->manager->setEnvironment($envStub);
+
+        $this->manager->seed('UserSeeder', false, true);
+
+        $output = $this->getOutput();
+        $this->assertStringContainsString('faked', $output);
+        $this->assertCount(1, $fake->getSeedLog());
+        $this->assertSame('UserSeeder', $fake->getSeedLog()[0]['seed_name']);
+    }
+
+    /**
+     * Test markMigrated supports anonymous-class migration files.
+     *
+     * The fixture file returns the instance instead of declaring a loadable
+     * class, so `markMigrated()` must use the returned instance (upstream
+     * parity) rather than fail on the missing class name.
+     *
+     * @return void
+     */
+    public function testMarkMigratedAnonymousClass(): void
+    {
+        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'crustum_anon_mark_' . uniqid();
+        mkdir($dir);
+        try {
+            file_put_contents(
+                $dir . DIRECTORY_SEPARATOR . '20241208150001_AnonMark.php',
+                "<?php\ndeclare(strict_types=1);\n\nuse Crustum\Mongo\Migration\BaseMigration;\n\nreturn new class (20241208150001) extends BaseMigration {\n};\n",
+            );
+
+            $this->assertTrue($this->manager->markMigrated(20241208150001, $dir));
+            $this->assertSame([20241208150001], $this->manager->getEnvironment()->getVersions());
+        } finally {
+            array_map(unlink(...), glob($dir . DIRECTORY_SEPARATOR . '*') ?: []);
+            rmdir($dir);
+        }
+    }
+
+    /**
+     * Test cleanupMissingMigrations purges journal rows for deleted files.
+     *
+     * @return void
+     */
+    public function testCleanupMissingMigrations(): void
+    {
+        $migration = new class (20260811000000) extends BaseMigration {
+        };
+        $this->manager->getEnvironment()->getAdapter()->migrated($migration, MigrationInterface::UP, 'a', 'b');
+        $migration = new class (20200101000000) extends BaseMigration {
+        };
+        $this->manager->getEnvironment()->getAdapter()->migrated($migration, MigrationInterface::UP, 'a', 'b');
+
+        $config = new Config([
+            'paths' => ['migrations' => ROOT . '/tests/test_app/TestApp/config/ManagerMigrations'],
+            'environment' => [
+                'connection' => 'test_mongo',
+                'adapter' => 'mongo',
+                'migration_table' => 'cake_migrations',
+            ],
+        ]);
+        $manager = new Manager($config, $this->io);
+
+        $this->assertSame(1, $manager->cleanupMissingMigrations());
+        $this->assertSame([20260811000000], $manager->getEnvironment()->getVersions());
+
+        $this->assertSame(0, $manager->cleanupMissingMigrations());
+    }
+
+    /**
+     * Test rollback with a date target uses execution-time ordering.
+     *
+     * Start times are normalized from `Y-m-d H:i:s` to `YmdHis` before the
+     * comparison; a raw string compare would pick the wrong target.
+     *
+     * @return void
+     */
+    public function testRollbackDateExecutionTimeOrdering(): void
+    {
+        $config = new Config([
+            'paths' => [
+                'migrations' => ROOT . '/tests/test_app/TestApp/config/ManagerMigrations',
+                'seeds' => ROOT . '/tests/test_app/TestApp/config/ManagerSeeds',
+            ],
+            'environment' => [
+                'connection' => 'test_mongo',
+                'adapter' => 'mongo',
+                'migration_table' => 'cake_migrations',
+            ],
+            'version_order' => Config::VERSION_ORDER_EXECUTION_TIME,
+        ]);
+        $manager = new Manager($config, $this->io);
+
+        $fake = new FakeAdapter();
+        $fake->versions = [20260811000000, 20260812000000];
+
+        $envStub = $this->createStub(Environment::class);
+        $envStub->method('getVersionLog')->willReturn([
+            20260811000000 => [
+                'version' => '20260811000000',
+                'start_time' => '2026-08-11 10:00:00',
+                'end_time' => '2026-08-11 10:00:01',
+                'migration_name' => 'CreateProducts',
+                'breakpoint' => '0',
+            ],
+            20260812000000 => [
+                'version' => '20260812000000',
+                'start_time' => '2026-08-11 14:00:00',
+                'end_time' => '2026-08-11 14:00:01',
+                'migration_name' => 'AddTagsIndex',
+                'breakpoint' => '0',
+            ],
+        ]);
+        $envStub->method('getAdapter')->willReturn($fake);
+        $envStub->method('executeMigration')->willReturnCallback(
+            static function (MigrationInterface $migration, string $direction) use ($fake): void {
+                $fake->migrated($migration, $direction, 'a', 'b');
+            },
+        );
+        $manager->setEnvironment($envStub);
+
+        $manager->rollback('20260811120000', false, false);
+
+        $this->assertSame([20260811000000], $fake->versions);
+    }
+
+    /**
+     * Test toggling and unsetting breakpoints round-trips the journal flag.
+     *
+     * @return void
+     */
+    public function testToggleAndUnsetBreakpoint(): void
+    {
+        $migration = new class (20260811000000) extends BaseMigration {
+        };
+        $this->manager->getEnvironment()->getAdapter()->migrated($migration, MigrationInterface::UP, 'a', 'b');
+
+        $this->manager->toggleBreakpoint(20260811000000);
+        $this->assertSame(1, $this->manager->getEnvironment()->getVersionLog()[20260811000000]['breakpoint']);
+
+        $this->manager->unsetBreakpoint(20260811000000);
+        $this->assertSame(0, $this->manager->getEnvironment()->getVersionLog()[20260811000000]['breakpoint']);
+
+        $this->assertSame('cake_migrations', $this->manager->getSchemaTableName());
+    }
+
+    /**
+     * Test resetMigrations and resetSeeds clear the cached sets for reload.
+     *
+     * @return void
+     */
+    public function testResetCachedSets(): void
+    {
+        $this->assertNotEmpty($this->manager->getMigrations());
+        $this->manager->resetMigrations();
+        $this->assertNotEmpty($this->manager->getMigrations());
+
+        $this->assertNotEmpty($this->manager->getSeeds());
+        $this->manager->resetSeeds();
+        $this->assertNotEmpty($this->manager->getSeeds());
+    }
+
+    /**
+     * Test setContainer stores the container.
+     *
+     * @return void
+     */
+    public function testSetContainer(): void
+    {
+        $container = $this->createStub(ContainerInterface::class);
+
+        $this->assertSame($this->manager, $this->manager->setContainer($container));
     }
 }

@@ -91,7 +91,7 @@ trait MongoTestTrait
      */
     public function getMockForCollection(string $alias, array $options = []): BaseCollection&LegacyMockInterface
     {
-        $className = $this->_getCollectionClassName($alias, $options);
+        $className = $this->getCollectionClassName($alias, $options);
         $connectionName = $className::defaultConnectionName();
         $connection = ConnectionManager::get($connectionName);
 
@@ -117,7 +117,7 @@ trait MongoTestTrait
      * @return class-string<\Crustum\Mongo\ODM\BaseCollection>
      * @throws \Crustum\Mongo\ODM\Exception\MissingCollectionException
      */
-    protected function _getCollectionClassName(string $alias, array $options): string
+    protected function getCollectionClassName(string $alias, array $options): string
     {
         if (empty($options['className'])) {
             $class = Inflector::camelize($alias);

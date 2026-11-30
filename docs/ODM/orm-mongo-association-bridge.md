@@ -322,8 +322,15 @@ Which writes actually happen depends on the association type:
 |---|---|
 | HasOne | One target document carrying the SQL foreign key |
 | HasMany | A list of target documents, each carrying the SQL foreign key |
+| BelongsToMany | Nothing — manage junction inserts or `$addToSet` / `$pull` on pivot arrays directly |
 | BelongsTo | Nothing — the FK lives on the SQL column (the target document already exists) |
 | DBRef | Nothing — the FK lives on the SQL column (the pointer already exists) |
+
+> [!WARNING]
+> `saveWithBridge()` covers only `HasOne` / `HasMany`. `BelongsToMany` junction
+> inserts and `$addToSet` / `$pull` pivot writes are manual. `null` and `[]`
+> values are skipped, so a bridge property cannot be cleared through the save
+> chain.
 
 `patchWithBridge()` mirrors `patchEntity()` but strips cross-boundary payloads
 out of the form data first, so the ORM marshaller never sees them, then
@@ -412,6 +419,11 @@ Direction 2 supports `belongsToOrm`, `hasOneOrm` and `hasManyOrm` (a
 `property` / `className` options work as in Direction 1, with the SQL table as
 the target. The SQL row is the read side of the link — the Mongo document owns
 the key.
+
+> [!WARNING]
+> Direction 2 is read-mostly and reduced: no `belongsToManyOrm`, no `dbrefOrm`,
+> and no `contain()`. Load with manual `loadOrmAssociations()` after fetching
+> documents.
 
 ## Association Options Reference
 

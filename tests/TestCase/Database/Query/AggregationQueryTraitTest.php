@@ -3,8 +3,12 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\Database\Query;
 
+use Cake\Database\ExpressionInterface;
+use Cake\Database\ValueBinder;
 use Cake\TestSuite\TestCase;
+use Closure;
 use Crustum\Mongo\Database\Query\SelectQuery;
+use InvalidArgumentException;
 
 /**
  * Tests the aggregation sugar methods provided by AggregationQueryTrait.
@@ -116,6 +120,139 @@ class AggregationQueryTraitTest extends TestCase
         self::assertSame([
             ['$set' => [
                 'snippet' => ['$substrCP' => ['$title', 0, 5]],
+            ]],
+        ], $query->compile()['pipeline']);
+    }
+
+    /**
+     * Remaining single-stage sugar methods append their stage verbatim.
+     */
+    public function testRemainingStageSugarMethods(): void
+    {
+        $query = (new SelectQuery())
+            ->facet(['byTag' => [['$sortByCount' => '$tag']]])
+            ->replaceWith(['$mergeObjects' => ['$a', '$b']])
+            ->search(['text' => ['query' => 'cake', 'path' => 'title']])
+            ->vectorSearch(['queryVector' => [0.1, 0.2], 'path' => 'embedding'])
+            ->graphLookup('reports', ['startWith' => '$reportsTo', 'connectFromField' => '_id'])
+            ->unsetStage(['a', 'b']);
+
+        self::assertSame([
+            ['$facet' => ['byTag' => [['$sortByCount' => '$tag']]]],
+            ['$replaceWith' => ['replacement' => ['$mergeObjects' => ['$a', '$b']]]],
+            ['$search' => ['text' => ['query' => 'cake', 'path' => 'title']]],
+            ['$vectorSearch' => ['queryVector' => [0.1, 0.2], 'path' => 'embedding']],
+            ['$graphLookup' => ['from' => 'reports', 'startWith' => '$reportsTo', 'connectFromField' => '_id']],
+            ['$unset' => ['a', 'b']],
+        ], $query->compile()['pipeline']);
+    }
+
+    /**
+     * Lookup accepts a raw pipeline array without a closure.
+     */
+    public function testLookupRawPipelineArray(): void
+    {
+        $pipeline = [['$match' => ['approved' => true]], ['$limit' => 5]];
+        $query = (new SelectQuery())
+            ->lookup('Comments', [
+                'let' => ['authorId' => '$_id'],
+                'pipeline' => $pipeline,
+                'as' => 'comments',
+            ]);
+
+        self::assertSame([
+            ['$lookup' => [
+                'from' => 'Comments',
+                'let' => ['authorId' => '$_id'],
+                'pipeline' => $pipeline,
+                'as' => 'comments',
+            ]],
+        ], $query->compile()['pipeline']);
+    }
+
+    /**
+     * Lookup pipeline closures may build aggregation stages directly.
+     */
+    public function testLookupPipelineClosureWithStages(): void
+    {
+        $query = (new SelectQuery())
+            ->lookup('Comments', [
+                'let' => ['authorId' => '$_id'],
+                'pipeline' => static fn(SelectQuery $q): SelectQuery => $q->pipeline([
+                    ['$limit' => 5],
+                ]),
+                'as' => 'comments',
+            ]);
+
+        self::assertSame([
+            ['$lookup' => [
+                'from' => 'Comments',
+                'let' => ['authorId' => '$_id'],
+                'pipeline' => [['$limit' => 5]],
+                'as' => 'comments',
+            ]],
+        ], $query->compile()['pipeline']);
+    }
+
+    /**
+     * Lookup pipeline closures returning no query embed an empty match.
+     */
+    public function testLookupPipelineClosureWithoutResult(): void
+    {
+        $query = (new SelectQuery())
+            ->lookup('Comments', [
+                'let' => ['authorId' => '$_id'],
+                'pipeline' => static function (SelectQuery $q): void {
+                },
+                'as' => 'comments',
+            ]);
+
+        self::assertSame([
+            ['$lookup' => [
+                'from' => 'Comments',
+                'let' => ['authorId' => '$_id'],
+                'pipeline' => [],
+                'as' => 'comments',
+            ]],
+        ], $query->compile()['pipeline']);
+    }
+
+    /**
+     * addFields/setFields reject non-Mongo Cake expressions.
+     */
+    public function testAddFieldsRejectsPlainCakeExpression(): void
+    {
+        $expression = new class implements ExpressionInterface {
+            public function sql(ValueBinder $binder): string
+            {
+                return 'x';
+            }
+
+            public function traverse(Closure $callback): static
+            {
+                return $this;
+            }
+        };
+
+        $this->expectException(InvalidArgumentException::class);
+
+        (new SelectQuery())->addFields(['bad' => $expression]);
+    }
+
+    /**
+     * addFields resolves nested expressions inside arrays.
+     */
+    public function testAddFieldsResolvesNestedArrays(): void
+    {
+        $query = new SelectQuery();
+        $f = $query->func();
+        $query->addFields([
+            'nested' => ['upper' => $f->toUpper(['title' => 'identifier']), 'raw' => 1],
+        ]);
+
+        self::assertSame([
+            ['$addFields' => [
+                'nested' => ['upper' => ['$toUpper' => '$title'], 'raw' => 1],
             ]],
         ], $query->compile()['pipeline']);
     }

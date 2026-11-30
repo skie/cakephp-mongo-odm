@@ -123,6 +123,37 @@ class JsonTypeTest extends TestCase
     }
 
     /**
+     * Test toDatabase with unencodable value throws exception
+     *
+     * @return void
+     */
+    public function testToDatabaseWithUnencodableValueThrowsException(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->type->toDatabase(NAN, $this->driver);
+    }
+
+    /**
+     * Test toDatabase with scalar value
+     *
+     * @return void
+     */
+    public function testToDatabaseWithScalar(): void
+    {
+        $this->assertSame('"value"', $this->type->toDatabase('value', $this->driver));
+    }
+
+    /**
+     * Test toPHP with invalid JSON returns null
+     *
+     * @return void
+     */
+    public function testToPHPWithInvalidJson(): void
+    {
+        $this->assertNull($this->type->toPHP('not json', $this->driver));
+    }
+
+    /**
      * Test decoding options affect output
      *
      * @return void

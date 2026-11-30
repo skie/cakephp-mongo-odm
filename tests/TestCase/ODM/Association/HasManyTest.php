@@ -646,6 +646,44 @@ class HasManyTest extends TestCase
     }
 
     /**
+     * Test cascading delete is skipped when the association is not dependent.
+     */
+    public function testCascadeDeleteNotDependent(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $before = $articles->find()->where(['author_id' => '000000000000000000000001'])->count();
+        $this->assertGreaterThan(0, $before);
+
+        $association = new HasMany('Articles', $this->author, [
+            'target' => $articles,
+            'dependent' => false,
+        ]);
+
+        $document = new Document(['_id' => '000000000000000000000001', 'name' => 'mark']);
+        $this->assertTrue($association->cascadeDelete($document));
+        $this->assertSame($before, $articles->find()->where(['author_id' => '000000000000000000000001'])->count());
+    }
+
+    /**
+     * Test cascading delete is skipped when the source document has no
+     * binding key value.
+     */
+    public function testCascadeDeleteNullBindingKey(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $before = $articles->find()->count();
+
+        $association = new HasMany('Articles', $this->author, [
+            'target' => $articles,
+            'dependent' => true,
+        ]);
+
+        $document = new Document(['name' => 'unsaved']);
+        $this->assertTrue($association->cascadeDelete($document));
+        $this->assertSame($before, $articles->find()->count());
+    }
+
+    /**
      * Test that saveAssociated() ignores non entity values.
      */
     public function testSaveAssociatedOnlyEntities(): void
@@ -1800,5 +1838,272 @@ class HasManyTest extends TestCase
             $child->getConnectionRole(),
             'Child association query inherits the parent read role',
         );
+    }
+
+    /**
+     * Tests that replace() persists a new list and restores the save strategy.
+     */
+    public function testReplacePersistsNewList(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $assoc = $this->author->Articles;
+        $this->assertSame(HasMany::SAVE_APPEND, $assoc->getSaveStrategy());
+
+        $document = $this->author->get('000000000000000000000002', ...['contain' => 'Articles']);
+        $this->assertCount(0, $document->articles);
+
+        $first = $articles->newDocument(['title' => 'Replace One', 'body' => 'Body one']);
+        $second = $articles->newDocument(['title' => 'Replace Two', 'body' => 'Body two']);
+
+        $this->assertTrue($assoc->replace($document, [$first, $second]));
+        $this->assertCount(2, $document->get('articles'));
+        $this->assertSame(HasMany::SAVE_APPEND, $assoc->getSaveStrategy());
+
+        $linked = $articles->find()->where(['author_id' => '000000000000000000000002'])->count();
+        $this->assertSame(2, $linked);
+    }
+
+    /**
+     * Tests that replace() with an empty list clears the property.
+     */
+    public function testReplaceWithEmptyClearsProperty(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $assoc = $this->author->Articles;
+
+        $document = $this->author->get('000000000000000000000001', ...['contain' => 'Articles']);
+        $this->assertCount(2, $document->articles);
+
+        $this->assertTrue($assoc->replace($document, []));
+        $this->assertSame([], $document->get('articles'));
+        $this->assertSame(HasMany::SAVE_APPEND, $assoc->getSaveStrategy());
+        $this->assertSame(0, $articles->find()->where(['author_id' => '000000000000000000000001'])->count());
+    }
+
+    /**
+     * Tests that link() persists brand new target documents.
+     */
+    public function testLinkPersistsNewEntities(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $assoc = $this->author->Articles;
+
+        $document = $this->author->get('000000000000000000000002', ...['contain' => 'Articles']);
+        $this->assertCount(0, $document->articles);
+
+        $first = $articles->newDocument(['title' => 'Linked One', 'body' => 'Body one']);
+        $second = $articles->newDocument(['title' => 'Linked Two', 'body' => 'Body two']);
+
+        $this->assertTrue($assoc->link($document, [$first, $second]));
+        $this->assertCount(2, $document->get('articles'));
+        $this->assertSame(2, $articles->find()->where(['author_id' => '000000000000000000000002'])->count());
+    }
+
+    /**
+     * Tests that link() skips documents that are already linked.
+     */
+    public function testLinkSkipsAlreadyLinkedEntities(): void
+    {
+        $assoc = $this->author->Articles;
+
+        $document = $this->author->get('000000000000000000000001', ...['contain' => 'Articles']);
+        $linked = $document->articles;
+        $this->assertCount(2, $linked);
+
+        $this->assertTrue($assoc->link($document, $linked));
+        $this->assertCount(2, $document->get('articles'));
+    }
+
+    /**
+     * Tests that unlink() with a boolean option keeps the original property.
+     */
+    public function testUnlinkWithBoolOptionKeepsOriginalProperty(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $assoc = $this->author->Articles;
+
+        $document = $this->author->get('000000000000000000000001', ...['contain' => 'Articles']);
+        $this->assertCount(2, $document->articles);
+
+        $this->assertTrue($assoc->unlink($document, [$document->articles[0]], false));
+        $this->assertCount(2, $document->get('articles'));
+        $this->assertSame(3, $articles->find()->count());
+    }
+
+    /**
+     * Tests that unlink() on a dependent association deletes the targets.
+     */
+    public function testUnlinkDependentDeletesTargets(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $assoc = $this->author->Articles;
+        $assoc->setDependent(true);
+
+        $document = $this->author->get('000000000000000000000001', ...['contain' => 'Articles']);
+        $this->assertCount(2, $document->articles);
+        $this->assertTrue($assoc->unlink($document, $document->articles));
+        $this->assertSame([], $document->get('articles'));
+        $this->assertSame(1, $articles->find()->count());
+    }
+
+    /**
+     * Tests that unlink() with cascade callbacks deletes through the collection.
+     */
+    public function testUnlinkDependentWithCallbacksDeletesTargets(): void
+    {
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $assoc = $this->author->Articles;
+        $assoc->setDependent(true)->setCascadeCallbacks(true);
+
+        $document = $this->author->get('000000000000000000000001', ...['contain' => 'Articles']);
+        $this->assertTrue($assoc->unlink($document, [$document->articles[0]]));
+
+        $remaining = $articles->find()->where(['author_id' => '000000000000000000000001'])->count();
+        $this->assertSame(1, $remaining);
+        $this->assertSame(2, $articles->find()->count());
+    }
+
+    /**
+     * Tests that a replace-strategy save with cascade callbacks removes targets
+     * through the collection delete path.
+     */
+    public function testSaveReplaceWithCascadeCallbacksUnlinksRemoved(): void
+    {
+        $authors = $this->getCollectionLocator()->get('Authors');
+        $assoc = $authors->getAssociation('Articles');
+        $assoc->setSaveStrategy(HasMany::SAVE_REPLACE)
+            ->setDependent(true)
+            ->setCascadeCallbacks(true);
+
+        $document = $authors->newDocument([
+            'name' => 'callback-unlink',
+            'articles' => [
+                ['title' => 'Keep Me', 'body' => 'Body'],
+                ['title' => 'Remove Me', 'body' => 'Body'],
+            ],
+        ], ['associated' => ['Articles']]);
+        $document = $authors->saveOrFail($document, ['associated' => ['Articles']]);
+        $this->assertCount(2, $document->articles);
+
+        $removedId = $document->articles[1]->get('_id');
+        unset($document->articles[1]);
+        $document->setDirty('articles', true);
+        $document = $authors->saveOrFail($document, ['associated' => ['Articles']]);
+
+        $this->assertCount(1, $document->articles);
+        $this->assertFalse($assoc->getTarget()->exists(['_id' => $removedId]));
+    }
+
+    /**
+     * Tests that a lookup-strategy contain applies target query options.
+     */
+    public function testContainLookupStrategyAppliesTargetOptions(): void
+    {
+        $authors = $this->getCollectionLocator()->get('Authors');
+        $authors->getAssociation('Articles')->setStrategy(Association::STRATEGY_LOOKUP);
+
+        $result = $authors->find()
+            ->where(['Authors._id' => '000000000000000000000001'])
+            ->contain([
+                'Articles' => fn($q) => $q->where(['published' => 'Y'])
+                    ->orderBy(['title' => 'DESC'])
+                    ->limit(1),
+            ])
+            ->firstOrFail();
+
+        $this->assertCount(1, $result->articles);
+        $this->assertSame('Third Article', $result->articles[0]->title);
+    }
+
+    /**
+     * Tests that a select-strategy contain applies fields, sort, skip and limit.
+     */
+    public function testSelectStrategyContainWithTargetOptions(): void
+    {
+        $authors = $this->getCollectionLocator()->get('Authors');
+        $authors->getAssociation('Articles')->setStrategy(Association::STRATEGY_SELECT);
+
+        $result = $authors->find()
+            ->where(['Authors.name' => 'mariano'])
+            ->contain([
+                'Articles' => fn($q) => $q->where(['published' => 'Y'])
+                    ->orderBy(['title' => 'ASC'])
+                    ->select(['title', 'author_id'])
+                    ->offset(1)
+                    ->limit(1),
+            ])
+            ->firstOrFail();
+
+        $this->assertCount(1, $result->articles);
+        $this->assertSame('Third Article', $result->articles[0]->title);
+    }
+
+    /**
+     * Tests that a select-strategy contain with a condition on the key field
+     * still matches the parent documents.
+     */
+    public function testSelectStrategyContainWithKeyCondition(): void
+    {
+        $authors = $this->getCollectionLocator()->get('Authors');
+        $authors->getAssociation('Articles')->setStrategy(Association::STRATEGY_SELECT);
+
+        $result = $authors->find()
+            ->where(['Authors.name' => 'mariano'])
+            ->contain([
+                'Articles' => fn($q) => $q->where(['Articles.author_id' => '000000000000000000000001']),
+            ])
+            ->firstOrFail();
+
+        $this->assertCount(2, $result->articles);
+    }
+
+    /**
+     * Tests that a select-strategy contain honors association closure conditions.
+     */
+    public function testSelectStrategyContainWithClosureConditions(): void
+    {
+        $authors = $this->getCollectionLocator()->get('Authors');
+        $assoc = $authors->getAssociation('Articles');
+        $assoc->setStrategy(Association::STRATEGY_SELECT);
+        $assoc->setConditions(fn($exp, $q) => $exp->equals('published', 'Y'));
+
+        $result = $authors->find()
+            ->where(['Authors.name' => 'mariano'])
+            ->contain('Articles')
+            ->firstOrFail();
+
+        $this->assertCount(2, $result->articles);
+    }
+
+    /**
+     * Tests that matching() filters parents through the association.
+     */
+    public function testMatchingFiltersByAssociation(): void
+    {
+        $authors = $this->getCollectionLocator()->get('Authors');
+
+        $result = $authors->find()
+            ->matching('Articles', fn($q) => $q->where(['Articles.title' => 'First Article']))
+            ->toArray();
+
+        $this->assertCount(1, $result);
+        $this->assertSame('mariano', $result[0]->name);
+        $this->assertNotEmpty($result[0]->get('_matchingData'));
+    }
+
+    /**
+     * Tests that notMatching() excludes parents with a matching association.
+     */
+    public function testNotMatchingExcludesAssociated(): void
+    {
+        $authors = $this->getCollectionLocator()->get('Authors');
+
+        $result = $authors->find()
+            ->notMatching('Articles', fn($q) => $q->where(['Articles.title' => 'First Article']))
+            ->orderBy(['name' => 'ASC'])
+            ->toArray();
+
+        $names = array_map(fn($author) => $author->name, $result);
+        $this->assertSame(['garrett', 'larry', 'nate'], $names);
     }
 }

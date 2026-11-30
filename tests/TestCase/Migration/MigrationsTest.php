@@ -6,6 +6,8 @@ namespace Crustum\Mongo\Test\TestCase\Migration;
 use Cake\Datasource\ConnectionManager;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\Database\Schema\SchemaManager;
+use Crustum\Mongo\Migration\Migration\BuiltinBackend;
+use Crustum\Mongo\Migration\Migration\Manager;
 use Crustum\Mongo\Migration\Migrations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -15,9 +17,13 @@ use PHPUnit\Framework\TestCase;
  * against the `MigrationsFacade` fixture folder (a dedicated folder so tests
  * never collide with the default `MongoMigrations` bake target).
  *
+ * The facade delegates to the backend and the manager, so both are attributed.
+ *
  * Adapted from cakephp/migrations `MigrationsTest`.
  */
 #[CoversClass(Migrations::class)]
+#[CoversClass(BuiltinBackend::class)]
+#[CoversClass(Manager::class)]
 class MigrationsTest extends TestCase
 {
     /**

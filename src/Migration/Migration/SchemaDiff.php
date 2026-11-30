@@ -45,7 +45,7 @@ class SchemaDiff
 
             $desiredValidator = $definition->validator()->toArray();
             $actualValidator = $actualDef->validator()->toArray();
-            if ($desiredValidator !== $actualValidator) {
+            if (self::normalize($desiredValidator) !== self::normalize($actualValidator)) {
                 $operations[] = [
                     'type' => 'setValidator',
                     'collection' => $name,
@@ -58,6 +58,13 @@ class SchemaDiff
 
             foreach ($desiredIndexes as $indexName => $index) {
                 if (!isset($actualIndexes[$indexName])) {
+                    $operations[] = $this->createIndexOp($name, $indexName, $index);
+                } elseif (!self::indexSignaturesEqual($index, $actualIndexes[$indexName])) {
+                    $operations[] = [
+                        'type' => 'dropIndex',
+                        'collection' => $name,
+                        'name' => $indexName,
+                    ];
                     $operations[] = $this->createIndexOp($name, $indexName, $index);
                 }
             }
@@ -140,5 +147,58 @@ class SchemaDiff
             'key' => $index->getKey(),
             'options' => $options,
         ];
+    }
+
+    /**
+     * Compares two same-named indexes by their server-meaningful definition.
+     *
+     * Key order is significant in MongoDB and compares strictly. Only the
+     * definition fields are compared; the `options` bag may carry
+     * driver-side noise and is ignored.
+     *
+     * @param \Crustum\Mongo\Database\Schema\Index $desired Desired index
+     * @param \Crustum\Mongo\Database\Schema\Index $actual Live index
+     * @return bool
+     */
+    protected static function indexSignaturesEqual(Index $desired, Index $actual): bool
+    {
+        $a = $desired->toArray();
+        $b = $actual->toArray();
+
+        foreach (['key', 'type', 'unique', 'sparse', 'expireAfterSeconds', 'partialFilterExpression', 'collation'] as $field) {
+            if (($a[$field] ?? null) !== ($b[$field] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Normalizes a validator for comparison by sorting keys recursively.
+     *
+     * List order is preserved (pipelines, enums are ordered); only map keys
+     * are sorted, so a reordered `$jsonSchema` no longer emits phantom
+     * `setValidator` operations.
+     *
+     * @param mixed $value Validator value
+     * @return mixed Normalized value
+     */
+    protected static function normalize(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+
+        if (array_is_list($value)) {
+            return array_map(self::normalize(...), $value);
+        }
+
+        ksort($value);
+        foreach ($value as $key => $item) {
+            $value[$key] = self::normalize($item);
+        }
+
+        return $value;
     }
 }

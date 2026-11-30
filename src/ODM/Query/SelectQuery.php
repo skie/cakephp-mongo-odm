@@ -1042,7 +1042,7 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
         parent::assertSemiJoinable($sub);
 
         if (
-            $sub instanceof SelectQuery
+            $sub instanceof self
             && ($sub->getEagerLoader()->getContain() !== [] || $sub->getEagerLoader()->getMatching() !== [])
         ) {
             throw new InvalidArgumentException(

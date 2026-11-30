@@ -140,6 +140,96 @@ interface AdapterInterface
     ): void;
 
     /**
+     * Returns the validator (if any) of a collection.
+     *
+     * Read-back for snapshot-based inversion: `Plan` and `Collection`
+     * capture the pre-image before mutating, so `execute()` itself
+     * performs no reads.
+     *
+     * @param string $name Collection name
+     * @return array<string, mixed>|null The validator rules, or null when the collection has none
+     */
+    public function getValidator(string $name): ?array;
+
+    /**
+     * Checks whether a collection has a validator.
+     *
+     * @param string $name Collection name
+     * @return bool
+     */
+    public function hasValidator(string $name): bool;
+
+    /**
+     * Returns the indexes of a collection, keyed by index name.
+     *
+     * Read-back for snapshot-based inversion of `DropIndex`.
+     *
+     * @param string $name Collection name
+     * @return array<string, array<string, mixed>> Indexes keyed by index name
+     */
+    public function getIndexes(string $name): array;
+
+    /**
+     * Checks whether an index exists on a collection.
+     *
+     * @param string $collection Collection name
+     * @param string $index Index name
+     * @return bool
+     */
+    public function hasIndex(string $collection, string $index): bool;
+
+    /**
+     * Returns the name of the migration journal collection.
+     *
+     * The journal is a single unified ledger keyed by `(version, plugin)`.
+     *
+     * @return string
+     */
+    public function getSchemaTableName(): string;
+
+    /**
+     * Purges journal rows for versions that no longer exist on disk.
+     *
+     * Mongo analog of `UnifiedMigrationsTableStorage::cleanupMissing()`.
+     *
+     * @param list<int> $missingVersions Missing versions to purge
+     * @return int The number of purged journal rows
+     */
+    public function cleanupMissing(array $missingVersions): int;
+
+    /**
+     * Renames a field, moving its data and leaving schema to the plan.
+     *
+     * Executes a data `$rename` on all documents; the `$jsonSchema`
+     * property rename travels as a separate `SetValidator` in the plan.
+     *
+     * @param string $collection Collection name
+     * @param string $from Current field name
+     * @param string $to New field name
+     * @return void
+     */
+    public function renameField(string $collection, string $from, string $to): void;
+
+    /**
+     * Creates a read-only view.
+     *
+     * @param string $viewName View name
+     * @param string $viewOn Source collection name
+     * @param list<array<string, mixed>> $pipeline Aggregation pipeline
+     * @param array<string, mixed> $options View options (collation, …)
+     * @return void
+     */
+    public function createView(string $viewName, string $viewOn, array $pipeline, array $options = []): void;
+
+    /**
+     * Drops a read-only view.
+     *
+     * @param string $viewName View name
+     * @return void
+     */
+    public function dropView(string $viewName): void;
+
+    /**
      * Returns the applied migration versions, ascending.
      *
      * @return array<int>

@@ -147,6 +147,24 @@ class DBRefTest extends TestCase
     }
 
     /**
+     * Tests that DBRef attaches null when the pointer is empty.
+     *
+     * @return void
+     */
+    public function testLoadDbrefEmptyRef(): void
+    {
+        $association = new DBRef('Files', $this->Files);
+
+        $this->assertSame([], $association->loadByKeys(['']));
+        $this->assertSame([], $association->loadByKeys([null]));
+
+        $file = new File(['id' => 4, 'name' => 'empty.pdf', 'file_ref' => '']);
+        $association->load([$file]);
+
+        $this->assertNull($file->file);
+    }
+
+    /**
      * Tests that the default foreign key follows the `{name}_ref` convention.
      *
      * @return void

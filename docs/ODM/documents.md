@@ -65,6 +65,23 @@ $article = new Article([
 > In MongoDB the identity field is `_id`. Reading `$doc->id` / `$doc['id']`
 > maps to it so cake-style code keeps working.
 
+### `id` to `_id` Mapping
+
+MongoDB stores the primary key in `_id` (`ObjectId` by default). The ODM keeps
+the cake-style `id` alias working everywhere:
+
+- Read: `$doc->id`, `$doc->get('id')`, and `findById($id)` map to `_id`
+  (`findById` → `where(['_id' => ...])`). Hex strings are converted to
+  `ObjectId` in `_id` conditions.
+- Write: assign `$doc->_id` or call `$doc->setId($objectIdOrHex)`; `setId()`
+  also marks the document as not new.
+- Marshalling: `_id` is guarded by default. Pass it via `accessibleFields`
+  (`newDocument($data, ['accessibleFields' => ['_id' => true]])`) or set it
+  explicitly after patch. Without this the input `_id` is dropped.
+- Custom keys: external UUID / string keys work by declaring them the primary
+  key (`setPrimaryKey('uuid')` + matching `Field` type); `_id` then behaves
+  like any regular field.
+
 The preferred way of getting new documents is using the `newEmptyDocument()`
 method from the collection objects:
 

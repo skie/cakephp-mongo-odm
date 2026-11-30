@@ -17,6 +17,10 @@ use Crustum\Mongo\Orm\Bridge\Association;
  *
  * - `saveAssociated()` is a no-op: Mongo writes are driven by
  *   `saveWithBridge()`, never by the ORM save chain.
+ * - `cascadeDelete()` is a no-op: Mongo cascades are driven by
+ *   `deleteWithBridge()`, never by the ORM delete chain (the Cake-native
+ *   BelongsToMany cascade would resolve a SQL junction table that does
+ *   not exist).
  * - `eagerLoader()` returns a closure that loads the target in one batched
  *   Mongo query and injects results into the source rows (cake external-load
  *   contract: array rows with `{SourceAlias}__{field}` keys, value stored
@@ -52,6 +56,18 @@ trait ProxyTrait
     public function saveAssociated(EntityInterface $entity, array $options = []): EntityInterface
     {
         return $entity;
+    }
+
+    /**
+     * No-op: Mongo cascades are managed by `deleteWithBridge()`, not the ORM delete chain.
+     *
+     * @param \Cake\Datasource\EntityInterface $entity The source entity.
+     * @param array<string, mixed> $options Delete options.
+     * @return bool
+     */
+    public function cascadeDelete(EntityInterface $entity, array $options = []): bool
+    {
+        return true;
     }
 
     /**

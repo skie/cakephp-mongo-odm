@@ -293,25 +293,66 @@ class QueryExpression extends AbstractExpression implements Countable
     /**
      * Adds a new condition in the form "field LIKE value".
      *
+     * SQL `LIKE` semantics: `%` and `_` wildcards are translated to regex.
+     * For a verbatim regex use `regex()`.
+     *
      * @param string $field Field to compare
-     * @param string $pattern The regex pattern
+     * @param string $pattern SQL LIKE pattern (`%` / `_` wildcards)
      * @param string $options Regex options
      * @return $this
      */
     public function like(string $field, string $pattern, string $options = ''): static
     {
-        return $this->add(new RegexExpression($field, $pattern, $options));
+        $regex = QueryBuilder::likePatternToRegex($pattern);
+
+        return $this->add(new RegexExpression($field, $regex, $options));
     }
 
     /**
      * Adds a new condition in the form "field NOT LIKE value".
      *
+     * SQL `LIKE` semantics: `%` and `_` wildcards are translated to regex.
+     * For a verbatim regex use `notRegex()`.
+     *
      * @param string $field Field to compare
-     * @param string $pattern The regex pattern
+     * @param string $pattern SQL LIKE pattern (`%` / `_` wildcards)
      * @param string $options Regex options
      * @return $this
      */
     public function notLike(string $field, string $pattern, string $options = ''): static
+    {
+        $regex = new RegexExpression($field, QueryBuilder::likePatternToRegex($pattern), $options);
+        $compiled = $regex->getConditions();
+
+        return $this->add([$field => ['$not' => $compiled[$field]]]);
+    }
+
+    /**
+     * Adds a new condition using a verbatim regex pattern.
+     *
+     * No `%` / `_` translation is applied. For SQL `LIKE` semantics use `like()`.
+     *
+     * @param string $field Field to compare
+     * @param string $pattern Raw regex pattern
+     * @param string $options Regex options
+     * @return $this
+     */
+    public function regex(string $field, string $pattern, string $options = ''): static
+    {
+        return $this->add(new RegexExpression($field, $pattern, $options));
+    }
+
+    /**
+     * Adds a negated verbatim regex condition.
+     *
+     * No `%` / `_` translation is applied. For SQL `NOT LIKE` semantics use `notLike()`.
+     *
+     * @param string $field Field to compare
+     * @param string $pattern Raw regex pattern
+     * @param string $options Regex options
+     * @return $this
+     */
+    public function notRegex(string $field, string $pattern, string $options = ''): static
     {
         $regex = new RegexExpression($field, $pattern, $options);
         $compiled = $regex->getConditions();
@@ -491,6 +532,24 @@ class QueryExpression extends AbstractExpression implements Countable
     }
 
     /**
+     * Returns a new QueryExpression object containing all the conditions passed
+     * and set up the conjunction to be "$nor"
+     *
+     * Matches documents where no branch matches.
+     *
+     * @param \Crustum\Mongo\Database\Expression\MongoExpressionInterface|\Closure|array<int|string, mixed> $conditions Conditions to be joined with NOR
+     * @return static
+     */
+    public function nor(Closure|array|MongoExpressionInterface $conditions): static
+    {
+        if ($conditions instanceof Closure) {
+            return $conditions(new static([], '$nor'));
+        }
+
+        return new static($conditions, '$nor');
+    }
+
+    /**
      * Adds a new set of conditions to this level of the tree and negates the
      * final result by wrapping them in `$nor`.
      *
@@ -500,7 +559,7 @@ class QueryExpression extends AbstractExpression implements Countable
     public function not(Closure|array|MongoExpressionInterface $conditions): static
     {
         if ($conditions instanceof Closure) {
-            $conditions = $conditions(new static([], '$nor'));
+            $conditions = $conditions(new static());
         }
 
         if ($conditions instanceof MongoExpressionInterface) {
@@ -672,8 +731,8 @@ class QueryExpression extends AbstractExpression implements Countable
             return [];
         }
 
-        if ($this->conjunction === '$or') {
-            return ['$or' => $result];
+        if ($this->conjunction === '$or' || $this->conjunction === '$nor') {
+            return [$this->conjunction => $result];
         }
 
         if (count($result) === 1) {

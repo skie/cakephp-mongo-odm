@@ -6,7 +6,9 @@ namespace Crustum\Mongo\Test\TestCase\Database\Type;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Driver\MongoDriver;
 use Crustum\Mongo\Database\Type\StringType;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use Stringable;
 
 /**
  * Test case for StringType
@@ -111,6 +113,63 @@ class StringTypeTest extends TestCase
     {
         $result = $this->type->marshal(null);
         $this->assertNull($result);
+    }
+
+    /**
+     * Test toDatabase with Stringable
+     *
+     * @return void
+     */
+    public function testToDatabaseWithStringable(): void
+    {
+        $value = new class implements Stringable {
+            public function __toString(): string
+            {
+                return 'stringable';
+            }
+        };
+        $this->assertSame('stringable', $this->type->toDatabase($value, $this->driver));
+    }
+
+    /**
+     * Test toDatabase with boolean scalar
+     *
+     * @return void
+     */
+    public function testToDatabaseWithBoolean(): void
+    {
+        $this->assertSame('1', $this->type->toDatabase(true, $this->driver));
+    }
+
+    /**
+     * Test toDatabase with invalid value throws exception
+     *
+     * @return void
+     */
+    public function testToDatabaseWithInvalidValueThrowsException(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->type->toDatabase(['test'], $this->driver);
+    }
+
+    /**
+     * Test toPHP with integer casts to string
+     *
+     * @return void
+     */
+    public function testToPHPWithInteger(): void
+    {
+        $this->assertSame('123', $this->type->toPHP(123, $this->driver));
+    }
+
+    /**
+     * Test marshal with integer casts to string
+     *
+     * @return void
+     */
+    public function testMarshalWithInteger(): void
+    {
+        $this->assertSame('123', $this->type->marshal(123));
     }
 
     /**

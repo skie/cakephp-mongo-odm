@@ -129,8 +129,8 @@ class ColumnParser
                 $definition['default'] = $this->parseDefaultValue($defaultValue, $type);
             }
 
-            if ($indexType !== null) {
-                $definition['unique'] = $indexType === 'unique';
+            if ($indexType === 'unique') {
+                $definition['unique'] = true;
             }
 
             $fields[$name] = $definition;
@@ -142,6 +142,9 @@ class ColumnParser
     /**
      * Parses a list of arguments into an array of index names.
      *
+     * `:unique` emits a unique index, `:index` (optionally `:index:NAME`)
+     * emits a non-unique one.
+     *
      * @param array<int, string> $arguments A list of arguments being parsed
      * @return array<string, array{key: array<string, int>, unique: bool}>
      */
@@ -152,15 +155,20 @@ class ColumnParser
             preg_match($this->regexpParseColumn, $field, $matches);
             $name = $matches[1];
             $indexType = $matches[4] ?? null;
+            $customName = $matches[5] ?? null;
 
-            if ($indexType !== 'unique') {
-                continue;
+            if ($indexType === 'unique') {
+                $indexes['unique_' . $name] = [
+                    'key' => [$name => 1],
+                    'unique' => true,
+                ];
+            } elseif ($indexType === 'index') {
+                $indexName = is_string($customName) && $customName !== '' ? $customName : 'index_' . $name;
+                $indexes[$indexName] = [
+                    'key' => [$name => 1],
+                    'unique' => false,
+                ];
             }
-
-            $indexes['unique_' . $name] = [
-                'key' => [$name => 1],
-                'unique' => true,
-            ];
         }
 
         return $indexes;

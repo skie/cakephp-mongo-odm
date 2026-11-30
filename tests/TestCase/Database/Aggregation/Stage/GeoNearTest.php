@@ -94,4 +94,140 @@ class GeoNearTest extends TestCase
         $this->assertEquals(5000, $geoNearExpr['maxDistance']);
         $this->assertEquals(100, $geoNearExpr['minDistance']);
     }
+
+    /**
+     * Test geoNear with minDistance
+     */
+    public function testGeoNearWithMinDistance(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->geoNear([40.7128, -74.0060], 'distance')
+            ->minDistance(100);
+
+        $pipeline = $builder->getPipeline();
+        $geoNearExpr = $pipeline[0]['$geoNear'];
+        $this->assertEquals(100, $geoNearExpr['minDistance']);
+    }
+
+    /**
+     * Test geoNear with distanceMultiplier
+     */
+    public function testGeoNearWithDistanceMultiplier(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->geoNear([40.7128, -74.0060], 'distance')
+            ->distanceMultiplier(2.5);
+
+        $pipeline = $builder->getPipeline();
+        $geoNearExpr = $pipeline[0]['$geoNear'];
+        $this->assertEquals(2.5, $geoNearExpr['distanceMultiplier']);
+    }
+
+    /**
+     * Test geoNear with includeLocs enabled and disabled
+     */
+    public function testGeoNearWithIncludeLocs(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->geoNear([40.7128, -74.0060], 'distance')
+            ->includeLocs();
+
+        $pipeline = $builder->getPipeline();
+        $this->assertTrue($pipeline[0]['$geoNear']['includeLocs']);
+
+        $builder = new AggregationBuilder();
+        $builder->geoNear([40.7128, -74.0060], 'distance')
+            ->includeLocs(false);
+
+        $pipeline = $builder->getPipeline();
+        $this->assertFalse($pipeline[0]['$geoNear']['includeLocs']);
+    }
+
+    /**
+     * Test geoNear with uniqueDocs enabled and disabled
+     */
+    public function testGeoNearWithUniqueDocs(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->geoNear([40.7128, -74.0060], 'distance')
+            ->uniqueDocs();
+
+        $pipeline = $builder->getPipeline();
+        $this->assertTrue($pipeline[0]['$geoNear']['uniqueDocs']);
+
+        $builder = new AggregationBuilder();
+        $builder->geoNear([40.7128, -74.0060], 'distance')
+            ->uniqueDocs(false);
+
+        $pipeline = $builder->getPipeline();
+        $this->assertFalse($pipeline[0]['$geoNear']['uniqueDocs']);
+    }
+
+    /**
+     * Test geoNear with key
+     */
+    public function testGeoNearWithKey(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->geoNear([40.7128, -74.0060], 'distance')
+            ->key('location');
+
+        $pipeline = $builder->getPipeline();
+        $this->assertEquals('location', $pipeline[0]['$geoNear']['key']);
+    }
+
+    /**
+     * Test geoNear with every option at once
+     */
+    public function testGeoNearWithAllOptions(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = new GeoNear($builder, [40.7128, -74.0060], 'distance');
+        $stage->spherical(false)
+            ->maxDistance(5000)
+            ->minDistance(100)
+            ->query(['status' => 'active'])
+            ->distanceMultiplier(2.5)
+            ->includeLocs(true)
+            ->uniqueDocs(true)
+            ->key('location');
+
+        $this->assertEquals(
+            [
+                '$geoNear' => [
+                    'near' => [40.7128, -74.0060],
+                    'distanceField' => 'distance',
+                    'spherical' => false,
+                    'maxDistance' => 5000,
+                    'minDistance' => 100,
+                    'query' => ['status' => 'active'],
+                    'distanceMultiplier' => 2.5,
+                    'includeLocs' => true,
+                    'uniqueDocs' => true,
+                    'key' => 'location',
+                ],
+            ],
+            $stage->getExpression(),
+        );
+    }
+
+    /**
+     * Test unset options are omitted from the expression
+     */
+    public function testGeoNearOmitsUnsetOptions(): void
+    {
+        $builder = new AggregationBuilder();
+        $builder->geoNear([40.7128, -74.0060], 'distance');
+
+        $pipeline = $builder->getPipeline();
+        $geoNearExpr = $pipeline[0]['$geoNear'];
+        $this->assertArrayNotHasKey('spherical', $geoNearExpr);
+        $this->assertArrayNotHasKey('maxDistance', $geoNearExpr);
+        $this->assertArrayNotHasKey('minDistance', $geoNearExpr);
+        $this->assertArrayNotHasKey('query', $geoNearExpr);
+        $this->assertArrayNotHasKey('distanceMultiplier', $geoNearExpr);
+        $this->assertArrayNotHasKey('includeLocs', $geoNearExpr);
+        $this->assertArrayNotHasKey('uniqueDocs', $geoNearExpr);
+        $this->assertArrayNotHasKey('key', $geoNearExpr);
+    }
 }

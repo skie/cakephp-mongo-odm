@@ -101,6 +101,16 @@ class BaseTypeTest extends TestCase
     }
 
     /**
+     * Test newId returns null by default
+     *
+     * @return void
+     */
+    public function testNewId(): void
+    {
+        $this->assertNull($this->type->newId());
+    }
+
+    /**
      * Test implements TypeInterface
      *
      * @return void

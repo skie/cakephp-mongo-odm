@@ -95,6 +95,18 @@ trait ArrayFilterExpressionTrait
         $compiler = new QueryBuilder();
         $parts = [];
         foreach ($conditions as $field => $value) {
+            if (is_int($field) && is_array($value)) {
+                $parts[] = $this->buildItemFilter(
+                    $value,
+                    $builder,
+                    $var,
+                    $stripPrefixes,
+                    $mapIdToPrimaryKey,
+                );
+
+                continue;
+            }
+
             $field = (string)$field;
             if (QueryBuilder::isLogicalKey($field) && is_array($value)) {
                 $parts[] = $this->buildItemGroup(
@@ -122,7 +134,8 @@ trait ArrayFilterExpressionTrait
 
         return match ($operator) {
             'OR' => $func->or($parts),
-            'NOT' => $func->nor($parts),
+            'NOT' => $func->not($func->and($parts)),
+            'NOR' => $func->not($func->or($parts)),
             default => $func->and($parts),
         };
     }

@@ -57,6 +57,16 @@ enum PredicateOperation
     case NOT_LIKE;
 
     /**
+     * Raw regex matching (`$regex` verbatim, no `%` / `_` translation).
+     */
+    case REGEX;
+
+    /**
+     * Negated raw regex matching.
+     */
+    case NOT_REGEX;
+
+    /**
      * Membership in a value list.
      */
     case IN;

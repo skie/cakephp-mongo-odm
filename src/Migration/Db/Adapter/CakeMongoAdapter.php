@@ -190,6 +190,90 @@ class CakeMongoAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
+    public function getValidator(string $name): ?array
+    {
+        return $this->schemaManager->getValidator($name);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function hasValidator(string $name): bool
+    {
+        return $this->schemaManager->getValidator($name) !== null;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getIndexes(string $name): array
+    {
+        return $this->schemaManager->listIndexes($name);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function hasIndex(string $collection, string $index): bool
+    {
+        return isset($this->schemaManager->listIndexes($collection)[$index]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getSchemaTableName(): string
+    {
+        return self::MIGRATION_COLLECTION;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function cleanupMissing(array $missingVersions): int
+    {
+        if ($missingVersions === []) {
+            return 0;
+        }
+
+        $result = $this->migrationLog()->deleteMany([
+            'version' => ['$in' => $missingVersions],
+            'plugin' => $this->plugin,
+        ]);
+
+        return $result->getDeletedCount();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function renameField(string $collection, string $from, string $to): void
+    {
+        $this->getCollection($collection)->updateMany([], ['$rename' => [$from => $to]]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function createView(string $viewName, string $viewOn, array $pipeline, array $options = []): void
+    {
+        $this->getConnection()->getDatabase()->createCollection(
+            $viewName,
+            ['viewOn' => $viewOn, 'pipeline' => $pipeline] + $options,
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function dropView(string $viewName): void
+    {
+        $this->schemaManager->dropCollection($viewName);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function getVersions(): array
     {
         $versions = [];

@@ -5,7 +5,7 @@ that accompanies your application. This lets you ensure each environment your
 application runs in has the appropriate schema by applying migrations.
 
 Instead of writing schema modifications in SQL, this plugin allows you to
-define schema changes with a high-level database portable API.
+define schema changes with a high-level Mongo-native API.
 
 ## The Mongo difference
 
@@ -15,16 +15,21 @@ Migrations is part of the `Crustum/Mongo` plugin and is a Mongo-native port of
 - **Tables → collections**
 - **Columns → fields** (with BSON types, e.g. `objectid`, `int64`, `decimal128`)
 - **Foreign keys / constraints → `$jsonSchema` validators**
-- **Migration journal → a `cake_migrations` collection**
+- **Migration journal → a `cake_migrations` collection**, one unified ledger
+  keyed by `(version, plugin)`
 - **Seed tracking → a `_seeds` collection**
 
 Commands are namespaced under `mongo` and `bake mongo_*`:
 
 - `mongo migrations migrate|rollback|status|mark_migrated|reset`
 - `mongo migrations seed|seed_status|seed_reset`
-- `mongo migrations diff`, `mongo schema dump`
+- `mongo migrations diff`, `mongo migrations upgrade`, `mongo schema dump`
 - `bake mongo_migration`, `bake mongo_migration_diff`,
   `bake mongo_migration_snapshot`, `bake mongo_migration_simple`, `bake mongo_seed`
+
+The default connection for every command is `mongo`. Pass
+`--connection <name>` to use another connection; a DSN string is rejected
+fail-fast with a clear message.
 
 ## Installation
 
@@ -38,7 +43,7 @@ $this->addPlugin('Crustum/Mongo');
 
 Configure the Mongo connection in `config/mongo.php` (loaded via
 `Configure::load('mongo')`), as explained in the [Database
-Configuration](../Database-basics#database-configuration).
+Configuration](../ODM/Database-basics#database-configuration).
 
 ## Overview
 
@@ -129,7 +134,7 @@ Migrations](../migrations/getting-started/running-and-managing-migrations).
 
 ## View Migrations Status
 
-Status commands and JSON output are documented in [Running and Managing
+Status output and cleanup are documented in [Running and Managing
 Migrations](../migrations/getting-started/running-and-managing-migrations).
 
 ## Marking a migration as migrated

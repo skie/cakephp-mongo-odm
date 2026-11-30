@@ -10,6 +10,7 @@ use Crustum\Mongo\Database\Query\SelectQuery;
 use Crustum\Mongo\Test\TestCase\Database\QueryAssertsTrait;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
+
 use function Crustum\Mongo\Database\Expression\outerRef;
 
 /**
@@ -402,5 +403,296 @@ class SelectQueryExistsTest extends TestCase
         }
         $this->assertSame(['$skip' => 0], $facet['docs'][3]);
         $this->assertSame(['$limit' => 2], $facet['docs'][4]);
+    }
+
+    public function testWhereNotInQueryCompilesEqEmpty(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['author_id' => outerRef('_id')]);
+        $query = (new SelectQuery($this->connection, 'authors'))->whereNotInQuery($sub);
+
+        $compiled = $query->compile();
+        $this->assertSame('__exists_0', $compiled['pipeline'][0]['$lookup']['as']);
+        $this->assertSame(['__exists_0' => ['$eq' => []]], $compiled['pipeline'][1]['$match']);
+        $this->assertSame(['$unset' => '__exists_0'], $compiled['pipeline'][2]);
+    }
+
+    public function testWhereNotInQueryRejectsExtraConditions(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['status' => 'active'])
+            ->where(['author_id' => outerRef('_id')]);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whereExists()');
+        $query->whereNotInQuery($sub);
+    }
+
+    public function testWhereNotInQueryRejectsCompoundCorrelation(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['shop' => outerRef('shop'), 'sku' => outerRef('sku')]);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('single equality');
+        $query->whereNotInQuery($sub);
+    }
+
+    public function testWhereNotInQueryRejectsNonEqualityOperator(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['stock >' => outerRef('min_stock')]);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('single equality');
+        $query->whereNotInQuery($sub);
+    }
+
+    public function testEmptyCollectionThrows(): void
+    {
+        $sub = (new SelectQuery($this->connection))
+            ->where(['author_id' => outerRef('_id')]);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must target a collection');
+        $query->whereExists($sub);
+    }
+
+    public function testInnerSkipThrows(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['author_id' => outerRef('_id')])
+            ->skip(5);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must not define skip');
+        $query->whereExists($sub);
+    }
+
+    public function testInnerGroupThrows(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['author_id' => outerRef('_id')])
+            ->groupBy(['author_id']);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('group/having/distinct/select');
+        $query->whereExists($sub);
+    }
+
+    public function testInnerHavingThrows(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['author_id' => outerRef('_id')])
+            ->groupBy(['author_id'])
+            ->having(['author_id' => 'x']);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('group/having/distinct/select');
+        $query->whereExists($sub);
+    }
+
+    public function testInnerDistinctThrows(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['author_id' => outerRef('_id')])
+            ->distinct(['author_id']);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('group/having/distinct/select');
+        $query->whereExists($sub);
+    }
+
+    public function testAndSingleCorrelationFlattens(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['AND' => [['author_id' => outerRef('_id')]]]);
+        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+
+        $compiled = $query->compile();
+        $lookup = $compiled['pipeline'][0]['$lookup'];
+        $this->assertSame(
+            ['$match' => ['$expr' => ['$eq' => ['$author_id', '$$source__id']]]],
+            $lookup['pipeline'][0],
+        );
+        $this->assertSame(['$limit' => 1], $lookup['pipeline'][1]);
+    }
+
+    public function testNorMixedCompiles(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['$nor' => [['author_id' => outerRef('_id')], ['status' => 'active']]]);
+        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+
+        $compiled = $query->compile();
+        $lookup = $compiled['pipeline'][0]['$lookup'];
+        $this->assertSame(['$match' => ['$nor' => [['status' => 'active']]]], $lookup['pipeline'][0]);
+        $this->assertArrayHasKey('$expr', $lookup['pipeline'][1]['$match']);
+    }
+
+    public function testAllCorrelatedOrBranchesDropGroup(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['OR' => [['author_id' => outerRef('_id')], ['shop' => outerRef('shop')]]]);
+        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+
+        $compiled = $query->compile();
+        $lookup = $compiled['pipeline'][0]['$lookup'];
+        $this->assertSame(['source__id' => '$_id', 'shop' => '$shop'], $lookup['let']);
+        $this->assertSame(
+            [
+                '$match' => [
+                    '$expr' => [
+                        '$and' => [
+                            ['$eq' => ['$author_id', '$$source__id']],
+                            ['$eq' => ['$shop', '$$shop']],
+                        ],
+                    ],
+                ],
+            ],
+            $lookup['pipeline'][0],
+        );
+    }
+
+    public function testOperatorVariantsCompile(): void
+    {
+        foreach (['>' => '$gt', '>=' => '$gte', '<' => '$lt', '<=' => '$lte', '!=' => '$ne'] as $suffix => $operator) {
+            $sub = (new SelectQuery($this->connection, 'orders'))
+                ->where(["stock {$suffix}" => outerRef('min_stock')]);
+            $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+
+            $compiled = $query->compile();
+            $lookup = $compiled['pipeline'][0]['$lookup'];
+            $this->assertSame(
+                ['$match' => ['$expr' => [$operator => ['$stock', '$$min_stock']]]],
+                $lookup['pipeline'][0],
+                "Failed for suffix {$suffix}",
+            );
+        }
+    }
+
+    public function testOperatorMapMixedCorrelatedAndPlain(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['stock' => ['$gt' => outerRef('min_stock'), '$lt' => 100]]);
+        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+
+        $compiled = $query->compile();
+        $lookup = $compiled['pipeline'][0]['$lookup'];
+        $this->assertSame(['$match' => ['stock' => ['$lt' => 100]]], $lookup['pipeline'][0]);
+        $this->assertSame(
+            ['$match' => ['$expr' => ['$gt' => ['$stock', '$$min_stock']]]],
+            $lookup['pipeline'][1],
+        );
+    }
+
+    public function testInvalidOperatorThrows(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['author_id' => ['$in' => outerRef('_id')]]);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('cannot be used with operator `$in`');
+        $query->whereExists($sub);
+    }
+
+    public function testNestedOuterRefInOperatorMapThrows(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['stock' => ['$gt' => ['nested' => outerRef('min_stock')]]]);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('direct field comparison');
+        $query->whereExists($sub);
+    }
+
+    public function testNonOperatorMapWithOuterRefThrows(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['author_id' => ['alias' => outerRef('_id')]]);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('direct field comparison');
+        $query->whereExists($sub);
+    }
+
+    public function testMalformedOrGroupThrows(): void
+    {
+        // `parse()` passes `$`-keyed groups with non-array values through
+        // verbatim, so the shape guard in `splitCorrelatedFilter()` fires
+        // through the public `where()` + `whereExists()` path.
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['$or' => 'not-an-array']);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('unsupported `$or` group shape');
+        $query->whereExists($sub);
+    }
+
+    public function testMalformedAndBranchThrows(): void
+    {
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['$and' => ['not-an-array-branch']]);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('unsupported `$and` branch shape');
+        $query->whereExists($sub);
+    }
+
+    public function testBareOuterRefThrows(): void
+    {
+        // List-form conditions keep non-array values verbatim, so a bare
+        // marker reaches the correlation splitter and is rejected loudly.
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where([outerRef('_id')]);
+        $query = new SelectQuery($this->connection, 'authors');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('direct field comparison');
+        $query->whereExists($sub);
+    }
+
+    public function testListFormPlainConditionPassesThrough(): void
+    {
+        // List-form (numeric-key) plain values are kept as-is and land in
+        // the leading `$match` of the `$lookup` pipeline.
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['active', 'author_id' => outerRef('_id')]);
+        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+
+        $compiled = $query->compile();
+        $lookup = $compiled['pipeline'][0]['$lookup'];
+        $this->assertSame(['$match' => ['active']], $lookup['pipeline'][0]);
+        $this->assertSame(
+            ['$match' => ['$expr' => ['$eq' => ['$author_id', '$$source__id']]]],
+            $lookup['pipeline'][1],
+        );
+        $this->assertSame(['$limit' => 1], $lookup['pipeline'][2]);
+    }
+
+    public function testSemiJoinVariableCollisionSuffixes(): void
+    {
+        // Both outers sanitize to the same `let` base (`a/b` → `a_b`,
+        // colliding with `a_b`), so the second one gains a numeric suffix.
+        $sub = (new SelectQuery($this->connection, 'orders'))
+            ->where(['f1' => outerRef('a/b'), 'f2' => outerRef('a_b')]);
+        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+
+        $compiled = $query->compile();
+        $lookup = $compiled['pipeline'][0]['$lookup'];
+        $this->assertSame(['a_b' => '$a/b', 'a_b_2' => '$a_b'], $lookup['let']);
     }
 }

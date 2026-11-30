@@ -6,6 +6,7 @@ namespace Crustum\Mongo\Test\TestCase\Database\Log;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Log\MongoLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
+use RuntimeException;
 
 /**
  * Unit tests for MongoLogger database scoping.
@@ -149,5 +150,62 @@ class MongoLoggerTest extends TestCase
         $this->assertSame('find', $payload['operation']);
         $this->assertSame('profiles', $payload['find']);
         $this->assertSame($filter, $payload['filter']);
+    }
+
+    /**
+     * Test the logger accessors round-trip the wrapped logger and flags.
+     *
+     * @return void
+     */
+    public function testAccessors(): void
+    {
+        $inner = new MemoryLogger();
+        $logger = new MongoLogger($inner);
+
+        $this->assertSame($inner, $logger->getLogger());
+        $this->assertSame(0, $logger->getJsonFlags());
+
+        $other = new MemoryLogger();
+        $this->assertSame($logger, $logger->setLogger($other));
+        $this->assertSame($other, $logger->getLogger());
+
+        $this->assertSame($logger, $logger->setJsonFlags(JSON_PRETTY_PRINT));
+        $this->assertSame(JSON_PRETTY_PRINT, $logger->getJsonFlags());
+    }
+
+    /**
+     * Test an exception in context is rethrown.
+     *
+     * @return void
+     */
+    public function testLogRethrowsException(): void
+    {
+        $logger = new MongoLogger(new MemoryLogger());
+
+        $this->expectExceptionMessage('boom');
+
+        $logger->log('debug', 'find', ['exception' => new RuntimeException('boom')]);
+    }
+
+    /**
+     * Test commands without a duration forward the raw payload.
+     *
+     * @return void
+     */
+    public function testLogWithoutDurationForwardsPayload(): void
+    {
+        $inner = new MemoryLogger();
+        $logger = new MongoLogger($inner, ['database' => 'mongo_demo']);
+
+        $logger->log('debug', 'find', [
+            'command' => ['find' => 'profiles', '$db' => 'mongo_demo'],
+            'database' => 'mongo_demo',
+            'collection' => 'profiles',
+        ]);
+
+        $this->assertCount(1, $inner->records);
+        $payload = json_decode($inner->records[0][1], true);
+        $this->assertSame('find', $payload['operation']);
+        $this->assertArrayNotHasKey('query', $inner->records[0][2]);
     }
 }

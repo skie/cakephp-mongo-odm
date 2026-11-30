@@ -184,6 +184,103 @@ class TimeTypeTest extends TestCase
         $this->assertSame('09:15:30', $result->format('H:i:s'));
     }
 
+    /**
+     * Test toPHP with a DateTimeInterface returns it as-is
+     *
+     * @return void
+     */
+    public function testToPHPWithDateTime(): void
+    {
+        $date = new DateTimeImmutable('2024-01-01 13:30:45');
+        $this->assertSame($date, $this->type->toPHP($date, $this->driver));
+    }
+
+    /**
+     * Test manyToPHP skips fields missing from values
+     *
+     * @return void
+     */
+    public function testManyToPHPWithMissingField(): void
+    {
+        $result = $this->type->manyToPHP(['other' => 'x'], ['start'], $this->driver);
+        $this->assertSame(['other' => 'x'], $result);
+    }
+
+    /**
+     * Test marshal with a DateTimeInterface returns it as-is
+     *
+     * @return void
+     */
+    public function testMarshalWithDateTime(): void
+    {
+        $date = new DateTime('2024-01-01 13:30:45');
+        $this->assertSame($date, $this->type->marshal($date));
+    }
+
+    /**
+     * Test marshal with empty string returns null
+     *
+     * @return void
+     */
+    public function testMarshalWithEmptyString(): void
+    {
+        $this->assertNull($this->type->marshal(''));
+    }
+
+    /**
+     * Test marshal with non-array scalar returns null
+     *
+     * @return void
+     */
+    public function testMarshalWithInteger(): void
+    {
+        $this->assertNull($this->type->marshal(123));
+    }
+
+    /**
+     * Test marshal with incomplete parts array returns null
+     *
+     * @return void
+     */
+    public function testMarshalWithIncompletePartsArray(): void
+    {
+        $this->assertNull($this->type->marshal(['hour' => 9]));
+    }
+
+    /**
+     * Test marshal with meridian am converts 12 to 0
+     *
+     * @return void
+     */
+    public function testMarshalWithMeridianAmNoon(): void
+    {
+        $result = $this->type->marshal(['hour' => 12, 'minute' => 0, 'second' => 0, 'meridian' => 'am']);
+        $this->assertInstanceOf(DateTimeInterface::class, $result);
+        $this->assertSame('00:00:00', $result->format('H:i:s'));
+    }
+
+    /**
+     * Test marshal with out-of-range time returns null
+     *
+     * @return void
+     */
+    public function testMarshalWithOutOfRangeTime(): void
+    {
+        $this->assertNull($this->type->marshal(['hour' => -1, 'minute' => 0, 'second' => 0]));
+    }
+
+    /**
+     * Test marshal with locale parser enabled but no format returns null
+     *
+     * @return void
+     */
+    public function testMarshalWithLocaleParserAndNullFormat(): void
+    {
+        $type = new TimeType('time');
+        $type->useLocaleParser();
+        $this->assertNull($type->marshal('09:15:30'));
+    }
+
     public function testGetTimeClassName(): void
     {
         $this->assertSame(DateTimeImmutable::class, $this->type->getTimeClassName());

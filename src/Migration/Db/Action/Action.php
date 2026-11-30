@@ -19,4 +19,13 @@ abstract class Action
      * @return string
      */
     abstract public function getName(): string;
+
+    /**
+     * Returns the collection this action applies to, if single-target.
+     *
+     * Dual-name renames return null; use their `getFrom()`/`getTo()` instead.
+     *
+     * @return string|null
+     */
+    abstract public function getCollectionName(): ?string;
 }

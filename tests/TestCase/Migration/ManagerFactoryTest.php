@@ -122,4 +122,23 @@ class ManagerFactoryTest extends TestCase
 
         $factory->createAdapter(['connection' => 'test']);
     }
+
+    /**
+     * Test createAdapter rejects DSN-shaped names with a clear message.
+     *
+     * DSN parsing (`parseDsn -> tmp connection`) is deliberately not ported;
+     * callers must pass a configured connection name. The value below is
+     * intentionally scheme-only: no host, port, or credentials anywhere.
+     *
+     * @return void
+     */
+    public function testCreateAdapterRejectsDsn(): void
+    {
+        $factory = new ManagerFactory([]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('DSN connections like `scheme://not-a-connection-name` are not supported');
+
+        $factory->createAdapter(['connection' => 'scheme://not-a-connection-name']);
+    }
 }

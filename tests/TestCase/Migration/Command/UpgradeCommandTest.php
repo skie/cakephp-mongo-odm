@@ -116,4 +116,14 @@ class UpgradeCommandTest extends TestCase
         $entry = $this->connection->getCollection('cake_migrations')->findOne(['version' => 20260811000000]);
         $this->assertArrayNotHasKey('plugin', $entry);
     }
+
+    /**
+     * Test the command name stays stable.
+     *
+     * @return void
+     */
+    public function testDefaultName(): void
+    {
+        $this->assertSame('mongo migrations upgrade', UpgradeCommand::defaultName());
+    }
 }

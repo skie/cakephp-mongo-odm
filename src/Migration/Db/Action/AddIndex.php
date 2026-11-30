@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Migration\Db\Action;
 
+use Crustum\Mongo\Migration\Db\IndexDefinition;
+
 /**
  * Creates an index on a collection.
  *
@@ -24,6 +26,22 @@ class AddIndex extends Action
         protected array $key,
         protected array $options = [],
     ) {
+    }
+
+    /**
+     * Builds an action from an index definition.
+     *
+     * @param \Crustum\Mongo\Migration\Db\IndexDefinition $definition Index definition
+     * @return self
+     */
+    public static function fromDefinition(IndexDefinition $definition): self
+    {
+        return new self(
+            $definition->collection,
+            $definition->name,
+            $definition->key,
+            $definition->options,
+        );
     }
 
     /**

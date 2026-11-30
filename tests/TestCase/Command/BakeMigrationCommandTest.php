@@ -113,6 +113,44 @@ class BakeMigrationCommandTest extends TestCase
     }
 
     /**
+     * Test command naming and action detection.
+     *
+     * @return void
+     */
+    public function testNamingAndActionDetection(): void
+    {
+        $command = new BakeMigrationCommand();
+
+        $this->assertSame('bake mongo_migration', BakeMigrationCommand::defaultName());
+        $this->assertSame('mongo_migration', $command->name());
+        $this->assertSame(['alter_field', 'products'], $command->detectAction('AlterPriceOnProducts'));
+        $this->assertSame(['alter_table', 'products'], $command->detectAction('AlterProducts'));
+    }
+
+    /**
+     * Test the command name stays stable.
+     *
+     * @return void
+     */
+    public function testDefaultName(): void
+    {
+        $this->assertSame('bake mongo_migration', BakeMigrationCommand::defaultName());
+    }
+
+    /**
+     * Test baking with fields but no action prefix aborts with guidance.
+     *
+     * @return void
+     */
+    public function testFieldsWithoutActionPrefixAborts(): void
+    {
+        $this->exec($this->withMigrationSource('bake mongo_migration BakeStuff name:string --connection mongo'));
+
+        $this->assertExitCode(BaseCommand::CODE_ERROR);
+        $this->assertErrorContains('should start with one of the following prefixes');
+    }
+
+    /**
      * Test that baking a migration with the same name aborts.
      *
      * @return void

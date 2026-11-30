@@ -125,4 +125,14 @@ class SeedStatusCommandTest extends TestCase
         $this->assertContains('UserSeeder seed', $names);
         $this->assertContains('pending', array_column($decoded, 'status'));
     }
+
+    /**
+     * Test the command name stays stable.
+     *
+     * @return void
+     */
+    public function testDefaultName(): void
+    {
+        $this->assertSame('mongo migrations seed_status', SeedStatusCommand::defaultName());
+    }
 }

@@ -237,6 +237,25 @@ interface MigrationInterface
     ): void;
 
     /**
+     * Creates a read-only view.
+     *
+     * @param string $viewName View name
+     * @param string $viewOn Source collection name
+     * @param list<array<string, mixed>> $pipeline Aggregation pipeline
+     * @param array<string, mixed> $options View options
+     * @return void
+     */
+    public function createView(string $viewName, string $viewOn, array $pipeline, array $options = []): void;
+
+    /**
+     * Drops a read-only view.
+     *
+     * @param string $viewName View name
+     * @return void
+     */
+    public function dropView(string $viewName): void;
+
+    /**
      * Perform checks on the migration, printing a warning if there are
      * potential problems.
      *

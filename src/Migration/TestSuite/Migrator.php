@@ -57,6 +57,8 @@ class Migrator
 
         $connectionsToDrop = [];
         $connectionsList = [];
+        $historyGroups = [];
+        $sets = [];
 
         foreach ($options as $i => $migrationSet) {
             $migrationSet += ['connection' => 'test'];
@@ -67,9 +69,29 @@ class Migrator
             $connectionName = $migrationSet['connection'];
             $connectionsList[$connectionName] ??= ['name' => $connectionName, 'skip' => $skip];
 
+            // Sets sharing a connection and a plugin also share a migration
+            // history, while each of them only has its own source directory
+            // on disk. Group them so that a set is not told that its
+            // siblings' applied migrations are missing.
+            $groupKey = $connectionName . '|' . ($migrationSet['plugin'] ?? '');
+            $historyGroups[$groupKey][] = $migrationSet;
+            $sets[] = ['options' => $migrationSet, 'skip' => $skip, 'group' => $groupKey];
+        }
+
+        $groupMigrationIds = [];
+        foreach ($historyGroups as $groupKey => $group) {
+            $groupMigrationIds[$groupKey] = $this->getSiblingMigrationIds($group);
+        }
+
+        foreach ($sets as $set) {
+            $connectionName = $set['options']['connection'];
+            if (isset($connectionsToDrop[$connectionName])) {
+                continue;
+            }
+
             $migrations = new Migrations();
-            if (!isset($connectionsToDrop[$connectionName]) && $this->shouldDropCollections($migrations, $migrationSet)) {
-                $connectionsToDrop[$connectionName] = ['name' => $connectionName, 'skip' => $skip];
+            if ($this->shouldDropCollections($migrations, $set['options'], $groupMigrationIds[$set['group']])) {
+                $connectionsToDrop[$connectionName] = ['name' => $connectionName, 'skip' => $set['skip']];
             }
         }
 
@@ -89,7 +111,9 @@ class Migrator
                 throw new RuntimeException(
                     'Could not apply migrations for ' . json_encode($migrationSet) . "\n\n" .
                     'Migrations failed to apply with message:' . "\n\n" .
-                    $e->getMessage(),
+                    $e->getMessage() . "\n\n" .
+                    'If you are using the `skip` option and running multiple sets of migrations ' .
+                    "on the same connection, you can't skip collections managed by the migration journal in the connection.",
                     0,
                     $e,
                 );
@@ -132,15 +156,19 @@ class Migrator
      *
      * @param \Crustum\Mongo\Migration\Migrations $migrations The migrations service
      * @param array<string, mixed> $options The connection options
+     * @param array<int|string, bool> $siblingIds Migration ids present on disk in sibling sources
      * @return bool
      */
-    protected function shouldDropCollections(Migrations $migrations, array $options): bool
+    protected function shouldDropCollections(Migrations $migrations, array $options, array $siblingIds = []): bool
     {
         Log::write('debug', sprintf('Reading migrations status for %s...', $options['connection']));
 
         $messages = ['down' => [], 'missing' => []];
         foreach ($migrations->status($options) as $migration) {
             if ($migration['status'] === 'up' && ($migration['missing'] ?? false)) {
+                if (isset($siblingIds[$migration['id']])) {
+                    continue;
+                }
                 $messages['missing'][] = 'Applied but missing Migration source=' .
                     $migration['name'] . ' id=' . $migration['id'];
             }
@@ -174,6 +202,35 @@ class Migrator
         }
 
         return $output !== [];
+    }
+
+    /**
+     * Collect the migration ids that exist on disk for a group of migration
+     * sets that share a single migration history.
+     *
+     * Returns an empty list for groups of one, where no sibling source exists.
+     *
+     * @param list<array<string, mixed>> $group Migration sets sharing a history
+     * @return array<int|string, bool> Migration ids present on disk, keyed by id
+     */
+    protected function getSiblingMigrationIds(array $group): array
+    {
+        if (count($group) < 2) {
+            return [];
+        }
+
+        $ids = [];
+        foreach ($group as $options) {
+            $migrations = new Migrations();
+            foreach ($migrations->status($options) as $migration) {
+                if ($migration['missing'] ?? false) {
+                    continue;
+                }
+                $ids[$migration['id']] = true;
+            }
+        }
+
+        return $ids;
     }
 
     /**

@@ -70,6 +70,12 @@ class BakeMigrationDiffCommand extends Command
             'help' => 'The folder where your migrations are',
         ])->addOption('schema-file', [
             'help' => 'The desired schema lock file',
+        ])->addOption('dry-run', [
+            'help' => 'Preview the operations without baking a migration',
+            'boolean' => true,
+        ])->addOption('allow-drops', [
+            'help' => 'Allow baking a migration that drops collections',
+            'boolean' => true,
         ])->addOption('generate-only', [
             'help' => 'Only generate the migration file; do not mark it as migrated',
             'boolean' => true,
@@ -94,7 +100,7 @@ class BakeMigrationDiffCommand extends Command
             $argv[] = $name;
         }
 
-        $optionNames = ['plugin', 'connection', 'source', 'schema-file', 'generate-only', 'no-lock'];
+        $optionNames = ['plugin', 'connection', 'source', 'schema-file', 'dry-run', 'allow-drops', 'generate-only', 'no-lock'];
         foreach ($optionNames as $option) {
             $value = $this->args->getOption($option);
             if (!in_array($value, [null, '', false], true)) {

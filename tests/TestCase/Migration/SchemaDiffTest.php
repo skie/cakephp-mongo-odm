@@ -223,6 +223,78 @@ class SchemaDiffTest extends TestCase
     }
 
     /**
+     * Test a same-named index with changed options emits drop then create.
+     *
+     * Comparing names alone would silently keep the stale definition.
+     *
+     * @return void
+     */
+    public function testIndexChangeEmitsDropAndCreate(): void
+    {
+        $desired = new CollectionSchema('mig_articles');
+        $desired->setValidator(new Validator([
+            '$jsonSchema' => ['bsonType' => 'object', 'properties' => []],
+        ]));
+        $desired->addIndex('email_1', [
+            'key' => ['email' => 1],
+            'unique' => true,
+        ]);
+
+        $actual = new CollectionSchema('mig_articles');
+        $actual->setValidator(new Validator([
+            '$jsonSchema' => ['bsonType' => 'object', 'properties' => []],
+        ]));
+        $actual->addIndex('email_1', [
+            'key' => ['email' => 1],
+        ]);
+
+        $operations = $this->diff->diff(['mig_articles' => $desired], ['mig_articles' => $actual]);
+
+        $this->assertCount(2, $operations);
+        $this->assertSame('dropIndex', $operations[0]['type']);
+        $this->assertSame('email_1', $operations[0]['name']);
+        $this->assertSame('createIndex', $operations[1]['type']);
+        $this->assertSame('email_1', $operations[1]['name']);
+        $this->assertSame(['email' => 1], $operations[1]['key']);
+    }
+
+    /**
+     * Test a reordered validator emits no operations.
+     *
+     * Key order is not significant in `$jsonSchema`; only content matters.
+     *
+     * @return void
+     */
+    public function testReorderedValidatorEmitsNothing(): void
+    {
+        $desired = new CollectionSchema('mig_articles');
+        $desired->setValidator(new Validator([
+            '$jsonSchema' => [
+                'bsonType' => 'object',
+                'properties' => [
+                    'title' => ['bsonType' => 'string'],
+                    'author_id' => ['bsonType' => 'objectId'],
+                ],
+                'additionalProperties' => true,
+            ],
+        ]));
+
+        $actual = new CollectionSchema('mig_articles');
+        $actual->setValidator(new Validator([
+            '$jsonSchema' => [
+                'additionalProperties' => true,
+                'properties' => [
+                    'author_id' => ['bsonType' => 'objectId'],
+                    'title' => ['bsonType' => 'string'],
+                ],
+                'bsonType' => 'object',
+            ],
+        ]));
+
+        $this->assertSame([], $this->diff->diff(['mig_articles' => $desired], ['mig_articles' => $actual]));
+    }
+
+    /**
      * Test a collection present in the database but not desired emits dropCollection.
      *
      * @return void

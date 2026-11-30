@@ -39,4 +39,17 @@ class BakeSimpleMigrationCommandTest extends CommandTestCase
         $this->assertStringContainsString('class BakeSimpleTest extends BaseMigration', $content);
         $this->assertStringContainsString('public function change(): void', $content);
     }
+
+    /**
+     * Test command naming.
+     *
+     * @return void
+     */
+    public function testNaming(): void
+    {
+        $command = new BakeSimpleMigrationCommand();
+
+        $this->assertSame('bake mongo_migration_simple', BakeSimpleMigrationCommand::defaultName());
+        $this->assertSame('mongo_migration_simple', $command->name());
+    }
 }

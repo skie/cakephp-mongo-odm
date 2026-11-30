@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\ODM\Association;
 
 use Crustum\Mongo\ODM\Association\EmbedOne;
+use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\ODM\Document;
 use Crustum\Mongo\Test\TestCase\ODM\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -45,6 +46,28 @@ class EmbedOneTest extends TestCase
         $this->assertInstanceOf(Address::class, $user->get('profile'));
         $this->assertSame('NYC', $user->get('profile')->get('city'));
         $this->assertSame($user, $user->get('profile')->getEmbeddedParent()['parent']);
+    }
+
+    /**
+     * Tests that the eager loader hydrates the embedded property in place.
+     *
+     * @return void
+     */
+    public function testEagerLoaderHydratesInPlace(): void
+    {
+        $association = new EmbedOne('Profile', new BaseCollection());
+        $loader = $association->eagerLoader([]);
+
+        $document = new Document(['profile' => ['city' => 'LA']]);
+        $missing = new Document(['profile' => null]);
+        $result = $loader([$document, $missing]);
+
+        $this->assertSame([$document, $missing], $result);
+        $profile = $document->get('profile');
+        $this->assertInstanceOf(Document::class, $profile);
+        $this->assertSame('LA', $profile->get('city'));
+        $this->assertFalse($document->isDirty('profile'));
+        $this->assertNull($missing->get('profile'));
     }
 
     /**

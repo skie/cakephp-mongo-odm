@@ -539,23 +539,35 @@ class BaseCollection implements RepositoryInterface, EventListenerInterface, Eve
      *
      * Unlike `getSchema()`, this describes the collection from the database
      * (validators, indexes) so rules such as `existsIn` can inspect nullable
-     * fields. When no connection is available or introspection fails, the
-     * schema is returned as-is. ODM extension: no direct cake analog.
+     * fields. When no connection is available or introspection fails, an empty
+     * schema is returned (never a recursive `getSchema()` call, which would
+     * loop forever on an undescribable collection). ODM extension: no direct
+     * cake analog.
      *
      * @return \Cake\Datasource\SchemaInterface
      */
     public function describeSchema(): SchemaInterface
     {
         $connection = $this->getConnection();
-        if (!$connection instanceof Connection) {
-            return $this->getSchema();
+        if ($connection instanceof Connection) {
+            try {
+                return $connection->getSchemaCollection()->describe($this->getCollection());
+            } catch (Throwable) {
+                // Fall through to the empty-schema fallback below.
+            }
         }
 
         try {
-            return $connection->getSchemaCollection()->describe($this->getCollection());
+            $name = $this->getCollection();
         } catch (Throwable) {
-            return $this->getSchema();
+            try {
+                $name = $this->getAlias();
+            } catch (Throwable) {
+                $name = '';
+            }
         }
+
+        return new CollectionSchema($name);
     }
 
     /**

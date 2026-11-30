@@ -140,4 +140,27 @@ class ConfigTest extends AbstractConfigTestCase
         ]);
         $this->assertFalse($config->isDryRun());
     }
+
+    /**
+     * Test getConnection reads the environment connection name.
+     *
+     * @return void
+     */
+    public function testGetConnection(): void
+    {
+        $this->assertFalse((new Config([]))->getConnection());
+        $config = new Config(['environment' => ['connection' => 'test_mongo']]);
+        $this->assertSame('test_mongo', $config->getConnection());
+    }
+
+    /**
+     * Test getMigrationPath accepts a plain folder name.
+     *
+     * @return void
+     */
+    public function testGetMigrationPathString(): void
+    {
+        $config = new Config(['paths' => ['migrations' => 'db/migrations']]);
+        $this->assertSame('db/migrations', $config->getMigrationPath());
+    }
 }

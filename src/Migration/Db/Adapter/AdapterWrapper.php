@@ -185,6 +185,78 @@ abstract class AdapterWrapper implements WrapperInterface
     /**
      * @inheritDoc
      */
+    public function getValidator(string $name): ?array
+    {
+        return $this->getAdapter()->getValidator($name);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function hasValidator(string $name): bool
+    {
+        return $this->getAdapter()->hasValidator($name);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getIndexes(string $name): array
+    {
+        return $this->getAdapter()->getIndexes($name);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function hasIndex(string $collection, string $index): bool
+    {
+        return $this->getAdapter()->hasIndex($collection, $index);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getSchemaTableName(): string
+    {
+        return $this->getAdapter()->getSchemaTableName();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function cleanupMissing(array $missingVersions): int
+    {
+        return $this->getAdapter()->cleanupMissing($missingVersions);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function renameField(string $collection, string $from, string $to): void
+    {
+        $this->getAdapter()->renameField($collection, $from, $to);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function createView(string $viewName, string $viewOn, array $pipeline, array $options = []): void
+    {
+        $this->getAdapter()->createView($viewName, $viewOn, $pipeline, $options);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function dropView(string $viewName): void
+    {
+        $this->getAdapter()->dropView($viewName);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function getVersions(): array
     {
         return $this->getAdapter()->getVersions();
