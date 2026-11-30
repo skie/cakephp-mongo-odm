@@ -185,7 +185,7 @@ class SelectQueryPaginateTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('You must specify at least 1 element per page.');
 
-        (new SelectQuery($this->connection, 'articles'))->paginate(0);
+        new SelectQuery($this->connection, 'articles')->paginate(0);
     }
 
     /**
@@ -198,7 +198,7 @@ class SelectQueryPaginateTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('You must specify at least 1 element per page.');
 
-        (new SelectQuery($this->connection, 'articles'))->paginate(-3);
+        new SelectQuery($this->connection, 'articles')->paginate(-3);
     }
 
     /**
@@ -211,7 +211,7 @@ class SelectQueryPaginateTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The page 0 does not exist.');
 
-        (new SelectQuery($this->connection, 'articles'))->paginate(10, 0);
+        new SelectQuery($this->connection, 'articles')->paginate(10, 0);
     }
 
     /**
@@ -224,7 +224,7 @@ class SelectQueryPaginateTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The page -2 does not exist.');
 
-        (new SelectQuery($this->connection, 'articles'))->paginate(10, -2);
+        new SelectQuery($this->connection, 'articles')->paginate(10, -2);
     }
 
     /**
@@ -239,7 +239,7 @@ class SelectQueryPaginateTest extends TestCase
             'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
         );
 
-        (new SelectQuery($this->connection, 'articles'))->limit(10)->paginate(10);
+        new SelectQuery($this->connection, 'articles')->limit(10)->paginate(10);
     }
 
     /**
@@ -254,7 +254,7 @@ class SelectQueryPaginateTest extends TestCase
             'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
         );
 
-        (new SelectQuery($this->connection, 'articles'))->skip(5)->paginate(10);
+        new SelectQuery($this->connection, 'articles')->skip(5)->paginate(10);
     }
 
     /**
@@ -269,7 +269,7 @@ class SelectQueryPaginateTest extends TestCase
             'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
         );
 
-        (new SelectQuery($this->connection, 'articles'))->offset(5)->paginate(10);
+        new SelectQuery($this->connection, 'articles')->offset(5)->paginate(10);
     }
 
     /**
@@ -284,7 +284,7 @@ class SelectQueryPaginateTest extends TestCase
             'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
         );
 
-        (new SelectQuery($this->connection, 'articles'))
+        new SelectQuery($this->connection, 'articles')
             ->pipeline([['$skip' => 5]])
             ->paginate(10);
     }
@@ -301,7 +301,7 @@ class SelectQueryPaginateTest extends TestCase
             'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
         );
 
-        (new SelectQuery($this->connection, 'articles'))
+        new SelectQuery($this->connection, 'articles')
             ->pipeline([['$limit' => 5]])
             ->paginate(10);
     }
@@ -318,7 +318,7 @@ class SelectQueryPaginateTest extends TestCase
             'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
         );
 
-        (new SelectQuery($this->connection, 'articles'))
+        new SelectQuery($this->connection, 'articles')
             ->pipeline([['$count' => 'total']])
             ->paginate(10);
     }
@@ -333,7 +333,7 @@ class SelectQueryPaginateTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('A Paging stage has already been added.');
 
-        (new SelectQuery($this->connection, 'articles'))->paginate(10)->paginate(5, 2);
+        new SelectQuery($this->connection, 'articles')->paginate(10)->paginate(5, 2);
     }
 
     /**
@@ -348,7 +348,7 @@ class SelectQueryPaginateTest extends TestCase
             'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
         );
 
-        (new SelectQuery($this->connection, 'articles'))->page(2)->paginate(10);
+        new SelectQuery($this->connection, 'articles')->page(2)->paginate(10);
     }
 
     /**
@@ -363,7 +363,7 @@ class SelectQueryPaginateTest extends TestCase
             'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
         );
 
-        (new SelectQuery($this->connection, 'articles'))->skip(5)->paginate(0);
+        new SelectQuery($this->connection, 'articles')->skip(5)->paginate(0);
     }
 
     /**
@@ -433,7 +433,7 @@ class SelectQueryPaginateTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Pages must start at 1.');
 
-        (new SelectQuery($this->connection, 'articles'))->page(0);
+        new SelectQuery($this->connection, 'articles')->page(0);
     }
 
     /**
@@ -448,7 +448,7 @@ class SelectQueryPaginateTest extends TestCase
             'A Paging stage cannot be added if a Skip, Limit, or Count stage is already in the pipeline.',
         );
 
-        (new SelectQuery($this->connection, 'articles'))->page(2)->paginate(10);
+        new SelectQuery($this->connection, 'articles')->page(2)->paginate(10);
     }
 
     /**

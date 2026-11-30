@@ -406,7 +406,7 @@ class SelectQueryParityTest extends TestCase
      */
     public function testWindowObject(): void
     {
-        $window = (new Window())
+        $window = new Window()
             ->partitionBy('$department')
             ->sortBy(['date' => 1])
             ->output('cumulative', ['$sum' => '$price']);

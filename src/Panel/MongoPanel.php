@@ -288,7 +288,7 @@ class MongoPanel implements EventListenerInterface
      */
     protected static function deepExport(array $command): array
     {
-        return (new RedactionService())->maskSensitive($command);
+        return new RedactionService()->maskSensitive($command);
     }
 
     /**
@@ -437,7 +437,7 @@ class MongoPanel implements EventListenerInterface
             }
 
             try {
-                return (int)(new DateTimeImmutable($value))->format('Uv');
+                return (int)new DateTimeImmutable($value)->format('Uv');
             } catch (Throwable) {
                 return null;
             }

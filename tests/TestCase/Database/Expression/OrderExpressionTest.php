@@ -103,10 +103,10 @@ class OrderExpressionTest extends TestCase
      */
     public function testClauseDirections(): void
     {
-        $this->assertSame(['title' => 1], (new OrderClauseExpression('title', 'asc'))->getConditions());
-        $this->assertSame(['title' => -1], (new OrderClauseExpression('title', 'DESC'))->getConditions());
-        $this->assertSame(['title' => 1], (new OrderClauseExpression('title', 1))->getConditions());
-        $this->assertSame(['title' => -1], (new OrderClauseExpression('title', -1))->getConditions());
+        $this->assertSame(['title' => 1], new OrderClauseExpression('title', 'asc')->getConditions());
+        $this->assertSame(['title' => -1], new OrderClauseExpression('title', 'DESC')->getConditions());
+        $this->assertSame(['title' => 1], new OrderClauseExpression('title', 1)->getConditions());
+        $this->assertSame(['title' => -1], new OrderClauseExpression('title', -1)->getConditions());
     }
 
     /**

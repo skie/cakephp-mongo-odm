@@ -59,7 +59,7 @@ class MongoPlugin extends BasePlugin
             $view->Form->addContextProvider('mongo', function ($request, array $data) {
                 $first = null;
                 if (is_iterable($data['entity'] ?? null)) {
-                    $first = (new Collection($data['entity']))->first();
+                    $first = new Collection($data['entity'])->first();
                 }
 
                 if (($data['entity'] ?? null) instanceof Document || $first instanceof Document) {

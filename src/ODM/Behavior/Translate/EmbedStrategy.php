@@ -415,7 +415,7 @@ class EmbedStrategy implements TranslateStrategyInterface
         }
 
         if ($filter) {
-            $query->where((new QueryExpression())->exists($config['embedField'] . '.' . $locale));
+            $query->where(new QueryExpression()->exists($config['embedField'] . '.' . $locale));
         }
     }
 

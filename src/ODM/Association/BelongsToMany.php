@@ -1489,7 +1489,7 @@ class BelongsToMany extends Association
         }
 
         /** @var array<string, mixed> $parsedMatch */
-        $parsedMatch = (new QueryBuilder())->parse($match);
+        $parsedMatch = new QueryBuilder()->parse($match);
         $builder->match($parsedMatch);
 
         $query->pipeline($builder->getPipeline());
@@ -1727,10 +1727,10 @@ class BelongsToMany extends Association
             'sort' => $this->getSort(),
         ];
         if ($this->getStrategy() === self::STRATEGY_LOOKUP) {
-            return (new LookupLoader(['association' => $this]))->buildEagerLoader($options + $loaderOptions);
+            return new LookupLoader(['association' => $this])->buildEagerLoader($options + $loaderOptions);
         }
 
-        return (new SelectLoader($loaderOptions))->buildEagerLoader($options);
+        return new SelectLoader($loaderOptions)->buildEagerLoader($options);
     }
 
     /**

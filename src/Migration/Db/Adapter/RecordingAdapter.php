@@ -188,7 +188,7 @@ class RecordingAdapter extends AdapterWrapper
      */
     public function executeInvertedCommands(): void
     {
-        (new Plan($this->getInvertedCommands()))->execute($this->getAdapter());
+        new Plan($this->getInvertedCommands())->execute($this->getAdapter());
     }
 
     /**

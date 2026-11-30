@@ -13,6 +13,7 @@ use Cake\Core\Plugin;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Migration\Manager;
 use Crustum\Mongo\Migration\Migration\ManagerFactory;
+use Crustum\Mongo\Migration\MigrationInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -126,13 +127,7 @@ class PendingMigrationsMiddleware implements MiddlewareInterface
         $source = $this->getConfig('source');
         $manager = $this->getManager(is_string($source) ? $source : ConfigInterface::DEFAULT_MIGRATION_FOLDER);
 
-        foreach ($manager->getMigrations() as $migration) {
-            if (!$manager->isMigrated($migration->getVersion())) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($manager->getMigrations(), fn(MigrationInterface $migration): bool => $manager->isMigrated($migration->getVersion()));
     }
 
     /**
@@ -150,13 +145,7 @@ class PendingMigrationsMiddleware implements MiddlewareInterface
 
         $manager = $this->getManager(ConfigInterface::DEFAULT_MIGRATION_FOLDER, $plugin);
 
-        foreach ($manager->getMigrations() as $migration) {
-            if (!$manager->isMigrated($migration->getVersion())) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($manager->getMigrations(), fn(MigrationInterface $migration): bool => $manager->isMigrated($migration->getVersion()));
     }
 
     /**

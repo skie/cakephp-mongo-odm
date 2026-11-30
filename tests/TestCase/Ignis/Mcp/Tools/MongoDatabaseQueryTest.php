@@ -531,7 +531,7 @@ class MongoDatabaseQueryTest extends TestCase
      */
     public function testToolNameDoesNotCollideWithIgnisBuiltins(): void
     {
-        $this->assertSame('mongo-database-query', (new MongoDatabaseQuery())->name());
+        $this->assertSame('mongo-database-query', new MongoDatabaseQuery()->name());
     }
 
     /**

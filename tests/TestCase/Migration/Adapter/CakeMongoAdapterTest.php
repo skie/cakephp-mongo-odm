@@ -117,7 +117,7 @@ class CakeMongoAdapterTest extends TestCase
         $adapter = new CakeMongoAdapter($connection);
 
         $this->assertFalse($adapter->hasCollection('anything'));
-        $this->assertSame([], (new SchemaManager($connection))->listCollections());
+        $this->assertSame([], new SchemaManager($connection)->listCollections());
     }
 
     /**

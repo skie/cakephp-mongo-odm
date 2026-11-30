@@ -57,7 +57,7 @@ class PlanTest extends TestCase
         $intent->addAction(new DropIndex('mig_articles', 'author_id_1'));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
 
         $methods = array_column($fake->calls, 0);
         $this->assertNotContains('createIndex', $methods);
@@ -76,7 +76,7 @@ class PlanTest extends TestCase
         $intent->addAction(new AddIndex('mig_articles', 'author_id_1', ['author_id' => 1]));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
 
         $methods = array_column($fake->calls, 0);
         $this->assertNotContains('createIndex', $methods);
@@ -97,7 +97,7 @@ class PlanTest extends TestCase
         $intent->addAction(new DropCollection('mig_articles'));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
 
         $methods = array_column($fake->calls, 0);
         $this->assertSame(['dropCollection'], $methods);
@@ -116,7 +116,7 @@ class PlanTest extends TestCase
         $intent->addAction(new AddField('mig_articles', 'author_id', 'objectid'));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
 
         $validator = $fake->collections['mig_articles']['validator'];
         $this->assertSame('object', $validator['$jsonSchema']['bsonType']);
@@ -140,7 +140,7 @@ class PlanTest extends TestCase
 
         $fake = new FakeAdapter();
         $fake->createCollection('mig_articles');
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
 
         $methods = array_column($fake->calls, 0);
         $dropPos = array_search('dropIndex', $methods, true);
@@ -167,7 +167,7 @@ class PlanTest extends TestCase
         $intent->addAction(new AddIndex('mig_articles', 'email_1', ['email' => 1], ['unique' => true]));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
 
         $methods = array_column($fake->calls, 0);
         $this->assertNotContains('createIndex', $methods);
@@ -211,7 +211,7 @@ class PlanTest extends TestCase
         $intent->addAction(new AddField('mig_articles', 'name', 'string'));
         $intent->addAction(new AddIndex('mig_articles', 'name_1', ['name' => 1]));
 
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
 
         $validator = $fake->collections['mig_articles']['validator'];
         $this->assertSame('string', $validator['$jsonSchema']['properties']['name']['bsonType']);
@@ -230,7 +230,7 @@ class PlanTest extends TestCase
 
         $fake = new FakeAdapter();
         $fake->createCollection('mig_articles');
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
 
         $methods = array_column($fake->calls, 0);
         $this->assertContains('setValidator', $methods);
@@ -264,7 +264,7 @@ class PlanTest extends TestCase
 
         $fake = new FakeAdapter();
         $fake->createCollection('mig_articles');
-        (new Plan($intent))->executeInverse($fake);
+        new Plan($intent)->executeInverse($fake);
 
         $this->assertSame($previous, $fake->collections['mig_articles']['validator']);
         $this->assertSame(
@@ -287,7 +287,7 @@ class PlanTest extends TestCase
         $fake = new FakeAdapter();
 
         $this->expectException(IrreversibleMigrationException::class);
-        (new Plan($intent))->executeInverse($fake);
+        new Plan($intent)->executeInverse($fake);
     }
 
     /**
@@ -303,7 +303,7 @@ class PlanTest extends TestCase
         $fake = new FakeAdapter();
 
         $this->expectException(IrreversibleMigrationException::class);
-        (new Plan($intent))->executeInverse($fake);
+        new Plan($intent)->executeInverse($fake);
     }
 
     /**
@@ -319,7 +319,7 @@ class PlanTest extends TestCase
         $fake = new FakeAdapter();
 
         $this->expectException(IrreversibleMigrationException::class);
-        (new Plan($intent))->executeInverse($fake);
+        new Plan($intent)->executeInverse($fake);
     }
 
     /**
@@ -340,7 +340,7 @@ class PlanTest extends TestCase
         $intent->addAction(new DropCollection('mig_articles', $snapshot));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->executeInverse($fake);
+        new Plan($intent)->executeInverse($fake);
 
         $this->assertArrayHasKey('mig_articles', $fake->collections);
         $this->assertSame($snapshot['validator'], $fake->collections['mig_articles']['validator']);
@@ -364,7 +364,7 @@ class PlanTest extends TestCase
         $intent->addAction(new AddField('mig_articles', 'name', 'string'));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
 
         $this->assertSame($validator, $fake->collections['mig_articles']['validator']);
     }
@@ -383,7 +383,7 @@ class PlanTest extends TestCase
         $intent->addAction(new DropCollection('mig_articles'));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->executeInverse($fake);
+        new Plan($intent)->executeInverse($fake);
 
         $this->assertArrayHasKey('mig_articles', $fake->collections);
         $this->assertNull($fake->collections['mig_articles']['validator']);
@@ -401,10 +401,10 @@ class PlanTest extends TestCase
         $intent->addAction(new AddIndex('mig_articles', 'email_1', ['email' => 1]));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
         $this->assertArrayHasKey('mig_articles', $fake->collections);
 
-        (new Plan($intent))->executeInverse($fake);
+        new Plan($intent)->executeInverse($fake);
 
         $this->assertArrayNotHasKey('mig_articles', $fake->collections);
     }
@@ -425,7 +425,7 @@ class PlanTest extends TestCase
         )));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->execute($fake);
+        new Plan($intent)->execute($fake);
 
         $methods = array_column($fake->calls, 0);
         $this->assertContains('createView', $methods);
@@ -452,7 +452,7 @@ class PlanTest extends TestCase
 
         $fake = new FakeAdapter();
         $fake->createView('mig_published', 'mig_articles', [['$match' => ['published' => true]]]);
-        (new Plan($intent))->executeInverse($fake);
+        new Plan($intent)->executeInverse($fake);
 
         $this->assertArrayNotHasKey('mig_published', $fake->collections);
     }
@@ -472,7 +472,7 @@ class PlanTest extends TestCase
         ));
 
         $fake = new FakeAdapter();
-        (new Plan($intent))->executeInverse($fake);
+        new Plan($intent)->executeInverse($fake);
 
         $this->assertArrayHasKey('mig_published', $fake->collections);
         $this->assertSame('mig_articles', $fake->collections['mig_published']['viewOn']);
@@ -492,6 +492,6 @@ class PlanTest extends TestCase
         $fake = new FakeAdapter();
 
         $this->expectException(IrreversibleMigrationException::class);
-        (new Plan($intent))->executeInverse($fake);
+        new Plan($intent)->executeInverse($fake);
     }
 }

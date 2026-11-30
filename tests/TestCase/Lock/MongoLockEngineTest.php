@@ -418,7 +418,7 @@ class MongoLockEngineTest extends TestCase
     public function testInvalidLotteryThrows(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        (new MongoLockEngine())->init(['connection' => 'test_mongo', 'lottery' => [5, 2]]);
+        new MongoLockEngine()->init(['connection' => 'test_mongo', 'lottery' => [5, 2]]);
     }
 
     /**

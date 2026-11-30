@@ -93,7 +93,7 @@ class TupleInExpression extends AbstractExpression
                 static fn(array $tuple): mixed => $tuple[0],
                 $this->tuples,
             );
-            $this->conditions = (new InExpression($this->fields[0], $values))->getConditions();
+            $this->conditions = new InExpression($this->fields[0], $values)->getConditions();
 
             return $this->conditions;
         }

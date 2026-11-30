@@ -26,7 +26,7 @@ class DocumentContextTest extends TestCase
     {
         parent::setUp();
 
-        (new MongoPlugin())->bootstrap($this->createStub(PluginApplicationInterface::class));
+        new MongoPlugin()->bootstrap($this->createStub(PluginApplicationInterface::class));
     }
 
     protected function context(array $context): DocumentContext

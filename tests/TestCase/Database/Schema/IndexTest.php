@@ -177,7 +177,7 @@ class IndexTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('"bogus" is not a valid index option.');
 
-        (new Index('a', ['title' => 1]))->setAttributes(['bogus' => true]);
+        new Index('a', ['title' => 1])->setAttributes(['bogus' => true]);
     }
 
     /**

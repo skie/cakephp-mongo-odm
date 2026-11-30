@@ -175,7 +175,7 @@ class MongoCacheEngineTest extends TestCase
     public function testInvalidLotteryThrows(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        (new MongoCacheEngine())->init(['connection' => 'test_mongo', 'lottery' => [5, 2]]);
+        new MongoCacheEngine()->init(['connection' => 'test_mongo', 'lottery' => [5, 2]]);
     }
 
     /**

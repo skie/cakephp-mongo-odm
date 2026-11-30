@@ -11,7 +11,7 @@ use InvalidArgumentException;
  * Covers `db.createCollection(viewName, {viewOn, pipeline})`. The upstream
  * `materialized` flag (Postgres-only) has no Mongo analog and is omitted.
  */
-final class ViewDefinition
+final readonly class ViewDefinition
 {
     /**
      * Constructor.
@@ -22,10 +22,10 @@ final class ViewDefinition
      * @param array<string, mixed> $options View options (collation, …)
      */
     public function __construct(
-        public readonly string $viewName,
-        public readonly string $viewOn,
-        public readonly array $pipeline,
-        public readonly array $options = [],
+        public string $viewName,
+        public string $viewOn,
+        public array $pipeline,
+        public array $options = [],
     ) {
         if ($viewName === '') {
             throw new InvalidArgumentException('View definition requires a non-empty view name.');

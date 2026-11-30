@@ -72,7 +72,7 @@ class MongoExplainControllerTest extends TestCase
      */
     protected function controller(array $post = [], string $method = 'POST'): MongoExplainController
     {
-        $request = (new ServerRequest(['environment' => ['REQUEST_METHOD' => $method]]))
+        $request = new ServerRequest(['environment' => ['REQUEST_METHOD' => $method]])
             ->withParsedBody($post);
 
         return new MongoExplainController($request);

@@ -12,14 +12,14 @@ use InvalidArgumentException;
  * Only Mongo-meaningful options are accepted; unknown option keys and unknown
  * types throw instead of silently defaulting (see plan doc 82, M1).
  */
-final class FieldDefinition
+final readonly class FieldDefinition
 {
     /**
      * Option keys accepted by `fromOptions()`.
      *
      * @var list<string>
      */
-    private const ALLOWED_OPTIONS = [
+    private const array ALLOWED_OPTIONS = [
         'null',
         'default',
         'items',
@@ -43,7 +43,7 @@ final class FieldDefinition
      *
      * @var list<string>
      */
-    private const ALLOWED_TYPES = [
+    private const array ALLOWED_TYPES = [
         'string',
         'char',
         'text',
@@ -105,16 +105,16 @@ final class FieldDefinition
      * @param array<int>|int|null $length Length or precision/scale pair, if any
      */
     public function __construct(
-        public readonly string $name,
-        public readonly string $type,
-        public readonly bool $nullable = false,
-        public readonly mixed $default = null,
-        public readonly ?array $items = null,
-        public readonly ?array $properties = null,
-        public readonly ?array $enum = null,
-        public readonly ?string $description = null,
-        public readonly bool $required = false,
-        public readonly int|array|null $length = null,
+        public string $name,
+        public string $type,
+        public bool $nullable = false,
+        public mixed $default = null,
+        public ?array $items = null,
+        public ?array $properties = null,
+        public ?array $enum = null,
+        public ?string $description = null,
+        public bool $required = false,
+        public int|array|null $length = null,
     ) {
     }
 

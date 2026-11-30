@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\PHPStan\Type;
 
 use Crustum\Mongo\ODM\Query\SelectQuery;
+use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\String_;
@@ -114,13 +115,6 @@ class SelectQueryFindListReturnTypeExtension implements DynamicMethodReturnTypeE
     {
         $args = $methodCall->getArgs();
 
-        foreach ($args as $arg) {
-            // Check for named argument: groupField: 'something'
-            if ($arg->name instanceof Identifier && $arg->name->name === 'groupField') {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($args, fn(Arg $arg): bool => $arg->name instanceof Identifier && $arg->name->name === 'groupField');
     }
 }

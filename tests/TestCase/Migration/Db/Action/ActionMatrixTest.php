@@ -267,16 +267,16 @@ class ActionMatrixTest extends TestCase
         ];
 
         $forward = [
-            'createCollection' => (new CreateCollection('c'))->getName(),
-            'dropCollection' => (new DropCollection('c'))->getName(),
-            'renameCollection' => (new RenameCollection('a', 'b'))->getName(),
-            'addField' => (new AddField('c', 'f', 'string'))->getName(),
-            'removeField' => (new RemoveField('c', 'f'))->getName(),
-            'changeField' => (new ChangeField('c', 'f', 'string'))->getName(),
-            'renameField' => (new RenameField('c', 'a', 'b'))->getName(),
-            'addIndex' => (new AddIndex('c', 'n', ['f' => 1]))->getName(),
-            'dropIndex' => (new DropIndex('c', 'n'))->getName(),
-            'setValidator' => (new SetValidator('c', null))->getName(),
+            'createCollection' => new CreateCollection('c')->getName(),
+            'dropCollection' => new DropCollection('c')->getName(),
+            'renameCollection' => new RenameCollection('a', 'b')->getName(),
+            'addField' => new AddField('c', 'f', 'string')->getName(),
+            'removeField' => new RemoveField('c', 'f')->getName(),
+            'changeField' => new ChangeField('c', 'f', 'string')->getName(),
+            'renameField' => new RenameField('c', 'a', 'b')->getName(),
+            'addIndex' => new AddIndex('c', 'n', ['f' => 1])->getName(),
+            'dropIndex' => new DropIndex('c', 'n')->getName(),
+            'setValidator' => new SetValidator('c', null)->getName(),
         ];
 
         foreach ($matrix as [$from, $to]) {

@@ -12,7 +12,7 @@ use InvalidArgumentException;
  * Only the name guard and options bag are ported; SQL-only slots (partition)
  * are intentionally omitted.
  */
-final class CollectionMetadata
+final readonly class CollectionMetadata
 {
     /**
      * Constructor.
@@ -22,8 +22,8 @@ final class CollectionMetadata
      * @throws \InvalidArgumentException On empty collection name
      */
     public function __construct(
-        public readonly string $name,
-        public readonly array $options = [],
+        public string $name,
+        public array $options = [],
     ) {
         if ($name === '') {
             throw new InvalidArgumentException('Collection metadata requires a non-empty collection name.');

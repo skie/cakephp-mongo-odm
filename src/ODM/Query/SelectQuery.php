@@ -334,7 +334,7 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
      */
     public function selectSlice(string $field, int $limit, int $skip = 0): static
     {
-        $spec = (new QueryBuilder())->sliceProjection($field, $skip, $limit)->getConditions();
+        $spec = new QueryBuilder()->sliceProjection($field, $skip, $limit)->getConditions();
         $this->select($spec + ['_id' => 1]);
 
         return $this->readOnly();
@@ -354,7 +354,7 @@ class SelectQuery extends DatabaseSelectQuery implements JsonSerializable, Query
      */
     public function selectElemMatch(string $field, array $conditions): static
     {
-        $spec = (new QueryBuilder())->elemMatch($field, $conditions)->getConditions();
+        $spec = new QueryBuilder()->elemMatch($field, $conditions)->getConditions();
         $this->select($spec + ['_id' => 1]);
 
         return $this->readOnly();

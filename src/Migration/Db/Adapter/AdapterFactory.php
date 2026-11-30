@@ -49,7 +49,7 @@ class AdapterFactory
     {
         if (!static::$instance instanceof AdapterFactory) {
             $factory = new static();
-            $factory->registerAdapter('mongo', static fn(array $options): AdapterInterface => (new ManagerFactory([]))->createAdapter($options));
+            $factory->registerAdapter('mongo', static fn(array $options): AdapterInterface => new ManagerFactory([])->createAdapter($options));
             $factory->registerWrapper('record', RecordingAdapter::class);
             $factory->registerWrapper('timed', TimedOutputAdapter::class);
             static::$instance = $factory;

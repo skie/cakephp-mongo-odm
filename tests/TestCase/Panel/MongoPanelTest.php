@@ -184,7 +184,7 @@ class MongoPanelTest extends TestCase
             'took' => 1,
         ]);
 
-        $data = (new MongoPanel())->data();
+        $data = new MongoPanel()->data();
 
         $this->assertSame([], MongoPanel::recorded());
         $this->assertSame(['count' => 1, 'attention' => 0], $data['summary']);

@@ -158,7 +158,7 @@ class PipelineValidationTest extends TestCase
     {
         $builder = new AggregationBuilder();
         $pipeline = new Pipeline();
-        $pipeline->addStage((new BucketAuto($builder, '$x', 2))->granularity('ABC'));
+        $pipeline->addStage(new BucketAuto($builder, '$x', 2)->granularity('ABC'));
 
         $this->assertStringContainsString(
             'Stage #0 ($bucketAuto): Invalid $bucketAuto stage value. ' .
@@ -175,7 +175,7 @@ class PipelineValidationTest extends TestCase
     public function testCollStatsPositive(): void
     {
         $builder = new AggregationBuilder();
-        $stage = (new CollStats($builder))
+        $stage = new CollStats($builder)
             ->latencyStats(['histograms' => true])
             ->storageStats(['scale' => 10])
             ->showCount(true)
@@ -393,7 +393,7 @@ class PipelineValidationTest extends TestCase
     public function testLookupMissingForeignField(): void
     {
         $builder = new AggregationBuilder();
-        $stage = (new Lookup($builder, 'u'))->alias('t')->localField('n');
+        $stage = new Lookup($builder, 'u')->alias('t')->localField('n');
         $pipeline = new Pipeline();
         $pipeline->addStage($stage);
 
@@ -412,7 +412,7 @@ class PipelineValidationTest extends TestCase
     public function testLookupMissingLocalField(): void
     {
         $builder = new AggregationBuilder();
-        $stage = (new Lookup($builder, 'u'))->alias('t')->foreignField('n');
+        $stage = new Lookup($builder, 'u')->alias('t')->foreignField('n');
         $pipeline = new Pipeline();
         $pipeline->addStage($stage);
 
@@ -431,8 +431,8 @@ class PipelineValidationTest extends TestCase
     public function testLookupPositives(): void
     {
         $builder = new AggregationBuilder();
-        $simple = (new Lookup($builder, 'u'))->alias('t');
-        $full = (new Lookup($builder, 'u'))->alias('t')->localField('n')->foreignField('n');
+        $simple = new Lookup($builder, 'u')->alias('t');
+        $full = new Lookup($builder, 'u')->alias('t')->localField('n')->foreignField('n');
 
         $pipeline = new Pipeline();
         $pipeline->addStage($simple);
@@ -656,7 +656,7 @@ class PipelineValidationTest extends TestCase
      */
     public function testEmptyPipelineCompilesToEmptyList(): void
     {
-        $this->assertSame([], (new Pipeline())->compile());
+        $this->assertSame([], new Pipeline()->compile());
     }
 
     /**

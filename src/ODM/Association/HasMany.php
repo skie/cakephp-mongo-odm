@@ -574,7 +574,7 @@ class HasMany extends Association
             'conditions' => $this->getConditions(),
         ];
 
-        return (new SelectLoader($loaderOptions))->buildEagerLoader($options);
+        return new SelectLoader($loaderOptions)->buildEagerLoader($options);
     }
 
     /**
@@ -680,6 +680,6 @@ class HasMany extends Association
     #[Override]
     public function cascadeDelete(EntityInterface $document, array $options = []): bool
     {
-        return (new DependentDeleteHelper())->cascadeDelete($this, $document, $options);
+        return new DependentDeleteHelper()->cascadeDelete($this, $document, $options);
     }
 }

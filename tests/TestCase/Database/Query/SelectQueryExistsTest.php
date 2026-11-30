@@ -35,9 +35,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testWhereExistsCompilesLookupTriple(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $this->assertQueryType('aggregate', $compiled);
@@ -63,9 +63,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testWhereNotExistsUsesEqEmpty(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereNotExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereNotExists($sub);
 
         $compiled = $query->compile();
         $this->assertPipeline(
@@ -90,22 +90,22 @@ class SelectQueryExistsTest extends TestCase
 
     public function testEqualFieldsSpellingMatchesArraySpelling(): void
     {
-        $arraySub = (new SelectQuery($this->connection, 'orders'))
+        $arraySub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')]);
-        $fluentSub = (new SelectQuery($this->connection, 'orders'))
+        $fluentSub = new SelectQuery($this->connection, 'orders')
             ->where(fn($exp) => $exp->equalFields('author_id', outerRef('_id')));
 
-        $arrayCompiled = (new SelectQuery($this->connection, 'authors'))->whereExists($arraySub)->compile();
-        $fluentCompiled = (new SelectQuery($this->connection, 'authors'))->whereExists($fluentSub)->compile();
+        $arrayCompiled = new SelectQuery($this->connection, 'authors')->whereExists($arraySub)->compile();
+        $fluentCompiled = new SelectQuery($this->connection, 'authors')->whereExists($fluentSub)->compile();
 
         $this->assertSame($arrayCompiled['pipeline'], $fluentCompiled['pipeline']);
     }
 
     public function testCompoundKeysAnded(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['shop' => outerRef('shop'), 'sku' => outerRef('sku')]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -127,9 +127,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testOperatorCorrelation(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['stock >' => outerRef('min_stock')]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -142,10 +142,10 @@ class SelectQueryExistsTest extends TestCase
 
     public function testPlainConditionsBecomeLeadingMatch(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['status' => 'active'])
             ->where(['author_id' => outerRef('_id')]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -156,9 +156,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testOrNestedMarkerCompiles(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['OR' => [['author_id' => outerRef('_id')], ['status' => 'active']]]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -171,11 +171,11 @@ class SelectQueryExistsTest extends TestCase
 
     public function testChainedExistsUseUniqueAliases(): void
     {
-        $first = (new SelectQuery($this->connection, 'orders'))
+        $first = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')]);
-        $second = (new SelectQuery($this->connection, 'audits'))
+        $second = new SelectQuery($this->connection, 'audits')
             ->where(['author_id' => outerRef('_id')]);
-        $query = (new SelectQuery($this->connection, 'authors'))
+        $query = new SelectQuery($this->connection, 'authors')
             ->whereExists($first)
             ->whereNotExists($second);
 
@@ -190,9 +190,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testWhereInQueryAcceptsSingleEquality(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereInQuery($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereInQuery($sub);
 
         $compiled = $query->compile();
         $this->assertSame('__exists_0', $compiled['pipeline'][0]['$lookup']['as']);
@@ -201,7 +201,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testWhereInQueryRejectsExtraConditions(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['status' => 'active'])
             ->where(['author_id' => outerRef('_id')]);
         $query = new SelectQuery($this->connection, 'authors');
@@ -213,7 +213,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testWhereInQueryRejectsCompoundCorrelation(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['shop' => outerRef('shop'), 'sku' => outerRef('sku')]);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -224,7 +224,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testZeroMarkersThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['status' => 'active']);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -235,7 +235,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testInnerLimitThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')])
             ->limit(1);
         $query = new SelectQuery($this->connection, 'authors');
@@ -247,7 +247,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testInnerSortThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')])
             ->orderBy(['created' => 'DESC']);
         $query = new SelectQuery($this->connection, 'authors');
@@ -259,7 +259,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testInnerProjectionThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->select(['author_id'])
             ->where(['author_id' => outerRef('_id')]);
         $query = new SelectQuery($this->connection, 'authors');
@@ -271,7 +271,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testInnerPipelineThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')])
             ->pipeline([['$project' => ['author_id' => 1]]]);
         $query = new SelectQuery($this->connection, 'authors');
@@ -283,9 +283,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testNestedSemiJoinThrows(): void
     {
-        $inner = (new SelectQuery($this->connection, 'audits'))
+        $inner = new SelectQuery($this->connection, 'audits')
             ->where(['author_id' => outerRef('_id')]);
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')])
             ->whereExists($inner);
         $query = new SelectQuery($this->connection, 'authors');
@@ -297,12 +297,12 @@ class SelectQueryExistsTest extends TestCase
 
     public function testJoinPrefixIsSplicedIntoInnerPipeline(): void
     {
-        $sub = (new SelectQuery($this->connection, 'tags'))
+        $sub = new SelectQuery($this->connection, 'tags')
             ->join(['jt' => 'authors_tags'], fn($q) => $q->where(
                 fn($exp) => $exp->equalFields('tags._id', 'jt.tag_id'),
             ))
             ->where(['jt.author_id' => outerRef('_id')]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -336,7 +336,7 @@ class SelectQueryExistsTest extends TestCase
         // runs inside the outer aggregate, so it requires the same
         // connection, not merely the same database name.
         $other = new Connection($this->connection->config());
-        $sub = (new SelectQuery($other, 'orders'))
+        $sub = new SelectQuery($other, 'orders')
             ->where(['author_id' => outerRef('_id')]);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -347,7 +347,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testSelectQueryAsWhereValueThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['status' => 'active']);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -358,7 +358,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testStandaloneSubqueryCompileThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')]);
 
         $this->expectException(InvalidArgumentException::class);
@@ -384,9 +384,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testPaginateKeepsSemiJoinInsideFacetBranches(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')]);
-        $query = (new SelectQuery($this->connection, 'authors'))
+        $query = new SelectQuery($this->connection, 'authors')
             ->whereExists($sub)
             ->paginate(2);
 
@@ -406,9 +406,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testWhereNotInQueryCompilesEqEmpty(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereNotInQuery($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereNotInQuery($sub);
 
         $compiled = $query->compile();
         $this->assertSame('__exists_0', $compiled['pipeline'][0]['$lookup']['as']);
@@ -418,7 +418,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testWhereNotInQueryRejectsExtraConditions(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['status' => 'active'])
             ->where(['author_id' => outerRef('_id')]);
         $query = new SelectQuery($this->connection, 'authors');
@@ -430,7 +430,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testWhereNotInQueryRejectsCompoundCorrelation(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['shop' => outerRef('shop'), 'sku' => outerRef('sku')]);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -441,7 +441,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testWhereNotInQueryRejectsNonEqualityOperator(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['stock >' => outerRef('min_stock')]);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -452,7 +452,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testEmptyCollectionThrows(): void
     {
-        $sub = (new SelectQuery($this->connection))
+        $sub = new SelectQuery($this->connection)
             ->where(['author_id' => outerRef('_id')]);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -463,7 +463,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testInnerSkipThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')])
             ->skip(5);
         $query = new SelectQuery($this->connection, 'authors');
@@ -475,7 +475,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testInnerGroupThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')])
             ->groupBy(['author_id']);
         $query = new SelectQuery($this->connection, 'authors');
@@ -487,7 +487,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testInnerHavingThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')])
             ->groupBy(['author_id'])
             ->having(['author_id' => 'x']);
@@ -500,7 +500,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testInnerDistinctThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => outerRef('_id')])
             ->distinct(['author_id']);
         $query = new SelectQuery($this->connection, 'authors');
@@ -512,9 +512,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testAndSingleCorrelationFlattens(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['AND' => [['author_id' => outerRef('_id')]]]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -527,9 +527,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testNorMixedCompiles(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['$nor' => [['author_id' => outerRef('_id')], ['status' => 'active']]]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -539,9 +539,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testAllCorrelatedOrBranchesDropGroup(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['OR' => [['author_id' => outerRef('_id')], ['shop' => outerRef('shop')]]]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -564,9 +564,9 @@ class SelectQueryExistsTest extends TestCase
     public function testOperatorVariantsCompile(): void
     {
         foreach (['>' => '$gt', '>=' => '$gte', '<' => '$lt', '<=' => '$lte', '!=' => '$ne'] as $suffix => $operator) {
-            $sub = (new SelectQuery($this->connection, 'orders'))
+            $sub = new SelectQuery($this->connection, 'orders')
                 ->where(["stock {$suffix}" => outerRef('min_stock')]);
-            $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+            $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
             $compiled = $query->compile();
             $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -580,9 +580,9 @@ class SelectQueryExistsTest extends TestCase
 
     public function testOperatorMapMixedCorrelatedAndPlain(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['stock' => ['$gt' => outerRef('min_stock'), '$lt' => 100]]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -595,7 +595,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testInvalidOperatorThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => ['$in' => outerRef('_id')]]);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -606,7 +606,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testNestedOuterRefInOperatorMapThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['stock' => ['$gt' => ['nested' => outerRef('min_stock')]]]);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -617,7 +617,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testNonOperatorMapWithOuterRefThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['author_id' => ['alias' => outerRef('_id')]]);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -631,7 +631,7 @@ class SelectQueryExistsTest extends TestCase
         // `parse()` passes `$`-keyed groups with non-array values through
         // verbatim, so the shape guard in `splitCorrelatedFilter()` fires
         // through the public `where()` + `whereExists()` path.
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['$or' => 'not-an-array']);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -642,7 +642,7 @@ class SelectQueryExistsTest extends TestCase
 
     public function testMalformedAndBranchThrows(): void
     {
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['$and' => ['not-an-array-branch']]);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -655,7 +655,7 @@ class SelectQueryExistsTest extends TestCase
     {
         // List-form conditions keep non-array values verbatim, so a bare
         // marker reaches the correlation splitter and is rejected loudly.
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where([outerRef('_id')]);
         $query = new SelectQuery($this->connection, 'authors');
 
@@ -668,9 +668,9 @@ class SelectQueryExistsTest extends TestCase
     {
         // List-form (numeric-key) plain values are kept as-is and land in
         // the leading `$match` of the `$lookup` pipeline.
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['active', 'author_id' => outerRef('_id')]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];
@@ -686,9 +686,9 @@ class SelectQueryExistsTest extends TestCase
     {
         // Both outers sanitize to the same `let` base (`a/b` → `a_b`,
         // colliding with `a_b`), so the second one gains a numeric suffix.
-        $sub = (new SelectQuery($this->connection, 'orders'))
+        $sub = new SelectQuery($this->connection, 'orders')
             ->where(['f1' => outerRef('a/b'), 'f2' => outerRef('a_b')]);
-        $query = (new SelectQuery($this->connection, 'authors'))->whereExists($sub);
+        $query = new SelectQuery($this->connection, 'authors')->whereExists($sub);
 
         $compiled = $query->compile();
         $lookup = $compiled['pipeline'][0]['$lookup'];

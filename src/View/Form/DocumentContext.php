@@ -302,7 +302,7 @@ class DocumentContext implements ContextInterface
         $collection = $this->getCollection($path, false);
         $primary = $collection instanceof MongoCollection ? (array)$collection->getPrimaryKey() : ['_id'];
 
-        return (new Collection($values))->extract($primary[0])->toArray();
+        return new Collection($values)->extract($primary[0])->toArray();
     }
 
     /**

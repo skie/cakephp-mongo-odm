@@ -423,12 +423,6 @@ class Plan
             return false;
         }
 
-        foreach (['unique', 'sparse'] as $flag) {
-            if ((bool)($create->getOptions()[$flag] ?? false) !== (bool)($drop->getOptions()[$flag] ?? false)) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all(['unique', 'sparse'], fn(string $flag): bool => (bool)($create->getOptions()[$flag] ?? false) === (bool)($drop->getOptions()[$flag] ?? false));
     }
 }

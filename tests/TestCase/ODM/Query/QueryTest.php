@@ -48,7 +48,7 @@ final class QueryTest extends TestCase
 
     public function testUnhydratedFactoryDisablesHydration(): void
     {
-        $query = (new QueryFactory())->unhydratedSelect($this->repository());
+        $query = new QueryFactory()->unhydratedSelect($this->repository());
 
         self::assertInstanceOf(UnhydratedSelectQuery::class, $query);
         self::assertFalse($query->isHydrationEnabled());
@@ -56,7 +56,7 @@ final class QueryTest extends TestCase
 
     public function testFinderAndQueryOptionsAreComposable(): void
     {
-        $query = (new QueryFactory())->select($this->repository());
+        $query = new QueryFactory()->select($this->repository());
         $query
             ->where(['active' => true])
             ->orderByDesc('created')
@@ -78,7 +78,7 @@ final class QueryTest extends TestCase
 
     public function testInsertConvertsDocumentsToArrays(): void
     {
-        $query = (new QueryFactory())->insert($this->repository());
+        $query = new QueryFactory()->insert($this->repository());
         $query->values(new Document(['name' => 'Ada']));
 
         self::assertSame('Ada', $query->getValues()[0]['name']);

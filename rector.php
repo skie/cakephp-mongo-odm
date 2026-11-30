@@ -82,4 +82,4 @@ return RectorConfig::configure()
         codingStyle: true,
         typeDeclarations: true,
     )
-    ->withPhpSets(php81: true);
+    ->withPhpSets(php84: true);

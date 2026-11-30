@@ -290,7 +290,7 @@ class AtlasSearchEngineIntegrationTest extends TestCase
         assert(self::$engine instanceof AtlasSearchEngine && self::$users instanceof ExploratorUsersTable);
 
         $results = self::$engine->search(
-            (new Builder(self::$users, 'filter'))->where('color', 'red'),
+            new Builder(self::$users, 'filter')->where('color', 'red'),
         );
 
         $ids = array_map(intval(...), array_column($results['results'], '_id'));
@@ -308,7 +308,7 @@ class AtlasSearchEngineIntegrationTest extends TestCase
         assert(self::$engine instanceof AtlasSearchEngine && self::$users instanceof ExploratorUsersTable);
 
         $results = self::$engine->search(
-            (new Builder(self::$users, 'filter'))->whereIn('color', ['blue']),
+            new Builder(self::$users, 'filter')->whereIn('color', ['blue']),
         );
 
         $ids = array_map(intval(...), array_column($results['results'], '_id'));
@@ -376,7 +376,7 @@ class AtlasSearchEngineIntegrationTest extends TestCase
         assert(self::$engine instanceof AtlasSearchEngine && self::$users instanceof ExploratorUsersTable);
 
         $results = self::$engine->search(
-            (new Builder(self::$users, 'atlas'))->orderBy('_score', 'desc'),
+            new Builder(self::$users, 'atlas')->orderBy('_score', 'desc'),
         );
 
         $ids = array_map(intval(...), array_column($results['results'], '_id'));

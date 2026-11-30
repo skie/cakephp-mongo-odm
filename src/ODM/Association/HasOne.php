@@ -132,10 +132,10 @@ class HasOne extends Association
             'conditions' => $this->getConditions(),
         ];
         if ($this->usesLookup($options)) {
-            return (new LookupLoader(['association' => $this]))->buildEagerLoader($options + $loaderOptions);
+            return new LookupLoader(['association' => $this])->buildEagerLoader($options + $loaderOptions);
         }
 
-        return (new SelectLoader($loaderOptions))->buildEagerLoader($options);
+        return new SelectLoader($loaderOptions)->buildEagerLoader($options);
     }
 
     /**
@@ -202,6 +202,6 @@ class HasOne extends Association
     #[Override]
     public function cascadeDelete(EntityInterface $document, array $options = []): bool
     {
-        return (new DependentDeleteHelper())->cascadeDelete($this, $document, $options);
+        return new DependentDeleteHelper()->cascadeDelete($this, $document, $options);
     }
 }

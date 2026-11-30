@@ -376,7 +376,7 @@ class QueryTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new SelectQuery())->from(['a' => 'x', 'b' => 'y']);
+        new SelectQuery()->from(['a' => 'x', 'b' => 'y']);
     }
 
     /**
@@ -388,7 +388,7 @@ class QueryTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new SelectQuery())->from([0 => 'x']);
+        new SelectQuery()->from([0 => 'x']);
     }
 
     /**
@@ -400,7 +400,7 @@ class QueryTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new SelectQuery())->from(['' => 'x']);
+        new SelectQuery()->from(['' => 'x']);
     }
 
     /**
@@ -412,7 +412,7 @@ class QueryTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new SelectQuery())->from(['a' => 123]);
+        new SelectQuery()->from(['a' => 123]);
     }
 
     /**
@@ -438,7 +438,7 @@ class QueryTest extends TestCase
         $this->expectException(CakeException::class);
         $this->expectExceptionMessage('Join requires a connection.');
 
-        (new SelectQuery())->join('profiles', static fn(SelectQuery $q): SelectQuery => $q);
+        new SelectQuery()->join('profiles', static fn(SelectQuery $q): SelectQuery => $q);
     }
 
     /**
@@ -696,7 +696,7 @@ class QueryTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new SelectQuery())->clause('nope');
+        new SelectQuery()->clause('nope');
     }
 
     /**

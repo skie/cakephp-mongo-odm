@@ -12,14 +12,14 @@ use InvalidArgumentException;
  * Carries the full key map plus options so `DropIndex` stays invertible;
  * unknown option keys throw instead of passing through silently.
  */
-final class IndexDefinition
+final readonly class IndexDefinition
 {
     /**
      * Option keys accepted by `fromSpec()`.
      *
      * @var list<string>
      */
-    private const ALLOWED_OPTIONS = [
+    private const array ALLOWED_OPTIONS = [
         'unique',
         'sparse',
         'expireAfterSeconds',
@@ -41,10 +41,10 @@ final class IndexDefinition
      * @param array<string, mixed> $options Index options
      */
     public function __construct(
-        public readonly string $collection,
-        public readonly string $name,
-        public readonly array $key,
-        public readonly array $options = [],
+        public string $collection,
+        public string $name,
+        public array $key,
+        public array $options = [],
     ) {
     }
 

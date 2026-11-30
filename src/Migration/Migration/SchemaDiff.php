@@ -165,13 +165,7 @@ class SchemaDiff
         $a = $desired->toArray();
         $b = $actual->toArray();
 
-        foreach (['key', 'type', 'unique', 'sparse', 'expireAfterSeconds', 'partialFilterExpression', 'collation'] as $field) {
-            if (($a[$field] ?? null) !== ($b[$field] ?? null)) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all(['key', 'type', 'unique', 'sparse', 'expireAfterSeconds', 'partialFilterExpression', 'collation'], fn(string $field): bool => !(($a[$field] ?? null) !== ($b[$field] ?? null)));
     }
 
     /**
