@@ -12,6 +12,7 @@ use Crustum\Mongo\Migration\BaseMigration;
 use Crustum\Mongo\Migration\Db\Adapter\CakeMongoAdapter;
 use Crustum\Mongo\Migration\MigrationInterface;
 use Crustum\Mongo\Test\TestCase\Migration\Stub\SeedLogSeed;
+use MongoDB\Collection;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -226,6 +227,75 @@ class CakeMongoAdapterTest extends TestCase
     }
 
     /**
+     * Test hasValidator, hasIndex, and getSchemaTableName reads.
+     *
+     * @return void
+     */
+    public function testIntrospectionReads(): void
+    {
+        $name = 'mig_col_introspect';
+        $this->created[] = $name;
+
+        $this->assertFalse($this->adapter->hasValidator($name));
+        $this->assertFalse($this->adapter->hasIndex($name, 'email_1'));
+
+        $this->adapter->createCollection($name);
+        $this->adapter->setValidator($name, ['$jsonSchema' => ['bsonType' => 'object']]);
+        $this->adapter->createIndex($name, ['email' => 1]);
+
+        $this->assertTrue($this->adapter->hasValidator($name));
+        $this->assertSame(
+            ['$jsonSchema' => ['bsonType' => 'object']],
+            $this->adapter->getValidator($name),
+        );
+        $this->assertTrue($this->adapter->hasIndex($name, 'email_1'));
+        $this->assertArrayHasKey('email_1', $this->adapter->getIndexes($name));
+        $this->assertSame(
+            CakeMongoAdapter::MIGRATION_COLLECTION,
+            $this->adapter->getSchemaTableName(),
+        );
+    }
+
+    /**
+     * Test cleanupMissing purges journal rows for deleted versions.
+     *
+     * @return void
+     */
+    public function testCleanupMissing(): void
+    {
+        $migration = new class (20260811000000) extends BaseMigration {
+        };
+        $stale = new class (20260811000001) extends BaseMigration {
+        };
+
+        $this->adapter->migrated($migration, MigrationInterface::UP, 'a', 'b');
+        $this->adapter->migrated($stale, MigrationInterface::UP, 'a', 'b');
+
+        $this->assertSame(0, $this->adapter->cleanupMissing([]));
+        $this->assertSame(1, $this->adapter->cleanupMissing([20260811000001]));
+        $this->assertSame([20260811000000], $this->adapter->getVersions());
+    }
+
+    /**
+     * Test createView and dropView round-trip through the adapter.
+     *
+     * @return void
+     */
+    public function testCreateAndDropView(): void
+    {
+        $source = 'mig_view_source';
+        $this->created[] = $source;
+        $this->adapter->createCollection($source);
+
+        $this->adapter->createView('mig_published', $source, [['$match' => ['published' => true]]]);
+        $this->created[] = 'mig_published';
+        $this->assertContains('mig_published', $this->adapter->listCollections());
+
+        $this->adapter->dropView('mig_published');
+        $this->assertNotContains('mig_published', $this->adapter->listCollections());
+    }
+
+    /**
      * Test migrated() writes a journal entry for the up direction.
      *
      * @return void
@@ -354,6 +424,67 @@ class CakeMongoAdapterTest extends TestCase
         // And vice versa.
         $appAdapter->unmigrated($pluginMigration);
         $this->assertSame([20260811000000], $pluginAdapter->getVersions());
+    }
+
+    /**
+     * Test adapter accessors, renameField passthrough, and transaction probes.
+     *
+     * @return void
+     */
+    public function testAdapterAccessorsAndTransactions(): void
+    {
+        $this->assertNull($this->adapter->getPlugin());
+        $this->assertInstanceOf(SchemaManager::class, $this->adapter->getSchemaManager());
+        $this->assertInstanceOf(
+            Collection::class,
+            $this->adapter->getCollection('mig_probe'),
+        );
+
+        $this->adapter->createCollection('mig_probe');
+        $this->created[] = 'mig_probe';
+        $this->adapter->renameField('mig_probe', 'a', 'b');
+
+        $this->adapter->rollbackTransaction();
+        $this->assertIsBool($this->adapter->hasTransactions());
+    }
+
+    /**
+     * Test unsetting a breakpoint clears it.
+     *
+     * @return void
+     */
+    public function testUnsetBreakpoint(): void
+    {
+        $migration = new class (20260811000000) extends BaseMigration {
+        };
+
+        $this->adapter->migrated($migration, MigrationInterface::UP, 'a', 'b');
+        $this->adapter->setBreakpoint($migration);
+        $this->assertSame(1, $this->adapter->getVersionLog()[20260811000000]['breakpoint']);
+
+        $this->adapter->unsetBreakpoint($migration);
+        $this->assertSame(0, $this->adapter->getVersionLog()[20260811000000]['breakpoint']);
+    }
+
+    /**
+     * Test a plugin adapter removes its own seed log entries.
+     *
+     * @return void
+     */
+    public function testRemoveSeedFromLogWithPlugin(): void
+    {
+        $pluginAdapter = new CakeMongoAdapter($this->connection, 'Migrator');
+        $seed = new SeedLogSeed();
+
+        $pluginAdapter->seedExecuted($seed, 'a');
+
+        $log = $this->adapter->getSeedLog();
+        $this->assertCount(1, $log);
+        $this->assertSame('Migrator', $log[0]['plugin']);
+
+        $pluginAdapter->removeSeedFromLog($seed);
+
+        $this->assertSame([], $this->adapter->getSeedLog());
     }
 
     /**

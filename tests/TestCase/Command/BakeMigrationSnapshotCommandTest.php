@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\Command;
 
 use Cake\Console\BaseCommand;
+use Cake\Datasource\ConnectionManager;
+use Crustum\Mongo\Migration\Command\BakeMigrationSnapshotCommand;
 
 /**
  * BakeMigrationSnapshotCommandTest class
@@ -54,5 +56,34 @@ class BakeMigrationSnapshotCommandTest extends TestCase
         $this->exec($this->withMigrationSource('bake mongo_migration_snapshot --connection mongo'));
 
         $this->assertExitCode(BaseCommand::CODE_ERROR);
+    }
+
+    /**
+     * Test the command name stays stable.
+     *
+     * @return void
+     */
+    public function testDefaultName(): void
+    {
+        $this->assertSame('bake mongo_migration_snapshot', BakeMigrationSnapshotCommand::defaultName());
+    }
+
+    /**
+     * Test --generate-only bakes without marking the snapshot applied.
+     *
+     * @return void
+     */
+    public function testGenerateOnlySkipsMarking(): void
+    {
+        $this->exec($this->withMigrationSource('bake mongo_migration_snapshot BakeSnapshotGenOnly --connection mongo --generate-only'));
+
+        $this->assertExitCode(BaseCommand::CODE_SUCCESS);
+        $files = glob($this->migrationDir() . '*_BakeSnapshotGenOnly.php');
+        $this->assertNotEmpty($files);
+
+        $entry = ConnectionManager::get('test_mongo')->getCollection('cake_migrations')->findOne([
+            'migration_name' => 'BakeSnapshotGenOnly',
+        ]);
+        $this->assertNull($entry);
     }
 }

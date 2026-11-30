@@ -435,14 +435,6 @@ arguments become `$title` / `$Categories.name` field references.
 > Use `func()` to pass untrusted user data to any operator — values are typed
 > native values, never interpolated into operator names or field paths.
 
-> [!WARNING]
-> The SQL-oriented wrapper section of the source page (`stringAgg()`, custom
-> SQL functions such as `year()`/`date_format()`) is **pending doc 50** — the
-> explicit operator expansion in
-> `docs/reference/50-aggregation-builder-comparison-proposals.md` (P1.4). Use
-> `func()->datePart('year', ...)` for year extraction; string aggregation with
-> a separator is not yet wrapped.
-
 ### Ordering Results
 
 To apply ordering, you can use the `orderBy()` method. This compiles to a

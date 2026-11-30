@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\Migration\Util;
 
 use Cake\TestSuite\TestCase;
+use Crustum\Mongo\Migration\Config\Config;
 use Crustum\Mongo\Migration\Util\Util;
+use Crustum\Mongo\Test\TestCase\Migration\Stub\RecordedSeed;
 use DateTime;
 use DateTimeZone;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -149,5 +151,83 @@ class UtilTest extends TestCase
         // Invalid formats
         $this->assertFalse(Util::isValidMigrationFileName('not_a_migration.php'));
         $this->assertFalse(Util::isValidMigrationFileName('2024_12_08_120000_camelCaseShouldStartWithCapital.php'));
+    }
+
+    /**
+     * Test seed file name validation.
+     *
+     * @return void
+     */
+    public function testIsValidSeedFileName(): void
+    {
+        $this->assertTrue(Util::isValidSeedFileName('UserSeeder.php'));
+        $this->assertFalse(Util::isValidSeedFileName('not_a_seed.php'));
+    }
+
+    /**
+     * Test glob returns an empty array without matches.
+     *
+     * @return void
+     */
+    public function testGlobNoMatches(): void
+    {
+        $this->assertSame([], Util::glob(__DIR__ . '/_files/migrations/*.none'));
+    }
+
+    /**
+     * Test getCurrentTimestamp honors a seconds offset.
+     *
+     * @return void
+     */
+    public function testGetCurrentTimestampWithOffset(): void
+    {
+        $before = date('YmdHis', time() + 3600);
+        $timestamp = Util::getCurrentTimestamp(3600);
+        $after = date('YmdHis', time() + 3600);
+
+        $this->assertGreaterThanOrEqual($before, $timestamp);
+        $this->assertLessThanOrEqual($after, $timestamp);
+    }
+
+    /**
+     * Test seed plugin resolution from the seed config.
+     *
+     * @return void
+     */
+    public function testGetSeedPlugin(): void
+    {
+        $seed = new RecordedSeed();
+        $this->assertNull(Util::getSeedPlugin($seed));
+
+        $seed->setConfig(new Config(['plugin' => null]));
+        $this->assertNull(Util::getSeedPlugin($seed));
+
+        $seed->setConfig(new Config(['plugin' => 'Migrator']));
+        $this->assertSame('Migrator', Util::getSeedPlugin($seed));
+    }
+
+    /**
+     * Test seed plugin matching incl. the legacy null-plugin rule.
+     *
+     * @return void
+     */
+    public function testMatchesSeedPlugin(): void
+    {
+        $this->assertTrue(Util::matchesSeedPlugin(null, null));
+        $this->assertTrue(Util::matchesSeedPlugin('Migrator', 'Migrator'));
+        $this->assertFalse(Util::matchesSeedPlugin('Shop', 'Migrator'));
+        $this->assertTrue(Util::matchesSeedPlugin(null, 'Migrator'));
+        $this->assertFalse(Util::matchesSeedPlugin('Migrator', null));
+    }
+
+    /**
+     * Test the seed display name strips the Seed suffix.
+     *
+     * @return void
+     */
+    public function testGetSeedDisplayName(): void
+    {
+        $this->assertSame('User', Util::getSeedDisplayName('UserSeed'));
+        $this->assertSame('UserSeeder', Util::getSeedDisplayName('UserSeeder'));
     }
 }

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Migration\Db\Action;
 
+use Crustum\Mongo\Migration\Db\FieldDefinition;
+
 /**
  * Declares a field to be added to a collection's validator.
  */
@@ -22,6 +24,18 @@ class AddField extends Action
         protected string $type,
         protected array $options = [],
     ) {
+    }
+
+    /**
+     * Builds an action from a field definition, validating options and type.
+     *
+     * @param string $collection Collection name
+     * @param \Crustum\Mongo\Migration\Db\FieldDefinition $definition Field definition
+     * @return self
+     */
+    public static function fromDefinition(string $collection, FieldDefinition $definition): self
+    {
+        return new self($collection, $definition->name, $definition->type, $definition->toOptions());
     }
 
     /**

@@ -14,7 +14,9 @@ use Cake\Console\ConsoleIo;
 use Crustum\Mongo\Migration\Config\ConfigInterface;
 use Crustum\Mongo\Migration\Db\Adapter\AdapterInterface;
 use Crustum\Mongo\Migration\Db\Adapter\RecordingAdapter;
+use Crustum\Mongo\Migration\DirectionalMigrationInterface;
 use Crustum\Mongo\Migration\MigrationInterface;
+use Crustum\Mongo\Migration\ReversibleMigrationInterface;
 use Crustum\Mongo\Migration\SeedInterface;
 use RuntimeException;
 
@@ -55,13 +57,6 @@ class Environment
      * @var int
      */
     protected int $currentVersion = 0;
-
-    /**
-     * The migration journal collection name.
-     *
-     * @var string
-     */
-    protected string $migrationTable = 'cake_migrations';
 
     /**
      * The adapter.
@@ -119,7 +114,13 @@ class Environment
         }
 
         if (!$fake) {
-            if (method_exists($migration, MigrationInterface::CHANGE)) {
+            if (
+                $migration instanceof ReversibleMigrationInterface
+                || (
+                    !$migration instanceof DirectionalMigrationInterface
+                    && method_exists($migration, MigrationInterface::CHANGE)
+                )
+            ) {
                 if ($direction === MigrationInterface::DOWN) {
                     $recordAdapter = new RecordingAdapter($adapter);
                     $migration->setAdapter($recordAdapter);
@@ -131,6 +132,8 @@ class Environment
                 } else {
                     $migration->{MigrationInterface::CHANGE}();
                 }
+            } elseif ($migration instanceof DirectionalMigrationInterface) {
+                $direction === MigrationInterface::UP ? $migration->up() : $migration->down();
             } elseif (method_exists($migration, $direction)) {
                 $migration->{$direction}();
             }
@@ -354,28 +357,5 @@ class Environment
     public function getConfig(): ?ConfigInterface
     {
         return $this->config;
-    }
-
-    /**
-     * Sets the migration journal collection name.
-     *
-     * @param string $migrationTable Collection name
-     * @return $this
-     */
-    public function setMigrationTable(string $migrationTable): static
-    {
-        $this->migrationTable = $migrationTable;
-
-        return $this;
-    }
-
-    /**
-     * Gets the migration journal collection name.
-     *
-     * @return string
-     */
-    public function getMigrationTable(): string
-    {
-        return $this->migrationTable;
     }
 }

@@ -124,6 +124,13 @@ class ManagerFactory
             throw new RuntimeException('No connection defined');
         }
 
+        if (str_contains($connectionName, '://')) {
+            throw new RuntimeException(sprintf(
+                'DSN connections like `%s` are not supported: configure a named connection and pass its name.',
+                $connectionName,
+            ));
+        }
+
         $connection = ConnectionManager::get($connectionName);
         if (!$connection instanceof Connection) {
             throw new RuntimeException(sprintf(

@@ -103,7 +103,7 @@ class TimedOutputAdapter extends AdapterWrapper
     public function renameCollection(string $from, string $to, bool $dropTarget = false): void
     {
         $end = $this->startCommandTimer();
-        $this->writeCommand('renameCollection', [$from, $to]);
+        $this->writeCommand('renameCollection', [$from, $to, $dropTarget]);
         $this->getAdapter()->renameCollection($from, $to, $dropTarget);
         $end();
     }
@@ -115,7 +115,7 @@ class TimedOutputAdapter extends AdapterWrapper
     public function createIndex(string $name, array|string $key, array $options = []): string
     {
         $end = $this->startCommandTimer();
-        $this->writeCommand('createIndex', [$name, $key]);
+        $this->writeCommand('createIndex', [$name, $key, $options]);
         $indexName = $this->getAdapter()->createIndex($name, $key, $options);
         $end();
 
@@ -147,6 +147,42 @@ class TimedOutputAdapter extends AdapterWrapper
         $end = $this->startCommandTimer();
         $this->writeCommand('setValidator', [$name]);
         $this->getAdapter()->setValidator($name, $validator, $validationLevel, $validationAction);
+        $end();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    #[Override]
+    public function renameField(string $collection, string $from, string $to): void
+    {
+        $end = $this->startCommandTimer();
+        $this->writeCommand('renameField', [$collection, $from, $to]);
+        $this->getAdapter()->renameField($collection, $from, $to);
+        $end();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    #[Override]
+    public function createView(string $viewName, string $viewOn, array $pipeline, array $options = []): void
+    {
+        $end = $this->startCommandTimer();
+        $this->writeCommand('createView', [$viewName, $viewOn]);
+        $this->getAdapter()->createView($viewName, $viewOn, $pipeline, $options);
+        $end();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    #[Override]
+    public function dropView(string $viewName): void
+    {
+        $end = $this->startCommandTimer();
+        $this->writeCommand('dropView', [$viewName]);
+        $this->getAdapter()->dropView($viewName);
         $end();
     }
 }

@@ -1,34 +1,42 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Ported and adapted from cakephp/migrations (MIT License).
- *
- * @copyright Copyright (c) Cake Software Foundation, Inc.
- * @license https://www.opensource.org/licenses/mit-license.php MIT License
- */
-
 namespace Crustum\Mongo\Migration\Db\Adapter;
 
+use Crustum\Mongo\Migration\Db\Action\Action;
+use Crustum\Mongo\Migration\Db\Action\AddIndex;
+use Crustum\Mongo\Migration\Db\Action\CreateCollection;
+use Crustum\Mongo\Migration\Db\Action\CreateView;
+use Crustum\Mongo\Migration\Db\Action\DropCollection;
+use Crustum\Mongo\Migration\Db\Action\DropIndex;
+use Crustum\Mongo\Migration\Db\Action\DropView;
+use Crustum\Mongo\Migration\Db\Action\RenameCollection;
+use Crustum\Mongo\Migration\Db\Action\RenameField;
+use Crustum\Mongo\Migration\Db\Action\SetValidator;
+use Crustum\Mongo\Migration\Db\IndexDefinition;
+use Crustum\Mongo\Migration\Db\Plan\Intent;
+use Crustum\Mongo\Migration\Db\Plan\Plan;
+use Crustum\Mongo\Migration\Db\ViewDefinition;
 use Crustum\Mongo\Migration\Migration\IrreversibleMigrationException;
 use Override;
 
 /**
  * Recording proxy adapter.
  *
- * Extends the `AdapterWrapper` (like the reference `RecordingAdapter`) and
- * records DDL commands so `change()` migrations can be reversed for the `down`
- * direction. Inverse commands are executed in reverse order; all other methods
- * are delegated to the wrapped adapter.
+ * Records DDL as `Action` objects (never executing them) so `change()`
+ * migrations can be reversed for the `down` direction. Pre-images are
+ * captured at record time from the wrapped adapter; anything without a
+ * pre-image throws `IrreversibleMigrationException` instead of being
+ * fabricated. `executeInvertedCommands()` replays the plan inverse.
  *
  * @inspired-by \Migrations\Db\Adapter\RecordingAdapter
  */
 class RecordingAdapter extends AdapterWrapper
 {
     /**
-     * Recorded commands, each `[method, args]`.
+     * Recorded forward actions.
      *
-     * @var list<array{string, array<int, mixed>}>
+     * @var list<\Crustum\Mongo\Migration\Db\Action\Action>
      */
     protected array $commands = [];
 
@@ -38,7 +46,7 @@ class RecordingAdapter extends AdapterWrapper
     #[Override]
     public function createCollection(string $name, array $options = []): void
     {
-        $this->commands[] = ['createCollection', [$name, $options]];
+        $this->commands[] = new CreateCollection($name, $options);
     }
 
     /**
@@ -47,7 +55,14 @@ class RecordingAdapter extends AdapterWrapper
     #[Override]
     public function dropCollection(string $name): void
     {
-        $this->commands[] = ['dropCollection', [$name]];
+        $snapshot = null;
+        if ($this->getAdapter()->hasCollection($name)) {
+            $snapshot = [
+                'validator' => $this->getAdapter()->getValidator($name),
+                'indexes' => $this->getAdapter()->getIndexes($name),
+            ];
+        }
+        $this->commands[] = new DropCollection($name, $snapshot);
     }
 
     /**
@@ -56,7 +71,7 @@ class RecordingAdapter extends AdapterWrapper
     #[Override]
     public function renameCollection(string $from, string $to, bool $dropTarget = false): void
     {
-        $this->commands[] = ['renameCollection', [$from, $to, $dropTarget]];
+        $this->commands[] = new RenameCollection($from, $to, $dropTarget);
     }
 
     /**
@@ -65,10 +80,10 @@ class RecordingAdapter extends AdapterWrapper
     #[Override]
     public function createIndex(string $name, array|string $key, array $options = []): string
     {
-        $indexName = $options['name'] ?? $this->defaultIndexName($key);
-        $this->commands[] = ['createIndex', [$name, $indexName, $key]];
+        $definition = IndexDefinition::fromSpec($name, $key, $options);
+        $this->commands[] = AddIndex::fromDefinition($definition);
 
-        return $indexName;
+        return $definition->name;
     }
 
     /**
@@ -77,7 +92,15 @@ class RecordingAdapter extends AdapterWrapper
     #[Override]
     public function dropIndex(string $name, string $indexName): void
     {
-        $this->commands[] = ['dropIndex', [$name, $indexName]];
+        $captured = $this->getAdapter()->getIndexes($name)[$indexName] ?? null;
+        $this->commands[] = new DropIndex(
+            $name,
+            $indexName,
+            is_array($captured) && isset($captured['key']) && is_array($captured['key'])
+                ? $captured['key']
+                : null,
+            is_array($captured) ? array_diff_key($captured, ['key' => true]) : [],
+        );
     }
 
     /**
@@ -90,86 +113,172 @@ class RecordingAdapter extends AdapterWrapper
         ?string $validationLevel = null,
         ?string $validationAction = null,
     ): void {
-        $this->commands[] = ['setValidator', [$name, $validator, $validationLevel, $validationAction]];
+        $previous = $this->getAdapter()->getValidator($name);
+        $this->commands[] = new SetValidator($name, $validator, $previous, true);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    #[Override]
+    public function renameField(string $collection, string $from, string $to): void
+    {
+        $this->commands[] = new RenameField($collection, $from, $to);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    #[Override]
+    public function createView(string $viewName, string $viewOn, array $pipeline, array $options = []): void
+    {
+        $this->commands[] = new CreateView(new ViewDefinition($viewName, $viewOn, $pipeline, $options));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    #[Override]
+    public function dropView(string $viewName): void
+    {
+        $this->commands[] = new DropView($viewName);
+    }
+
+    /**
+     * Returns the recorded forward actions.
+     *
+     * @return list<\Crustum\Mongo\Migration\Db\Action\Action>
+     */
+    public function getCommands(): array
+    {
+        return $this->commands;
+    }
+
+    /**
+     * Gets the recorded commands in reverse as an inspectable intent.
+     *
+     * Enables dry-run previews and unit tests without live calls. Anything
+     * without a captured pre-image throws `IrreversibleMigrationException`.
+     *
+     * @throws \Crustum\Mongo\Migration\Migration\IrreversibleMigrationException
+     * @return \Crustum\Mongo\Migration\Db\Plan\Intent
+     */
+    public function getInvertedCommands(): Intent
+    {
+        $inverted = new Intent();
+
+        foreach (array_reverse($this->commands) as $command) {
+            foreach ($this->invert($command) as $inverse) {
+                $inverted->addAction($inverse);
+            }
+        }
+
+        return $inverted;
     }
 
     /**
      * Executes the recorded commands in reverse.
      *
-     * @throws \Crustum\Mongo\Migration\Migration\IrreversibleMigrationException When a recorded command cannot be reversed.
+     * Single inversion path: the inspectable inverted intent runs forward
+     * through `Plan::execute()`. Anything without a captured pre-image throws
+     * `IrreversibleMigrationException` from `getInvertedCommands()`.
+     *
+     * @throws \Crustum\Mongo\Migration\Migration\IrreversibleMigrationException
      * @return void
      */
     public function executeInvertedCommands(): void
     {
-        foreach (array_reverse($this->commands) as [$method, $args]) {
-            $inverse = $this->inverseMethod($method);
-            $this->getAdapter()->{$inverse}(...$this->invertArgs($method, $args));
-        }
+        (new Plan($this->getInvertedCommands()))->execute($this->getAdapter());
     }
 
     /**
-     * Maps a recorded method to its inverse.
+     * Maps a recorded action to its inverse actions.
      *
-     * @param string $method Recorded method
+     * @param \Crustum\Mongo\Migration\Db\Action\Action $command Recorded action
      * @throws \Crustum\Mongo\Migration\Migration\IrreversibleMigrationException
-     * @return string The inverse method
+     * @return list<\Crustum\Mongo\Migration\Db\Action\Action> The inverse actions
      */
-    protected function inverseMethod(string $method): string
+    protected function invert(Action $command): array
     {
-        return match ($method) {
-            'createCollection' => 'dropCollection',
-            'dropCollection' => 'createCollection',
-            'renameCollection' => 'renameCollection',
-            'createIndex' => 'dropIndex',
-            'setValidator' => 'setValidator',
-            default => throw new IrreversibleMigrationException(sprintf(
-                'Cannot reverse a "%s" command',
-                $method,
-            )),
-        };
-    }
-
-    /**
-     * Re-orders arguments for the inverse call.
-     *
-     * @param string $method Recorded method
-     * @param array<int, mixed> $args Recorded arguments
-     * @return array<int, mixed> Arguments for the inverse call
-     */
-    protected function invertArgs(string $method, array $args): array
-    {
-        return match ($method) {
-            'renameCollection' => [$args[1], $args[0], $args[2] ?? false],
-            'createIndex' => [$args[0], $args[1]],
-            'dropCollection' => [$args[0], []],
-            'setValidator' => [$args[0], $args[1], $args[2] ?? null, $args[3] ?? null],
-            default => $args,
-        };
-    }
-
-    /**
-     * Computes the default index name MongoDB generates for a key map.
-     *
-     * Mirrors the server-side naming so `createIndex()` can be recorded without
-     * touching the database and reversed by name.
-     *
-     * @param array<string, int|string>|string $key The index key(s)
-     * @return string The generated index name
-     */
-    protected function defaultIndexName(array|string $key): string
-    {
-        $keys = is_string($key) ? [$key => 1] : $key;
-
-        $parts = [];
-        foreach ($keys as $field => $direction) {
-            $suffix = match (true) {
-                $direction === 1 => '1',
-                $direction === -1 => '-1',
-                default => (string)$direction,
-            };
-            $parts[] = $field . '_' . $suffix;
+        if ($command instanceof CreateCollection) {
+            return [new DropCollection($command->getCollectionName())];
         }
 
-        return implode('_', $parts);
+        if ($command instanceof DropCollection) {
+            $snapshot = $command->getSnapshot();
+            if ($snapshot === null) {
+                throw new IrreversibleMigrationException(sprintf(
+                    'Cannot reverse a "%s" command',
+                    $command::class,
+                ));
+            }
+
+            $validator = $snapshot['validator'] ?? null;
+            $inverses = [new CreateCollection($command->getCollectionName())];
+            if (is_array($validator)) {
+                $inverses[] = new SetValidator($command->getCollectionName(), $validator);
+            }
+            $indexes = $snapshot['indexes'] ?? [];
+            if (is_array($indexes)) {
+                foreach ($indexes as $indexName => $index) {
+                    if (!is_array($index) || !isset($index['key']) || !is_array($index['key'])) {
+                        continue;
+                    }
+                    $options = $index;
+                    unset($options['key']);
+                    $inverses[] = new AddIndex($command->getCollectionName(), (string)$indexName, $index['key'], $options);
+                }
+            }
+
+            return $inverses;
+        }
+
+        if ($command instanceof RenameCollection) {
+            return [new RenameCollection($command->getTo(), $command->getFrom(), $command->getDropTarget())];
+        }
+
+        if ($command instanceof AddIndex) {
+            return [new DropIndex($command->getCollectionName(), $command->getIndexName())];
+        }
+
+        if ($command instanceof DropIndex) {
+            if ($command->getKey() === null) {
+                throw new IrreversibleMigrationException(sprintf(
+                    'Cannot reverse a "%s" command',
+                    $command::class,
+                ));
+            }
+
+            return [new AddIndex(
+                $command->getCollectionName(),
+                $command->getIndexName(),
+                $command->getKey(),
+                $command->getOptions(),
+            )];
+        }
+
+        if ($command instanceof SetValidator) {
+            if (!$command->hasPreviousValidator()) {
+                throw new IrreversibleMigrationException(sprintf(
+                    'Cannot reverse a "%s" command',
+                    $command::class,
+                ));
+            }
+
+            return [new SetValidator($command->getCollectionName(), $command->getPreviousValidator())];
+        }
+
+        if ($command instanceof RenameField) {
+            return [new RenameField($command->getCollectionName(), $command->getTo(), $command->getFrom())];
+        }
+
+        if ($command instanceof CreateView) {
+            return [new DropView($command->getView()->viewName)];
+        }
+
+        throw new IrreversibleMigrationException(sprintf(
+            'Cannot reverse a "%s" command',
+            $command::class,
+        ));
     }
 }

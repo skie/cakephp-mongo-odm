@@ -12,8 +12,10 @@ use Crustum\Mongo\Migration\BaseMigration;
 use Crustum\Mongo\Migration\BaseSeed;
 use Crustum\Mongo\Migration\Config\Config;
 use Crustum\Mongo\Migration\Db\Adapter\CakeMongoAdapter;
+use Crustum\Mongo\Migration\DirectionalMigrationInterface;
 use Crustum\Mongo\Migration\Migration\Environment;
 use Crustum\Mongo\Migration\MigrationInterface;
+use Crustum\Mongo\Migration\ReversibleMigrationInterface;
 use Crustum\Mongo\Test\TestCase\Migration\Stub\FakeAdapter;
 use Crustum\Mongo\Test\TestCase\Migration\Stub\IdempotentRecordedSeed;
 use Crustum\Mongo\Test\TestCase\Migration\Stub\RecordedSeed;
@@ -28,6 +30,8 @@ use RuntimeException;
  * real-database round-trip for `change()`.
  */
 #[CoversClass(Environment::class)]
+#[CoversClass(BaseMigration::class)]
+#[CoversClass(BaseSeed::class)]
 class EnvironmentTest extends TestCase
 {
     /**
@@ -232,6 +236,63 @@ class EnvironmentTest extends TestCase
         $this->environment->executeMigration($downMigration, MigrationInterface::DOWN);
 
         $this->assertTrue($downMigration->executed);
+    }
+
+    /**
+     * Test a Directional-marked migration dispatches up()/down() directly.
+     *
+     * @return void
+     */
+    public function testDirectionalMarkerDispatch(): void
+    {
+        $this->environment->setAdapter(new FakeAdapter());
+
+        $migration = new class (20110301080000) extends BaseMigration implements DirectionalMigrationInterface {
+            public bool $upRan = false;
+
+            public bool $downRan = false;
+
+            public function up(): void
+            {
+                $this->upRan = true;
+            }
+
+            public function down(): void
+            {
+                $this->downRan = true;
+            }
+        };
+
+        $this->environment->executeMigration($migration, MigrationInterface::UP);
+        $this->assertTrue($migration->upRan);
+        $this->assertFalse($migration->downRan);
+
+        $this->environment->executeMigration($migration, MigrationInterface::DOWN);
+        $this->assertTrue($migration->downRan);
+    }
+
+    /**
+     * Test a Reversible-marked migration dispatches change() with inversion on down.
+     *
+     * @return void
+     */
+    public function testReversibleMarkerDispatch(): void
+    {
+        $fake = new FakeAdapter();
+        $this->environment->setAdapter($fake);
+
+        $migration = new class (20110301080000) extends BaseMigration implements ReversibleMigrationInterface {
+            public function change(): void
+            {
+                $this->collection('marker_articles')->addField('title', 'string')->create();
+            }
+        };
+
+        $this->environment->executeMigration($migration, MigrationInterface::UP);
+        $this->assertArrayHasKey('marker_articles', $fake->collections);
+
+        $this->environment->executeMigration($migration, MigrationInterface::DOWN);
+        $this->assertArrayNotHasKey('marker_articles', $fake->collections);
     }
 
     /**

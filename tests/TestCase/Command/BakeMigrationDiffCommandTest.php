@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\Command;
 
 use Cake\Console\BaseCommand;
+use Crustum\Mongo\Migration\Command\BakeMigrationDiffCommand;
 use RuntimeException;
 
 /**
@@ -25,6 +26,16 @@ class BakeMigrationDiffCommandTest extends TestCase
     {
         mongoTestCleanMigrationDir($this->migrationDir());
         parent::tearDown();
+    }
+
+    /**
+     * Test the command name stays stable.
+     *
+     * @return void
+     */
+    public function testDefaultName(): void
+    {
+        $this->assertSame('bake mongo_migration_diff', BakeMigrationDiffCommand::defaultName());
     }
 
     /**
@@ -67,6 +78,8 @@ class BakeMigrationDiffCommandTest extends TestCase
      * Test that a diff with a stale lock file (empty desired schema) bakes a
      * migration dropping the collections that exist live but are not desired.
      *
+     * Baking drops requires explicit `--allow-drops` consent.
+     *
      * @return void
      */
     public function testDiffBakesMigration(): void
@@ -77,7 +90,7 @@ class BakeMigrationDiffCommandTest extends TestCase
             serialize([]),
         );
 
-        $this->exec($this->withMigrationSource('bake mongo_migration_diff BakeSchemaSync --connection mongo'));
+        $this->exec($this->withMigrationSource('bake mongo_migration_diff BakeSchemaSync --connection mongo --allow-drops'));
 
         $this->assertExitCode(BaseCommand::CODE_SUCCESS);
         $files = glob($this->migrationDir() . '*_BakeSchemaSync.php');
@@ -86,5 +99,45 @@ class BakeMigrationDiffCommandTest extends TestCase
 
         $this->assertStringContainsString('class BakeSchemaSync extends BaseMigration', $result);
         $this->assertStringContainsString('dropCollection', $result);
+    }
+
+    /**
+     * Test that a drop-heavy diff without consent is refused.
+     *
+     * @return void
+     */
+    public function testDiffDropsWithoutConsentAreRefused(): void
+    {
+        file_put_contents(
+            $this->migrationDir() . 'schema-dump-mongo.lock',
+            serialize([]),
+        );
+
+        $this->exec($this->withMigrationSource('bake mongo_migration_diff BakeSchemaSync --connection mongo'));
+
+        $this->assertExitCode(BaseCommand::CODE_ERROR);
+        $this->assertErrorContains('--allow-drops');
+        $files = glob($this->migrationDir() . '*_BakeSchemaSync.php');
+        $this->assertSame([], $files);
+    }
+
+    /**
+     * Test that --dry-run previews the diff without baking.
+     *
+     * @return void
+     */
+    public function testDiffDryRunPreviewsWithoutBaking(): void
+    {
+        file_put_contents(
+            $this->migrationDir() . 'schema-dump-mongo.lock',
+            serialize([]),
+        );
+
+        $this->exec($this->withMigrationSource('bake mongo_migration_diff BakeSchemaSync --connection mongo --dry-run'));
+
+        $this->assertExitCode(BaseCommand::CODE_SUCCESS);
+        $this->assertOutputContains('DRY RUN');
+        $files = glob($this->migrationDir() . '*_BakeSchemaSync.php');
+        $this->assertSame([], $files);
     }
 }

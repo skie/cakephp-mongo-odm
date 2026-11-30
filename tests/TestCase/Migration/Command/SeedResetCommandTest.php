@@ -157,4 +157,14 @@ class SeedResetCommandTest extends TestCase
         $this->assertStringContainsString('Reset operation aborted.', $output);
         $this->assertSame(1, $this->connection->getCollection('_seeds')->countDocuments());
     }
+
+    /**
+     * Test the command name stays stable.
+     *
+     * @return void
+     */
+    public function testDefaultName(): void
+    {
+        $this->assertSame('mongo migrations seed_reset', SeedResetCommand::defaultName());
+    }
 }

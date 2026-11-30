@@ -197,14 +197,35 @@ class ColumnParserTest extends TestCase
     }
 
     /**
-     * Test parseIndexes skips non-unique index types.
+     * Test parseIndexes skips fields without an index marker.
      *
      * @return void
      */
     public function testParseIndexesSkipsNonUnique(): void
     {
-        $this->assertSame([], $this->columnParser->parseIndexes(['count:integer:default[0]:index:IDX_COUNT']));
         $this->assertSame([], $this->columnParser->parseIndexes(['name:string']));
+    }
+
+    /**
+     * Test parseIndexes emits non-unique indexes for the index marker.
+     *
+     * @return void
+     */
+    public function testParseIndexesNonUnique(): void
+    {
+        $this->assertSame([
+            'index_count' => [
+                'key' => ['count' => 1],
+                'unique' => false,
+            ],
+        ], $this->columnParser->parseIndexes(['count:integer:default[0]:index']));
+
+        $this->assertSame([
+            'IDX_COUNT' => [
+                'key' => ['count' => 1],
+                'unique' => false,
+            ],
+        ], $this->columnParser->parseIndexes(['count:integer:default[0]:index:IDX_COUNT']));
     }
 
     /**

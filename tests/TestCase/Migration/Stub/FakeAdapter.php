@@ -214,6 +214,106 @@ class FakeAdapter implements AdapterInterface
     /**
      * @inheritDoc
      */
+    public function getValidator(string $name): ?array
+    {
+        $this->record('getValidator', func_get_args());
+
+        return $this->collections[$name]['validator'] ?? null;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function hasValidator(string $name): bool
+    {
+        $this->record('hasValidator', func_get_args());
+
+        return ($this->collections[$name]['validator'] ?? null) !== null;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getIndexes(string $name): array
+    {
+        $this->record('getIndexes', func_get_args());
+
+        return $this->collections[$name]['indexes'] ?? [];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function hasIndex(string $collection, string $index): bool
+    {
+        $this->record('hasIndex', func_get_args());
+
+        return isset($this->collections[$collection]['indexes'][$index]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getSchemaTableName(): string
+    {
+        $this->record('getSchemaTableName', func_get_args());
+
+        return AdapterInterface::MIGRATION_COLLECTION;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function cleanupMissing(array $missingVersions): int
+    {
+        $this->record('cleanupMissing', func_get_args());
+
+        $missing = array_map(intval(...), array_values($missingVersions));
+        $before = count($this->versions);
+        $this->versions = array_values(array_filter(
+            $this->versions,
+            static fn(int $version): bool => !in_array($version, $missing, true),
+        ));
+        foreach ($missing as $version) {
+            unset($this->versionLog[$version]);
+        }
+
+        return $before - count($this->versions);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function renameField(string $collection, string $from, string $to): void
+    {
+        $this->record('renameField', func_get_args());
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function createView(string $viewName, string $viewOn, array $pipeline, array $options = []): void
+    {
+        $this->record('createView', func_get_args());
+        $this->collections[$viewName] = [
+            'viewOn' => $viewOn,
+            'pipeline' => $pipeline,
+            'options' => $options,
+        ];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function dropView(string $viewName): void
+    {
+        $this->record('dropView', func_get_args());
+        unset($this->collections[$viewName]);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function getVersions(): array
     {
         $this->record('getVersions', func_get_args());

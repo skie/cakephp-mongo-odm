@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\Command;
 
 use Cake\Console\BaseCommand;
+use Crustum\Mongo\Migration\Command\BakeSeedCommand;
 
 /**
  * BakeSeedCommandTest class
@@ -99,5 +100,41 @@ class BakeSeedCommandTest extends TestCase
         $result = file_get_contents($file);
 
         $this->assertStringContainsString("// \$this->insert('bake_articles', [", $result);
+    }
+
+    /**
+     * Test the command name stays stable.
+     *
+     * @return void
+     */
+    public function testDefaultName(): void
+    {
+        $this->assertSame('bake mongo_seed', BakeSeedCommand::defaultName());
+    }
+
+    /**
+     * Test baking twice without --force aborts, with --force overwrites.
+     *
+     * @return void
+     */
+    public function testDuplicateRequiresForce(): void
+    {
+        $file = CONFIG . 'MongoSeeds' . DS . 'BakeForceSeed.php';
+        try {
+            $this->exec('bake mongo_seed BakeForce --connection mongo');
+            $this->assertExitCode(BaseCommand::CODE_SUCCESS);
+            $this->assertFileExists($file);
+
+            $this->exec('bake mongo_seed BakeForce --connection mongo');
+            $this->assertExitCode(BaseCommand::CODE_ERROR);
+            $this->assertErrorContains('already exists');
+
+            $this->exec('bake mongo_seed BakeForce --connection mongo --force');
+            $this->assertExitCode(BaseCommand::CODE_SUCCESS);
+        } finally {
+            if (file_exists($file)) {
+                unlink($file);
+            }
+        }
     }
 }

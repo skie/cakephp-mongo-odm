@@ -144,6 +144,9 @@ class BuiltinBackend implements BackendInterface
     /**
      * Returns an instance of Manager.
      *
+     * The connection defaults to `mongo` (not `default`): this plugin is
+     * Mongo-only, so a shared SQL `default` connection is never used here.
+     *
      * @param array<string, mixed> $options The options for manager creation
      * @return \Crustum\Mongo\Migration\Migration\Manager
      */

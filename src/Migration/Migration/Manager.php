@@ -266,19 +266,33 @@ class Manager
         $migrationFile = $migrationFile[0];
         $className = $this->getMigrationClassName($migrationFile);
 
-        require_once $migrationFile;
-
+        // Anonymous-class migration files return the instance instead of
+        // declaring a loadable class: require (not require_once) and use it.
+        $migrationInstance = null;
         if (!class_exists($className)) {
+            $migrationInstance = require $migrationFile;
+        } else {
+            require_once $migrationFile;
+        }
+
+        if ($migrationInstance instanceof MigrationInterface) {
+            $migration = $migrationInstance;
+            $migration->setVersion($version);
+        } elseif (class_exists($className)) {
+            $migration = new $className($version);
+        } else {
             throw new RuntimeException(
-                sprintf('Could not find class `%s` in file `%s`.', $className, $migrationFile),
+                sprintf(
+                    'Could not find class `%s` in file `%s` and file did not return a migration instance.',
+                    $className,
+                    $migrationFile,
+                ),
             );
         }
 
-        $migration = new $className($version);
-
         if (!$migration instanceof MigrationInterface) {
             throw new RuntimeException(
-                sprintf('Migration class `%s` must implement %s.', $className, MigrationInterface::class),
+                sprintf('Migration class `%s` must implement %s.', $migration::class, MigrationInterface::class),
             );
         }
 
@@ -516,6 +530,12 @@ class Manager
         if ($fake) {
             $this->printSeedStatus($seed, 'faking');
 
+            $adapter = $this->getEnvironment()->getAdapter();
+            if ($seed->isIdempotent()) {
+                $adapter->removeSeedFromLog($seed);
+            }
+            $adapter->seedExecuted($seed, date('Y-m-d H:i:s'));
+
             $this->printSeedStatus($seed, 'faked');
 
             return;
@@ -568,7 +588,7 @@ class Manager
     protected function printSeedStatus(SeedInterface $seed, string $status, ?string $duration = null): void
     {
         $this->printStatusOutput(
-            $this->normalizeSeedDisplayName($seed->getName()) . ' seed',
+            Util::getSeedDisplayName($seed->getName()) . ' seed',
             $status,
             $duration,
         );
@@ -636,13 +656,21 @@ class Manager
         $sortedMigrations = [];
         $io = $this->getIo();
 
-        foreach (array_keys($executedVersions) as &$versionCreationTime) {
+        foreach ($executedVersions as $versionCreationTime => &$executedVersion) {
+            if (!$this->getConfig()->isVersionOrderCreationTime() && !$targetMustMatchVersion) {
+                $dateTime = DateTime::createFromFormat('Y-m-d H:i:s', $executedVersion['start_time']);
+                if ($dateTime instanceof DateTime) {
+                    $executedVersion['start_time'] = $dateTime->format('YmdHis');
+                }
+            }
+
             if (isset($migrations[$versionCreationTime])) {
                 array_unshift($sortedMigrations, $migrations[$versionCreationTime]);
             } else {
                 unset($executedVersions[$versionCreationTime]);
             }
         }
+        unset($executedVersion);
 
         if ($target === 'all' || $target === '0') {
             $target = 0;
@@ -1286,6 +1314,10 @@ class Manager
     /**
      * Returns the migration journal collection name.
      *
+     * The journal is a single unified ledger (`cake_migrations`) shared by
+     * the app and all plugins: every entry carries a `plugin` field and all
+     * journal reads/writes are filtered by it (see `CakeMongoAdapter`).
+     *
      * @return string
      */
     public function getSchemaTableName(): string
@@ -1294,17 +1326,32 @@ class Manager
     }
 
     /**
-     * Strips the 'Seed' suffix for display.
+     * Purges journal rows for versions that no longer exist on disk.
      *
-     * @param string $name Seed class name
-     * @return string Display name
+     * Removes entries marked MISSING in status output, so deleted migration
+     * files stop forcing drop/re-migrate loops in `Migrator` and `migrate`.
+     *
+     * @return int The number of purged journal rows
      */
-    protected function normalizeSeedDisplayName(string $name): string
+    public function cleanupMissingMigrations(): int
     {
-        if (str_ends_with($name, 'Seed')) {
-            return substr($name, 0, -4);
+        $defaultMigrations = $this->getMigrations();
+        $env = $this->getEnvironment();
+        $versions = $env->getVersionLog();
+
+        $missingVersions = [];
+        foreach (array_keys($versions) as $versionId) {
+            if (!isset($defaultMigrations[$versionId])) {
+                $missingVersions[] = $versionId;
+            }
         }
 
-        return $name;
+        if ($missingVersions === []) {
+            return 0;
+        }
+
+        $env->getAdapter()->cleanupMissing($missingVersions);
+
+        return count($missingVersions);
     }
 }

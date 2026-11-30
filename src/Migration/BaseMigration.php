@@ -64,6 +64,16 @@ class BaseMigration implements MigrationInterface
     protected int $version = 0;
 
     /**
+     * Collection builders created via `collection()` in this run.
+     *
+     * Tracked so `postFlightCheck()` can report builders whose pending
+     * actions were never flushed via `create()` or `update()`.
+     *
+     * @var list<\Crustum\Mongo\Migration\Db\Collection>
+     */
+    protected array $collections = [];
+
+    /**
      * Constructor.
      *
      * @param int|null $version The version this migration is (null for anonymous migrations)
@@ -200,7 +210,10 @@ class BaseMigration implements MigrationInterface
      */
     public function collection(string $collectionName, array $options = []): Collection
     {
-        return new Collection($collectionName, $options, $this->getAdapter());
+        $collection = new Collection($collectionName, $options, $this->getAdapter());
+        $this->collections[] = $collection;
+
+        return $collection;
     }
 
     /**
@@ -274,6 +287,22 @@ class BaseMigration implements MigrationInterface
     /**
      * @inheritDoc
      */
+    public function createView(string $viewName, string $viewOn, array $pipeline, array $options = []): void
+    {
+        $this->getAdapter()->createView($viewName, $viewOn, $pipeline, $options);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function dropView(string $viewName): void
+    {
+        $this->getAdapter()->dropView($viewName);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function preFlightCheck(): void
     {
         $reflection = new ReflectionClass($this);
@@ -296,6 +325,19 @@ class BaseMigration implements MigrationInterface
      */
     public function postFlightCheck(): void
     {
+        $pending = [];
+        foreach ($this->collections as $collection) {
+            if ($collection->hasPendingActions()) {
+                $pending[] = $collection->getName();
+            }
+        }
+
+        if ($pending !== []) {
+            throw new RuntimeException(sprintf(
+                'Migration has pending collection actions for `%s`. Did you forget to call create() or update()?',
+                implode('`, `', array_unique($pending)),
+            ));
+        }
     }
 
     /**

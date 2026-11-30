@@ -75,6 +75,10 @@ class StatusCommand extends Command
         ])->addOption('format', [
             'help' => 'Format output: text or json',
             'choices' => ['text', 'json'],
+        ])->addOption('cleanup', [
+            'help' => 'Remove MISSING migrations from the migration tracking table',
+            'boolean' => true,
+            'default' => false,
         ]);
 
         return $parser;
@@ -96,6 +100,18 @@ class StatusCommand extends Command
         ]);
 
         $manager = $factory->createManager($io);
+
+        if ($args->getOption('cleanup')) {
+            $removed = $manager->cleanupMissingMigrations();
+            if ($removed === 0) {
+                $io->out('<info>No missing migrations to clean up.</info>');
+            } else {
+                $io->out(sprintf('<info>Removed %d missing migration(s) from migration log.</info>', $removed));
+            }
+
+            return self::CODE_SUCCESS;
+        }
+
         $format = $args->getOption('format');
         $status = $manager->printStatus(is_string($format) ? $format : null);
 
