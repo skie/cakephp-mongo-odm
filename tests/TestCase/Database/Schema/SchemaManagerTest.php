@@ -263,7 +263,7 @@ class SchemaManagerTest extends TestCase
         ]);
 
         $manager = new SchemaManager($this->fakeConnection($database));
-        $validator = (new Validator())->field('title', ['bsonType' => 'string']);
+        $validator = new Validator()->field('title', ['bsonType' => 'string']);
 
         $this->assertTrue($manager->setValidatorObject('articles', $validator, 'strict'));
     }

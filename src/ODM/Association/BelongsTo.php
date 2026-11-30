@@ -132,10 +132,10 @@ class BelongsTo extends Association
             'conditions' => $this->getConditions(),
         ];
         if ($this->usesLookup($options)) {
-            return (new LookupLoader(['association' => $this]))->buildEagerLoader($options + $loaderOptions);
+            return new LookupLoader(['association' => $this])->buildEagerLoader($options + $loaderOptions);
         }
 
-        return (new SelectLoader($loaderOptions))->buildEagerLoader($options);
+        return new SelectLoader($loaderOptions)->buildEagerLoader($options);
     }
 
     /**

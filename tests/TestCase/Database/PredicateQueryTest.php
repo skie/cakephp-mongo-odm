@@ -174,7 +174,7 @@ final class PredicateQueryTest extends TestCase
         $this->assertFalse(method_exists(QueryExpression::class, 'lt'));
         $this->assertFalse(method_exists(QueryExpression::class, 'lte'));
 
-        $viaLong = (new QueryExpression())
+        $viaLong = new QueryExpression()
             ->equals('a', 1)
             ->greaterThan('b', 2)
             ->getConditions();
@@ -188,7 +188,7 @@ final class PredicateQueryTest extends TestCase
      */
     public function testPredicateInQueryExpression(): void
     {
-        $expression = (new QueryExpression())
+        $expression = new QueryExpression()
             ->and(['age' => greaterThan(21), 'n' => notEquals(3)]);
 
         $this->assertSame(

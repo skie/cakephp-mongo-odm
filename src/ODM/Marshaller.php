@@ -128,7 +128,7 @@ class Marshaller
     {
         $primary = (array)$this->collection->getPrimaryKey();
 
-        $indexed = (new Collection($data))
+        $indexed = new Collection($data)
             ->filter(fn(mixed $row): bool => is_array($row))
             ->groupBy(fn(array $row): string => $this->primaryKeyIndexKey($row, $primary))
             ->map(fn($element, $key) => $key === '' ? $element : $element[0])
@@ -156,7 +156,7 @@ class Marshaller
             unset($indexed[$key]);
         }
 
-        $conditions = (new Collection($indexed))
+        $conditions = new Collection($indexed)
             ->map(fn($data, $key): array => explode(';', (string)$key))
             ->filter(fn(array $keys): bool => count(Hash::filter($keys)) === count($primary))
             ->reduce(function (array $conditions, array $keys) use ($primary): array {

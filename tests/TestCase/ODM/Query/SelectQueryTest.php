@@ -4097,7 +4097,7 @@ class SelectQueryTest extends TestCase
         $collection = $this->getCollectionLocator()->get('Articles');
 
         $query = $collection->find();
-        $window = (new Window())
+        $window = new Window()
             ->partitionBy('$author_id')
             ->sortBy(['_id' => 1])
             ->output('row_num', $query->func()->rowNumber()->getConditions());

@@ -148,7 +148,7 @@ class ConfigTest extends AbstractConfigTestCase
      */
     public function testGetConnection(): void
     {
-        $this->assertFalse((new Config([]))->getConnection());
+        $this->assertFalse(new Config([])->getConnection());
         $config = new Config(['environment' => ['connection' => 'test_mongo']]);
         $this->assertSame('test_mongo', $config->getConnection());
     }

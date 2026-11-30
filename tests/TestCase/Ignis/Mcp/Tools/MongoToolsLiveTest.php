@@ -77,7 +77,7 @@ class MongoToolsLiveTest extends TestCase
             ['email' => 'b@example.com'],
         ]);
 
-        $data = $this->toolJson((new MongoDatabaseSchema())->handle(new Request([
+        $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
             'database' => 'test_mongo',
             'filter' => self::COLLECTION,
         ])));

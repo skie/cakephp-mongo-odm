@@ -276,7 +276,7 @@ class AtlasSearchEngineTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('getDatabase');
 
-        (new AtlasSearchEngine($connection))->update([]);
+        new AtlasSearchEngine($connection)->update([]);
 
         $this->assertTrue(true);
     }
@@ -424,7 +424,7 @@ class AtlasSearchEngineTest extends TestCase
         $engine->fakeDocs = [['_id' => 'a1', 'title' => 'hello mongo', '__count' => 7]];
 
         $table = $this->makeTable();
-        $builder = (new Builder($table, 'mongo'))->where('status', 'active')->whereIn('tag', ['x'])->take(10);
+        $builder = new Builder($table, 'mongo')->where('status', 'active')->whereIn('tag', ['x'])->take(10);
 
         $results = $engine->search($builder);
 
@@ -467,7 +467,7 @@ class AtlasSearchEngineTest extends TestCase
 
         $engine = $this->makeSearchEngine($collection);
 
-        $builder = (new Builder($this->makeTable(), 'mongo'))->whereNotIn('status', ['archived']);
+        $builder = new Builder($this->makeTable(), 'mongo')->whereNotIn('status', ['archived']);
 
         $results = $engine->search($builder);
 
@@ -486,12 +486,12 @@ class AtlasSearchEngineTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('getDatabase');
 
-        $builder = (new Builder($this->makeTable(), 'mongo'))
+        $builder = new Builder($this->makeTable(), 'mongo')
             ->orderBy('_score', 'desc')
             ->orderBy('score', 'desc');
 
         $this->expectException(InvalidArgumentException::class);
-        (new AtlasSearchEngine($connection))->search($builder);
+        new AtlasSearchEngine($connection)->search($builder);
     }
 
     /**
@@ -504,10 +504,10 @@ class AtlasSearchEngineTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('getDatabase');
 
-        $builder = (new Builder($this->makeTable(), 'mongo'))->orderBy('_score', 'asc');
+        $builder = new Builder($this->makeTable(), 'mongo')->orderBy('_score', 'asc');
 
         $this->expectException(InvalidArgumentException::class);
-        (new AtlasSearchEngine($connection))->search($builder);
+        new AtlasSearchEngine($connection)->search($builder);
     }
 
     /**
@@ -521,7 +521,7 @@ class AtlasSearchEngineTest extends TestCase
 
         $engine = $this->makeSearchEngine($collection);
 
-        $builder = (new Builder($this->makeTable(), 'mongo'))
+        $builder = new Builder($this->makeTable(), 'mongo')
             ->orderBy('_score', 'desc')
             ->orderBy('title', 'asc');
 
@@ -894,7 +894,7 @@ class AtlasSearchEngineTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('getDatabase')->willReturn($database);
 
-        (new AtlasSearchEngine($connection))->deleteIndex('probe');
+        new AtlasSearchEngine($connection)->deleteIndex('probe');
 
         $this->assertSame(['probe'], $dropped);
     }

@@ -145,7 +145,7 @@ final class PredicateFunctionsTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('BETWEEN requires an array with exactly 2 values');
-        (new Predicate(PredicateOperation::BETWEEN, [1]))->resolve('n');
+        new Predicate(PredicateOperation::BETWEEN, [1])->resolve('n');
     }
 
     /**
@@ -170,7 +170,7 @@ final class PredicateFunctionsTest extends TestCase
     public function testLikeRejectsNonString(): void
     {
         $this->expectException(TypeError::class);
-        (new Predicate(PredicateOperation::LIKE, [42]))->resolve('title');
+        new Predicate(PredicateOperation::LIKE, [42])->resolve('title');
     }
 
     /**
@@ -264,7 +264,7 @@ final class PredicateFunctionsTest extends TestCase
                 default => [1],
             };
             try {
-                (new Predicate($operation, $values))->resolve('field');
+                new Predicate($operation, $values)->resolve('field');
             } catch (InvalidArgumentException | Error $e) {
                 $this->fail(sprintf(
                     'Operation %s threw: %s',

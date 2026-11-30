@@ -767,10 +767,10 @@ class AssociationTest extends TestCase
      */
     public function testIsOwningSideAcrossAssociationTypes(): void
     {
-        $this->assertFalse((new BelongsTo('AssocBelongsTo', $this->source))->isOwningSide());
-        $this->assertTrue((new HasOne('AssocHasOne', $this->source))->isOwningSide());
-        $this->assertTrue((new HasMany('AssocHasMany', $this->source))->isOwningSide());
-        $this->assertTrue((new BelongsToMany('AssocBelongsToMany', $this->source))->isOwningSide());
+        $this->assertFalse(new BelongsTo('AssocBelongsTo', $this->source)->isOwningSide());
+        $this->assertTrue(new HasOne('AssocHasOne', $this->source)->isOwningSide());
+        $this->assertTrue(new HasMany('AssocHasMany', $this->source)->isOwningSide());
+        $this->assertTrue(new BelongsToMany('AssocBelongsToMany', $this->source)->isOwningSide());
     }
 
     /**

@@ -149,7 +149,7 @@ class SelectLoader implements LoaderInterface
                         )),
                     ];
                 } else {
-                    $keyFilter = (new TupleInExpression($targetKeyFields, array_values($tuples)))
+                    $keyFilter = new TupleInExpression($targetKeyFields, array_values($tuples))
                         ->getConditions();
                 }
             }

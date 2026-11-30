@@ -87,7 +87,7 @@ class MongoDatabaseSchemaTest extends TestCase
         ]);
         $this->registerConnection('mongo_info_summary', $connection);
 
-        $data = $this->toolJson((new MongoDatabaseSchema())->handle(new Request([
+        $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
             'database' => 'mongo_info_summary',
             'summary' => true,
         ])));
@@ -125,7 +125,7 @@ class MongoDatabaseSchemaTest extends TestCase
         ]);
         $this->registerConnection('mongo_info_details', $connection);
 
-        $data = $this->toolJson((new MongoDatabaseSchema())->handle(new Request([
+        $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
             'database' => 'mongo_info_details',
         ])));
 
@@ -169,7 +169,7 @@ class MongoDatabaseSchemaTest extends TestCase
         ]);
         $this->registerConnection('mongo_info_filter', $connection);
 
-        $data = $this->toolJson((new MongoDatabaseSchema())->handle(new Request([
+        $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
             'database' => 'mongo_info_filter',
             'summary' => true,
             'filter' => 'USER',
@@ -188,7 +188,7 @@ class MongoDatabaseSchemaTest extends TestCase
     {
         $this->registerConnection('mongo_info_sql', Mockery::mock(CakeConnection::class));
 
-        $response = (new MongoDatabaseSchema())->handle(new Request([
+        $response = new MongoDatabaseSchema()->handle(new Request([
             'database' => 'mongo_info_sql',
         ]));
 
@@ -206,7 +206,7 @@ class MongoDatabaseSchemaTest extends TestCase
      */
     public function testMissingConnectionReturnsError(): void
     {
-        $response = (new MongoDatabaseSchema())->handle(new Request([
+        $response = new MongoDatabaseSchema()->handle(new Request([
             'database' => 'mongo_info_ghost',
         ]));
 
@@ -229,7 +229,7 @@ class MongoDatabaseSchemaTest extends TestCase
         ]);
         $this->registerConnection('mongo_info_count', $connection);
 
-        $data = $this->toolJson((new MongoDatabaseSchema())->handle(new Request([
+        $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
             'database' => 'mongo_info_count',
             'summary' => true,
         ])));
@@ -253,7 +253,7 @@ class MongoDatabaseSchemaTest extends TestCase
         ]);
         $this->registerConnection('mongo_info_row', $connection);
 
-        $data = $this->toolJson((new MongoDatabaseSchema())->handle(new Request([
+        $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
             'database' => 'mongo_info_row',
         ])));
 
@@ -275,7 +275,7 @@ class MongoDatabaseSchemaTest extends TestCase
         ]);
         $this->swapMongoConnection($connection);
 
-        $data = $this->toolJson((new MongoDatabaseSchema())->handle(new Request([
+        $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
             'summary' => true,
         ])));
 
@@ -292,7 +292,7 @@ class MongoDatabaseSchemaTest extends TestCase
      */
     public function testToolNameDoesNotCollideWithIgnisBuiltins(): void
     {
-        $this->assertSame('mongo-database-schema', (new MongoDatabaseSchema())->name());
+        $this->assertSame('mongo-database-schema', new MongoDatabaseSchema()->name());
     }
 
     /**

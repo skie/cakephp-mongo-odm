@@ -2179,13 +2179,7 @@ class BelongsToManyTest extends TestCase
      */
     private function pipelineHasStage(array $pipeline, string $operator): bool
     {
-        foreach ($pipeline as $stage) {
-            if (is_array($stage) && array_key_exists($operator, $stage)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($pipeline, fn($stage): bool => is_array($stage) && array_key_exists($operator, $stage));
     }
 
     /**

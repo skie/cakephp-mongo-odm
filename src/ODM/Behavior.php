@@ -239,7 +239,7 @@ abstract class Behavior implements EventListenerInterface
 
         $baseMethods = get_class_methods(self::class);
         $finders = [];
-        foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+        foreach (new ReflectionClass($class)->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
             $name = $method->getName();
             if (!in_array($name, $baseMethods, true) && !in_array($name, $events, true) && str_starts_with($name, 'find')) {
                 $finders[lcfirst(substr($name, 4))] = $name;
@@ -247,7 +247,7 @@ abstract class Behavior implements EventListenerInterface
         }
 
         $methods = [];
-        foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+        foreach (new ReflectionClass($class)->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
             $name = $method->getName();
             if (in_array($name, $baseMethods, true)) {
                 continue;

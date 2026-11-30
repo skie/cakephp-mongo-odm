@@ -89,7 +89,7 @@ class EmbeddedNestedTest extends TestCase
      */
     protected function invoke(object $association, string $method, mixed ...$args): mixed
     {
-        return (new ReflectionMethod($association, $method))->invoke($association, ...$args);
+        return new ReflectionMethod($association, $method)->invoke($association, ...$args);
     }
 
     /**

@@ -442,13 +442,7 @@ trait SemiJoinTrait
      */
     protected function isOperatorMap(array $value): bool
     {
-        foreach ($value as $key => $ignored) {
-            if (!is_string($key) || !str_starts_with($key, '$')) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($value, fn($ignored, $key): bool => is_string($key) && str_starts_with($key, '$'));
     }
 
     /**

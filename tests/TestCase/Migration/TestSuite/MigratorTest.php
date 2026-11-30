@@ -348,7 +348,7 @@ class MigratorTest extends TestCase
         $this->connection->getCollection('cake_migrations')->updateMany([], ['$set' => ['end_time' => $yesterday]]);
 
         // Roll back the second set (no plugin) so its migration is down again.
-        (new Migrations(['connection' => 'migrator']))->rollback(['source' => 'Migrations2']);
+        new Migrations(['connection' => 'migrator'])->rollback(['source' => 'Migrations2']);
 
         $migrator->runMany($options, false);
 

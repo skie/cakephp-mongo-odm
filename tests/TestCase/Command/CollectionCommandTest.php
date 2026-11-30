@@ -53,7 +53,7 @@ class CollectionCommandTest extends TestCase
     public function testDocumentName(): void
     {
         $command = new CollectionCommand();
-        $method = (new ReflectionClass($command))->getMethod('documentName');
+        $method = new ReflectionClass($command)->getMethod('documentName');
 
         $this->assertSame('Article', $method->invoke($command, 'Articles'));
         $this->assertSame('Author', $method->invoke($command, 'Authors'));
@@ -67,7 +67,7 @@ class CollectionCommandTest extends TestCase
     public function testDocumentClassFor(): void
     {
         $command = new CollectionCommand();
-        $method = (new ReflectionClass($command))->getMethod('documentClassFor');
+        $method = new ReflectionClass($command)->getMethod('documentClassFor');
 
         $this->assertSame(
             Article::class,

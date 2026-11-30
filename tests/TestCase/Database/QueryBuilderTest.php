@@ -98,7 +98,7 @@ class QueryBuilderTest extends TestCase
         $date = new UTCDateTime(1174257923000);
         $builder = new QueryBuilder();
         $builder->where(
-            (new QueryExpression())
+            new QueryExpression()
                 ->equals('_id', $id)
                 ->equals('created', $date),
         );
@@ -300,7 +300,7 @@ class QueryBuilderTest extends TestCase
      */
     public function testSliceProjectionTraverse(): void
     {
-        $expression = (new QueryBuilder())->sliceProjection('addresses', 0, 10);
+        $expression = new QueryBuilder()->sliceProjection('addresses', 0, 10);
         $visited = [];
         $expression->traverse(static function (mixed $node) use (&$visited): void {
             $visited[] = $node;
@@ -593,7 +593,7 @@ class QueryBuilderTest extends TestCase
      */
     public function testLimit(): void
     {
-        $this->assertSame(['$limit' => 5], (new QueryBuilder())->limit(5));
+        $this->assertSame(['$limit' => 5], new QueryBuilder()->limit(5));
     }
 
     /**

@@ -17,7 +17,7 @@ class AggregationQueryTraitTest extends TestCase
 {
     public function testLookupSimpleForm(): void
     {
-        $query = (new SelectQuery())
+        $query = new SelectQuery()
             ->lookup('Comments', [
                 'localField' => 'author_id',
                 'foreignField' => '_id',
@@ -31,7 +31,7 @@ class AggregationQueryTraitTest extends TestCase
 
     public function testLookupPipelineClosure(): void
     {
-        $query = (new SelectQuery())
+        $query = new SelectQuery()
             ->lookup('Comments', [
                 'let' => ['authorId' => '$_id'],
                 'pipeline' => static fn(SelectQuery $q): SelectQuery => $q->where(['approved' => true]),
@@ -50,7 +50,7 @@ class AggregationQueryTraitTest extends TestCase
 
     public function testStageSugarMethodsAppendInOrder(): void
     {
-        $query = (new SelectQuery())
+        $query = new SelectQuery()
             ->unwind('$comments')
             ->addFields(['score' => ['$multiply' => ['$x', 2]]])
             ->sample(10)
@@ -68,7 +68,7 @@ class AggregationQueryTraitTest extends TestCase
 
     public function testReplaceAndSetSugarMethods(): void
     {
-        $query = (new SelectQuery())
+        $query = new SelectQuery()
             ->replaceRoot('$author')
             ->setFields(['published' => true])
             ->unionWith('archives');
@@ -129,7 +129,7 @@ class AggregationQueryTraitTest extends TestCase
      */
     public function testRemainingStageSugarMethods(): void
     {
-        $query = (new SelectQuery())
+        $query = new SelectQuery()
             ->facet(['byTag' => [['$sortByCount' => '$tag']]])
             ->replaceWith(['$mergeObjects' => ['$a', '$b']])
             ->search(['text' => ['query' => 'cake', 'path' => 'title']])
@@ -153,7 +153,7 @@ class AggregationQueryTraitTest extends TestCase
     public function testLookupRawPipelineArray(): void
     {
         $pipeline = [['$match' => ['approved' => true]], ['$limit' => 5]];
-        $query = (new SelectQuery())
+        $query = new SelectQuery()
             ->lookup('Comments', [
                 'let' => ['authorId' => '$_id'],
                 'pipeline' => $pipeline,
@@ -175,7 +175,7 @@ class AggregationQueryTraitTest extends TestCase
      */
     public function testLookupPipelineClosureWithStages(): void
     {
-        $query = (new SelectQuery())
+        $query = new SelectQuery()
             ->lookup('Comments', [
                 'let' => ['authorId' => '$_id'],
                 'pipeline' => static fn(SelectQuery $q): SelectQuery => $q->pipeline([
@@ -199,7 +199,7 @@ class AggregationQueryTraitTest extends TestCase
      */
     public function testLookupPipelineClosureWithoutResult(): void
     {
-        $query = (new SelectQuery())
+        $query = new SelectQuery()
             ->lookup('Comments', [
                 'let' => ['authorId' => '$_id'],
                 'pipeline' => static function (SelectQuery $q): void {
@@ -236,7 +236,7 @@ class AggregationQueryTraitTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
 
-        (new SelectQuery())->addFields(['bad' => $expression]);
+        new SelectQuery()->addFields(['bad' => $expression]);
     }
 
     /**

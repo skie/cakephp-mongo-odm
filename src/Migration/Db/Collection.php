@@ -879,7 +879,7 @@ class Collection
      */
     protected function execute(Intent $intent): void
     {
-        (new Plan($intent))->execute($this->getAdapter());
+        new Plan($intent)->execute($this->getAdapter());
     }
 
     /**

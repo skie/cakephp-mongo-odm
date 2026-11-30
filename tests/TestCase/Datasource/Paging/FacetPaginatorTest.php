@@ -78,7 +78,7 @@ class FacetPaginatorTest extends TestCase
         $query::$executions = 0;
         $query->orderBy(['n' => 1]);
 
-        $result = (new FacetPaginator())->paginate($query, 2, 3);
+        $result = new FacetPaginator()->paginate($query, 2, 3);
 
         $this->assertSame(1, $query::$executions);
         $this->assertSame([4, 5, 6], array_column($result->toArray(), 'n'));
@@ -98,7 +98,7 @@ class FacetPaginatorTest extends TestCase
 
         $before = $query->compile();
 
-        (new FacetPaginator())->paginate($query, 2, 3);
+        new FacetPaginator()->paginate($query, 2, 3);
 
         $this->assertEquals($before, $query->compile());
         $this->assertSame('find', $query->compile()['type']);
@@ -116,7 +116,7 @@ class FacetPaginatorTest extends TestCase
         $query = new SelectQuery($this->connection, $this->collection);
         $query->orderBy(['n' => 1]);
 
-        $result = (new FacetPaginator(3))->paginate($query, 2);
+        $result = new FacetPaginator(3)->paginate($query, 2);
 
         $this->assertSame(3, $result->perPage());
         $this->assertSame([4, 5, 6], array_column($result->toArray(), 'n'));
@@ -136,7 +136,7 @@ class FacetPaginatorTest extends TestCase
         $query = new SelectQuery($this->connection, $this->collection);
         $query->orderBy(['n' => 1]);
 
-        $result = (new FacetPaginator(20, 5))->paginate($query, 1, 50);
+        $result = new FacetPaginator(20, 5)->paginate($query, 1, 50);
 
         $this->assertSame(5, $result->perPage());
         $this->assertSame([1, 2, 3, 4, 5], array_column($result->toArray(), 'n'));
@@ -156,7 +156,7 @@ class FacetPaginatorTest extends TestCase
 
         $query = new SelectQuery($this->connection, $this->collection);
 
-        (new FacetPaginator())->paginate($query, 0);
+        new FacetPaginator()->paginate($query, 0);
     }
 
     /**
@@ -196,7 +196,7 @@ class FacetPaginatorTest extends TestCase
         $query->orderBy(['n' => 1]);
 
         try {
-            (new FacetPaginator())->paginate($query, 5, 3);
+            new FacetPaginator()->paginate($query, 5, 3);
             $this->fail('Expected PageOutOfBoundsException was not thrown.');
         } catch (PageOutOfBoundsException $pageOutOfBoundsException) {
             $this->assertSame(5, $pageOutOfBoundsException->getAttributes()['requestedPage']);
@@ -213,8 +213,8 @@ class FacetPaginatorTest extends TestCase
     {
         $query = new SelectQuery($this->connection, $this->collection);
 
-        $first = (new FacetPaginator())->paginate($query, 1, 5);
-        $beyond = (new FacetPaginator())->paginate($query, 4, 5);
+        $first = new FacetPaginator()->paginate($query, 1, 5);
+        $beyond = new FacetPaginator()->paginate($query, 4, 5);
 
         foreach ([$first, $beyond] as $result) {
             $this->assertSame([], $result->toArray());
@@ -282,7 +282,7 @@ class FacetPaginatorTest extends TestCase
         $query = new SelectQuery($this->connection, $this->collection);
         $query->orderBy(['n' => 1]);
 
-        $result = (new FacetPaginator())->paginate($query, 2, 3);
+        $result = new FacetPaginator()->paginate($query, 2, 3);
 
         $this->assertSame(7, $result->pagingParam('totalCount'));
         $this->assertSame(3, $result->pagingParam('pageCount'));

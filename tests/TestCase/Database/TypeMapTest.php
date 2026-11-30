@@ -72,7 +72,7 @@ class TypeMapTest extends TestCase
         $map = new TypeMap(['created' => 'datetime']);
         $map->setTypes(['created' => 'time', 'views' => 'integer']);
         $this->assertSame('time', $map->type('created'));
-        $this->assertSame('datetime', (new TypeMap(['created' => 'datetime']))->type('created'));
+        $this->assertSame('datetime', new TypeMap(['created' => 'datetime'])->type('created'));
         $this->assertNull($map->type('missing'));
     }
 
