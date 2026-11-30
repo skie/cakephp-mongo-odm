@@ -104,6 +104,6 @@ class GeospatialExpression extends AbstractExpression
     #[Override]
     public function getConditions(): array
     {
-        return $this->conditions;
+        return $this->compile();
     }
 }

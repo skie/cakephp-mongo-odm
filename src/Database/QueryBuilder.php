@@ -486,7 +486,7 @@ class QueryBuilder
      */
     public static function isLogicalKey(string $key): bool
     {
-        return in_array(strtoupper(ltrim($key, '$')), ['OR', 'AND', 'NOT', 'XOR'], true);
+        return in_array(strtoupper(ltrim($key, '$')), ['OR', 'AND', 'NOT', 'NOR', 'XOR'], true);
     }
 
     /**

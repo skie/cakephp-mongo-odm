@@ -24,6 +24,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @rewritten-from \Doctrine\ODM\MongoDB\Tests\Aggregation\BuilderTest
  */
 #[CoversClass(AggregationBuilder::class)]
+#[CoversClass(Stage::class)]
 class AggregationBuilderTest extends TestCase
 {
     /**
@@ -362,5 +363,75 @@ class AggregationBuilderTest extends TestCase
         $builder->addStage('$limit', 10);
 
         $this->assertEquals([['$limit' => ['limit' => 10]]], $builder->getPipeline());
+    }
+
+    /**
+     * Test every Stage factory re-export appends its stage.
+     *
+     * Runs off the Stage objects (not the builder) so the base-class
+     * delegation is covered; the pipeline is read uncompiled to avoid
+     * tripping build-time validation with intentionally minimal args.
+     *
+     * @return void
+     */
+    public function testStageReexports(): void
+    {
+        $builder = new AggregationBuilder();
+        $stage = $builder->match(['status' => 'active']);
+        $stage = $stage->group(['_id' => '$category']);
+        $stage = $stage->sort(['_id' => 1]);
+        $stage = $stage->project(['name' => 1]);
+        $stage = $stage->lookup('categories');
+        $stage = $stage->unwind('$tags');
+        $stage = $stage->addFields();
+        $stage = $stage->set();
+        $stage = $stage->limit(10);
+        $stage = $stage->skip(5);
+        $stage = $stage->count('total');
+        $stage = $stage->replaceRoot(['x' => 1]);
+        $stage = $stage->replaceWith(['x' => 1]);
+        $stage = $stage->unsetFields(['a']);
+        $stage = $stage->bucket('$price', [0, 100]);
+        $stage = $stage->bucketAuto('$price', 5);
+        $stage = $stage->facet();
+        $stage = $stage->graphLookup('categories', '$a', 'b', 'c', 'd');
+        $stage = $stage->merge('out');
+        $stage = $stage->out('out');
+        $stage = $stage->sample(3);
+        $stage = $stage->unionWith('other');
+        $stage = $stage->redact(['$cond' => 1]);
+        $stage = $stage->densify('ts');
+        $stage = $stage->fill();
+        $stage = $stage->setWindowFields();
+        $stage = $stage->search(['index' => 'default']);
+        $stage = $stage->vectorSearch([0.1], 'vec');
+        $stage = $stage->collStats();
+        $stage = $stage->indexStats();
+        $stage = $stage->geoNear(['x' => 1], 'dist');
+        $stage = $stage->sortByCount('$a');
+        $stage = $stage->documents([]);
+        $stage = $stage->searchMeta([]);
+        $stage = $stage->changeStream();
+        $stage = $stage->currentOp();
+        $stage = $stage->planCacheStats();
+        $stage = $stage->changeStreamSplitLargeEvent();
+        $stage = $stage->listLocalSessions();
+        $stage = $stage->listSessions();
+        $stage = $stage->listSampledQueries();
+        $stage = $stage->listSearchIndexes();
+        $stage = $stage->shardedDataDistribution();
+        $stage = $stage->match(['status' => 'ok']);
+        $stage = $stage->addStage('$limit', ['limit' => 1]);
+
+        $this->assertInstanceOf(Stage::class, $stage);
+
+        $stages = $builder->getPipelineInstance()->getStages();
+        $this->assertContainsOnlyInstancesOf(Stage::class, $stages);
+        $this->assertCount(45, $stages);
+
+        $operators = array_map(fn(Stage $s): string => (string)array_key_first($s->getExpression()), $stages);
+        $this->assertSame('$match', $operators[0]);
+        $this->assertSame('$match', $operators[43]);
+        $this->assertSame('$limit', $operators[44]);
     }
 }

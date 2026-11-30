@@ -10,6 +10,7 @@ use Crustum\Mongo\Database\Expression\QueryExpression;
 use Error;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversFunction;
 use TypeError;
 use function Crustum\Mongo\Database\Expression\between;
 use function Crustum\Mongo\Database\Expression\comparison;
@@ -37,6 +38,25 @@ use function Crustum\Mongo\Database\Expression\notLike;
  * @ported-from \Cake\Test\TestCase\Database\Expression\FunctionsTest
  */
 #[CoversClass(Predicate::class)]
+#[CoversFunction('Crustum\Mongo\Database\Expression\between')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\comparison')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\equals')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\greaterThan')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\greaterThanOrEquals')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\in')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\inOrNull')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\isDistinctFrom')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\isNotDistinctFrom')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\isNotNull')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\isNull')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\lessThan')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\lessThanOrEquals')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\like')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\notBetween')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\notEquals')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\notIn')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\notInOrNull')]
+#[CoversFunction('Crustum\Mongo\Database\Expression\notLike')]
 final class PredicateFunctionsTest extends TestCase
 {
     /**

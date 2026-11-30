@@ -18,6 +18,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * Tests the Db\Plan\Plan conflict resolution and execution ordering.
  */
 #[CoversClass(Plan::class)]
+#[CoversClass(Intent::class)]
+#[CoversClass(AddField::class)]
+#[CoversClass(AddIndex::class)]
+#[CoversClass(CreateCollection::class)]
+#[CoversClass(DropCollection::class)]
+#[CoversClass(DropIndex::class)]
 class PlanTest extends TestCase
 {
     /**

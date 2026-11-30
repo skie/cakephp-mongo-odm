@@ -23,6 +23,17 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * Direct shape tables for every stage payload validator.
  */
 #[CoversClass(AddFieldsPayloadValidator::class)]
+#[CoversClass(BucketAutoPayloadValidator::class)]
+#[CoversClass(BucketPayloadValidator::class)]
+#[CoversClass(CollStatsPayloadValidator::class)]
+#[CoversClass(CountPayloadValidator::class)]
+#[CoversClass(FacetPayloadValidator::class)]
+#[CoversClass(GeoNearPayloadValidator::class)]
+#[CoversClass(LookupPayloadValidator::class)]
+#[CoversClass(MatchPayloadValidator::class)]
+#[CoversClass(ProjectPayloadValidator::class)]
+#[CoversClass(SetPayloadValidator::class)]
+#[CoversClass(SortPayloadValidator::class)]
 class StageValidatorsTest extends TestCase
 {
     /**

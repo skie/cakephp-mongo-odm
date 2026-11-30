@@ -141,6 +141,55 @@ class EmbeddedFilterContainTest extends TestCase
     }
 
     /**
+     * Tests that OR/NOT condition groups trim the array server-side.
+     *
+     * @return void
+     */
+    public function testContainLogicalGroups(): void
+    {
+        $users = $this->users();
+
+        $result = $users->find()
+            ->contain(['Addresses' => fn($query) => $query->where(['OR' => [['city' => 'LA'], ['city' => 'SF']]])])
+            ->orderBy(['username' => 'ASC'])
+            ->toArray();
+        $this->assertCount(2, $result);
+        $this->assertSame(['LA'], array_map(fn($a) => $a->get('city'), $result[0]->get('addresses')));
+        $this->assertSame(['SF'], array_map(fn($a) => $a->get('city'), $result[1]->get('addresses')));
+
+        $result = $users->find()
+            ->contain(['Addresses' => fn($query) => $query->where(['NOT' => ['city' => 'LA']])])
+            ->orderBy(['username' => 'ASC'])
+            ->toArray();
+        $this->assertCount(2, $result);
+        $this->assertSame(['NYC'], array_map(fn($a) => $a->get('city'), $result[0]->get('addresses')));
+        $this->assertSame(['SF'], array_map(fn($a) => $a->get('city'), $result[1]->get('addresses')));
+    }
+
+    /**
+     * Tests a nested logical group trims the array server-side.
+     *
+     * @return void
+     */
+    public function testContainNestedGroups(): void
+    {
+        $users = $this->users();
+
+        $result = $users->find()
+            ->contain(['Addresses' => fn($query) => $query->where([
+                'AND' => [
+                    'OR' => [['city' => 'LA'], ['city' => 'SF']],
+                    'zip' => '90001',
+                ],
+            ])])
+            ->orderBy(['username' => 'ASC'])
+            ->toArray();
+        $this->assertCount(2, $result);
+        $this->assertSame(['LA'], array_map(fn($a) => $a->get('city'), $result[0]->get('addresses')));
+        $this->assertSame([], array_map(fn($a) => $a->get('city'), $result[1]->get('addresses')));
+    }
+
+    /**
      * Tests that saving a trimmed list follows the replace strategy.
      *
      * @return void
