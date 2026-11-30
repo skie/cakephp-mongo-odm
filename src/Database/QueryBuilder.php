@@ -395,6 +395,19 @@ class QueryBuilder
     }
 
     /**
+     * Returns a NOR query combining multiple conditions
+     *
+     * Matches documents where no branch matches (`$nor`).
+     *
+     * @param \Crustum\Mongo\Database\Expression\Expression|array<int, mixed> ...$expressions The expressions to combine
+     * @return \Crustum\Mongo\Database\Expression\QueryExpression
+     */
+    public function nor(array|Expression ...$expressions): QueryExpression
+    {
+        return new QueryExpression($expressions, '$nor');
+    }
+
+    /**
      * Creates a greater than comparison
      *
      * @param string $field The field to compare
@@ -599,14 +612,14 @@ class QueryBuilder
     {
         $result = [];
         foreach ($conditions as $key => $value) {
-            if (is_string($key) && in_array(strtoupper($key), ['AND', 'OR', 'NOT'], true)) {
+            if (is_string($key) && in_array(strtoupper($key), ['AND', 'OR', 'NOT', 'NOR'], true)) {
                 $operator = '$' . strtolower($key);
                 if ($operator === '$not') {
                     $result['$nor'] = [is_array($value) ? $this->parse($value) : $value];
                 } else {
                     $parsed = [];
                     foreach ((array)$value as $k => $v) {
-                        if (is_string($k) && in_array(strtoupper($k), ['AND', 'OR', 'NOT'], true)) {
+                        if (is_string($k) && in_array(strtoupper($k), ['AND', 'OR', 'NOT', 'NOR'], true)) {
                             $nestedOp = '$' . strtolower($k);
                             $nestedConditions = [];
                             foreach ((array)$v as $nk => $nv) {

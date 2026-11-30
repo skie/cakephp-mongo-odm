@@ -521,6 +521,26 @@ class QueryExpressionTest extends TestCase
     }
 
     /**
+     * Test the nor() helper joins branches with $nor.
+     *
+     * @return void
+     */
+    public function testNorHelper(): void
+    {
+        $expression = new QueryExpression();
+        $result = $expression->nor(['a' => 1]);
+
+        $this->assertInstanceOf(QueryExpression::class, $result);
+        $this->assertSame('$nor', $result->getConjunction());
+        $this->assertEquals(['$nor' => [['a' => 1]]], $result->getConditions());
+
+        $expression = new QueryExpression();
+        $result = $expression->nor(fn($exp) => $exp->add(['a' => 1])->add(['b' => 2]));
+
+        $this->assertEquals(['$nor' => [['a' => 1], ['b' => 2]]], $result->getConditions());
+    }
+
+    /**
      * Test the distinct-from helpers compile null-safe comparisons.
      *
      * @return void

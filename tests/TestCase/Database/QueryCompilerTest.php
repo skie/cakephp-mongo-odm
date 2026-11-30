@@ -586,6 +586,19 @@ class QueryCompilerTest extends TestCase
     }
 
     /**
+     * Test NOR conditions compile to `$nor` through the group list.
+     *
+     * @return void
+     */
+    public function testWhereNor(): void
+    {
+        $this->compiler->where(['NOR' => [['a' => 1], ['b' => 2]]]);
+        $result = $this->compiler->compile();
+
+        $this->assertFilter(['$nor' => [['a' => 1], ['b' => 2]]], $result);
+    }
+
+    /**
      * Test nested OR-of-AND compiles to Mongo list form.
      *
      * @return void

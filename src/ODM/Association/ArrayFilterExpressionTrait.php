@@ -134,7 +134,7 @@ trait ArrayFilterExpressionTrait
 
         return match ($operator) {
             'OR' => $func->or($parts),
-            'NOT' => $func->nor($parts),
+            'NOT' => $func->not($func->and($parts)),
             'NOR' => $func->not($func->or($parts)),
             default => $func->and($parts),
         };

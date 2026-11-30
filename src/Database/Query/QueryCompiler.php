@@ -1183,7 +1183,7 @@ class QueryCompiler
                 continue;
             }
 
-            if (is_string($key) && (str_starts_with($key, '$') || in_array(strtoupper($key), ['AND', 'OR', 'NOT'], true))) {
+            if (is_string($key) && (str_starts_with($key, '$') || in_array(strtoupper($key), ['AND', 'OR', 'NOT', 'NOR'], true))) {
                 $conditions[$key] = is_array($value) ? $this->castConditions($value, $types) : $value;
                 continue;
             }

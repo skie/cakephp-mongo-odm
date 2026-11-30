@@ -413,6 +413,45 @@ class QueryBuilderTest extends TestCase
         $or = $builder->or(['a' => 1], ['b' => 2]);
         $this->assertInstanceOf(QueryExpression::class, $or);
         $this->assertSame(['$or' => [['a' => 1], ['b' => 2]]], $or->getConditions());
+
+        $nor = $builder->nor(['a' => 1], ['b' => 2]);
+        $this->assertInstanceOf(QueryExpression::class, $nor);
+        $this->assertSame(['$nor' => [['a' => 1], ['b' => 2]]], $nor->getConditions());
+    }
+
+    /**
+     * Test NOR as a first-level condition key, mirroring AND/OR.
+     *
+     * @return void
+     */
+    public function testNorFirstLevelKey(): void
+    {
+        $builder = new QueryBuilder();
+
+        $this->assertSame(
+            ['$nor' => [['a' => 1], ['b' => 2]]],
+            $builder->parse(['NOR' => [['a' => 1], ['b' => 2]]]),
+        );
+        $this->assertSame(
+            ['$nor' => [['a' => 1], ['b' => 2]]],
+            $builder->parse(['nor' => [['a' => 1], ['b' => 2]]]),
+        );
+        $this->assertSame(
+            ['$nor' => [['a' => 1]]],
+            $builder->parse(['NOR' => ['a' => 1]]),
+        );
+        $this->assertSame(
+            ['$and' => [['$nor' => [['a' => 1]]]]],
+            $builder->parse(['AND' => ['NOR' => ['a' => 1]]]),
+        );
+        $this->assertSame(
+            ['$nor' => [['$nor' => [['a' => 1]]]]],
+            $builder->parse(['NOR' => ['NOR' => ['a' => 1]]]),
+        );
+        $this->assertSame(
+            ['$nor' => []],
+            $builder->parse(['NOR' => []]),
+        );
     }
 
     /**

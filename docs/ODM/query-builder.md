@@ -907,7 +907,7 @@ The following predicate functions are available:
 Predicates work wherever the query builder accepts condition arrays, including
 `where()`, `having()`, join conditions, and `case()->when()`. They must be
 assigned to field keys, rather than passed as numeric array entries or directly
-as the value of `AND`, `OR`, or `NOT`.
+as the value of `AND`, `OR`, `NOT`, or `NOR`.
 
 Use nested arrays to combine predicates with boolean operators. If you need more
 than one condition on the same field, put each condition in its own array to
@@ -997,6 +997,8 @@ to that expression are joined together.
 
 - `and()` creates new expression objects that join all conditions with `$and`.
 - `or()` creates new expression objects that join all conditions with `$or`.
+- `nor()` creates new expression objects that join all conditions with `$nor`
+  (matches documents where no branch matches).
 
 Conditions
 These are added to the expression and automatically joined together
