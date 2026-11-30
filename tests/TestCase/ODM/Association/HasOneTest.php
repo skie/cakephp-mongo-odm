@@ -417,6 +417,7 @@ class HasOneTest extends TestCase
     {
         $users = $this->getCollectionLocator()->get('Users');
         $users->hasOne('Profiles');
+
         $assoc = $users->getAssociation('Profiles');
 
         $user = $users->newDocument([

@@ -449,9 +449,7 @@ class QueryTest extends TestCase
     public function testJoinStringForm(): void
     {
         $query = new SelectQuery($this->connection, 'authors');
-        $this->assertSame($query, $query->join('profiles', static function (SelectQuery $q): SelectQuery {
-            return $q->where(['status' => 'active']);
-        }));
+        $this->assertSame($query, $query->join('profiles', static fn(SelectQuery $q): SelectQuery => $q->where(['status' => 'active'])));
 
         $this->assertSame(['profiles' => 'profiles'], $query->getJoinAliases());
 
@@ -472,9 +470,7 @@ class QueryTest extends TestCase
         $query = new SelectQuery($this->connection, 'authors');
         $query->leftJoin(
             ['p' => 'profiles'],
-            static function (SelectQuery $q): SelectQuery {
-                return $q->where(['status' => 'active']);
-            },
+            static fn(SelectQuery $q): SelectQuery => $q->where(['status' => 'active']),
             ['asArray' => true],
         );
 
@@ -496,9 +492,7 @@ class QueryTest extends TestCase
         $query = new SelectQuery($this->connection, 'authors');
         $query->join(
             ['jt' => 'tags'],
-            static function (SelectQuery $q): SelectQuery {
-                return $q->where(['jt.status' => 'active', 'authors.name' => 'x']);
-            },
+            static fn(SelectQuery $q): SelectQuery => $q->where(['jt.status' => 'active', 'authors.name' => 'x']),
         );
 
         $lookup = $query->compile()['pipeline'][0]['$lookup'];
@@ -728,6 +722,7 @@ class QueryTest extends TestCase
     {
         $query = new SelectQuery($this->connection, 'authors');
         $query->where(['author_id' => outerRef('_id')]);
+
         $info = $query->__debugInfo();
 
         $this->assertSame('SQL could not be generated for this query as it is incomplete.', $info['sql']);

@@ -485,6 +485,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasOne('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $document = $articles->get('000000000000000000000001');
@@ -499,6 +500,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $this->expectException(DatabaseException::class);
@@ -513,6 +515,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
         $assoc->setBindingKey([]);
 
@@ -528,6 +531,7 @@ class AssociationCoverageTest extends TestCase
     {
         $comments = $this->getCollectionLocator()->get('Comments');
         $comments->belongsTo('Articles');
+
         $assoc = $comments->getAssociation('Articles');
         $assoc->setForeignKey(null);
 
@@ -543,6 +547,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $pipeline = $assoc->buildPipeline(['foreignKey' => false]);
@@ -557,6 +562,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $pipeline = $assoc->buildPipeline(['foreignKey' => '']);
@@ -571,6 +577,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $pipeline = $assoc->buildPipeline([
@@ -596,6 +603,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $pipeline = $assoc->buildPipeline([
@@ -614,6 +622,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $pipeline = $assoc->buildPipeline([
@@ -632,6 +641,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasOne('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $pipeline = $assoc->buildPipeline([
@@ -664,6 +674,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $pipeline = $assoc->buildPipeline(['fields' => ['comment' => 1]]);
@@ -729,6 +740,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $pipeline = $assoc->buildPipeline(['sort' => ['Comments.created' => 'DESC']]);
@@ -757,6 +769,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $pipeline = $assoc->buildPipeline(['sort' => ['id' => 'DESC']]);
@@ -785,6 +798,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasOne('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $this->assertSame(['title' => 'x', 'comment' => null], $assoc->defaultRowValue(['title' => 'x'], true));
@@ -811,6 +825,7 @@ class AssociationCoverageTest extends TestCase
         $expected = $locator->get('Comments');
         $articles = $locator->get('Articles');
         $articles->hasMany('Comments');
+
         $assoc = $articles->getAssociation('Comments');
 
         $this->assertSame($expected, $assoc->getTarget());
@@ -824,6 +839,7 @@ class AssociationCoverageTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('TestPlugin.Comments', ['className' => 'TestPlugin.Comments']);
+
         $assoc = $articles->getAssociation('Comments');
 
         $this->assertInstanceOf(
@@ -839,8 +855,10 @@ class AssociationCoverageTest extends TestCase
     {
         $locator = $this->getCollectionLocator();
         $locator->get('Comments');
+
         $articles = $locator->get('Articles');
         $articles->hasMany('Comments', ['className' => ArticlesCollection::class]);
+
         $assoc = $articles->getAssociation('Comments');
 
         $this->expectException(DatabaseException::class);
@@ -860,6 +878,7 @@ class AssociationCoverageTest extends TestCase
         $query = $articles->find();
         $surrogate = $comments->find();
         $surrogate->formatResults(fn($results) => $results);
+
         $assoc->formatAssociationResults($query, $surrogate, [
             'propertyPath' => 'comments',
             'formatterQuery' => 'not-a-query',

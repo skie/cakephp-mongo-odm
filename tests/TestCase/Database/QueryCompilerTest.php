@@ -849,7 +849,7 @@ class QueryCompilerTest extends TestCase
      */
     public function testAndWhereClosureAndString(): void
     {
-        $this->compiler->where(['a' => 1])->andWhere(fn($builder) => ['b' => 2]);
+        $this->compiler->where(['a' => 1])->andWhere(fn($builder): array => ['b' => 2]);
         $result = $this->compiler->compile();
         $this->assertFilter(['$and' => [['a' => 1], ['b' => 2]]], $result);
 
@@ -1100,7 +1100,7 @@ class QueryCompilerTest extends TestCase
     public function testHavingClosureExpressionString(): void
     {
         $compiler = new QueryCompiler();
-        $compiler->groupBy('category')->having(fn($builder) => ['m' => 1]);
+        $compiler->groupBy('category')->having(fn($builder): array => ['m' => 1]);
         $this->assertSame(['m' => 1], $compiler->getHaving());
 
         $compiler = new QueryCompiler();
@@ -1153,7 +1153,7 @@ class QueryCompilerTest extends TestCase
         $this->assertSame(['$and' => [['m' => 1], ['n' => 2]]], $compiler->getHaving());
 
         $compiler = new QueryCompiler();
-        $compiler->andHaving(fn($builder) => ['m' => 1]);
+        $compiler->andHaving(fn($builder): array => ['m' => 1]);
         $this->assertSame(['m' => 1], $compiler->getHaving());
     }
 
@@ -1340,6 +1340,7 @@ class QueryCompilerTest extends TestCase
 
         $compiler = new QueryCompiler($driver);
         $compiler->where(['$or' => [['n' => '5']], 'AND' => ['m' => 1]], ['n' => 'integer']);
+
         $filter = $compiler->getFilter();
         $this->assertSame(5, $filter['$or'][0]['n']);
     }

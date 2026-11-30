@@ -582,8 +582,8 @@ class MongoDriverTest extends TestCase
 
         try {
             $driver->getManager()->selectServer();
-        } catch (Throwable $e) {
-            $this->markTestSkipped('MongoDB unavailable: ' . $e->getMessage());
+        } catch (Throwable $throwable) {
+            $this->markTestSkipped('MongoDB unavailable: ' . $throwable->getMessage());
         }
 
         $driver->getDatabase();
@@ -631,8 +631,8 @@ class MongoDriverTest extends TestCase
 
         try {
             $driver->getManager()->selectServer();
-        } catch (Throwable $e) {
-            $this->markTestSkipped('MongoDB unavailable: ' . $e->getMessage());
+        } catch (Throwable $throwable) {
+            $this->markTestSkipped('MongoDB unavailable: ' . $throwable->getMessage());
         }
 
         $this->assertTrue($driver->supports(DriverFeature::Window));

@@ -33,6 +33,7 @@ use MongoDB\Driver\Session;
 use MongoDB\InsertManyResult;
 use MongoDB\UpdateResult;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\SimpleCache\CacheInterface;
 use ReflectionProperty;
 use RuntimeException;
@@ -1382,7 +1383,7 @@ class ConnectionTest extends TestCase
         $seenOptions = null;
         $cursor = $this->createStub(CursorInterface::class);
         $collection = $this->createStub(Collection::class);
-        $collection->method('find')->willReturnCallback(function (array $filter, array $options = []) use (&$seenOptions, $cursor) {
+        $collection->method('find')->willReturnCallback(function (array $filter, array $options = []) use (&$seenOptions, $cursor): Stub {
             $seenOptions = $options;
 
             return $cursor;

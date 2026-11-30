@@ -248,7 +248,7 @@ class ProxyTest extends TestCase
 
         $order = $this->Orders->newEmptyEntity();
         $order->set('customer_name', 'bridged');
-        $order->set('documents', null);
+        $order->set('documents');
         $order->setDirty('documents', true);
         $order->set('profile', []);
         $order->setDirty('profile', true);
@@ -323,6 +323,7 @@ class ProxyTest extends TestCase
 
         $order = $this->Orders->newEmptyEntity();
         $order->set('customer_name', 'del me');
+
         $saved = $this->Orders->save($order);
         $this->assertNotFalse($saved);
 
@@ -343,10 +344,12 @@ class ProxyTest extends TestCase
     {
         $profiles = $this->getCollectionLocator()->get('Profiles');
         $profiles->deleteAll([]);
+
         $before = $profiles->find()->count();
 
         $order = $this->Orders->newEmptyEntity();
         $order->set('customer_name', 'del me');
+
         $saved = $this->Orders->save($order);
         $this->assertNotFalse($saved);
 
@@ -381,6 +384,7 @@ class ProxyTest extends TestCase
 
         $order = $this->Orders->newEmptyEntity();
         $order->set('customer_name', 'del me');
+
         $saved = $this->Orders->save($order);
         $this->assertNotFalse($saved);
 

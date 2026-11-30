@@ -123,6 +123,36 @@ function notLike(mixed $value, ?string $type = null): Predicate
 }
 
 /**
+ * Creates a predicate for a field matching the supplied raw regex.
+ *
+ * The pattern is used verbatim as `$regex` (no `%` / `_` translation).
+ *
+ * @param mixed $value The raw regex pattern.
+ * @param string $options Regex options (for example `i`).
+ * @param string|null $type The binding type, overriding the surrounding field type.
+ * @return \Crustum\Mongo\Database\Expression\Predicate
+ */
+function regex(mixed $value, string $options = '', ?string $type = null): Predicate
+{
+    return new Predicate(PredicateOperation::REGEX, [$value, $options], $type);
+}
+
+/**
+ * Creates a predicate for a field not matching the supplied raw regex.
+ *
+ * The pattern is used verbatim as `$regex` (no `%` / `_` translation).
+ *
+ * @param mixed $value The raw regex pattern.
+ * @param string $options Regex options (for example `i`).
+ * @param string|null $type The binding type, overriding the surrounding field type.
+ * @return \Crustum\Mongo\Database\Expression\Predicate
+ */
+function notRegex(mixed $value, string $options = '', ?string $type = null): Predicate
+{
+    return new Predicate(PredicateOperation::NOT_REGEX, [$value, $options], $type);
+}
+
+/**
  * Creates a predicate for a field distinct from the supplied value.
  *
  * Null-safe inequality (`$ne` semantics, documented).

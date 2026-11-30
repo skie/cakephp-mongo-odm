@@ -201,6 +201,7 @@ class EmbedManyTest extends TestCase
         $association = $users->getAssociation('Addresses');
 
         $association->dissociate($parent, '000000000000000000000001');
+
         $addresses = $parent->get('addresses');
         $this->assertCount(1, $addresses);
         $this->assertSame('LA', $addresses[0]['city']);

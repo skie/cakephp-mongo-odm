@@ -88,9 +88,9 @@ class AssociationTest extends TestCase
     {
         $plain = new class (['alias' => 'Plain']) extends Table {
             /**
-             * @return array<string>|string
+             * @return string
              */
-            public function getPrimaryKey(): array|string
+            public function getPrimaryKey(): string
             {
                 return 'id';
             }

@@ -350,6 +350,7 @@ class ResultSetTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $query = $articles->find()
             ->contain(['Comments'])
             ->where(['Articles._id' => '000000000000000000000001']);
@@ -689,6 +690,7 @@ class ResultSetTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->hasMany('Comments');
+
         $query = fn() => $articles->find()
             ->contain(['Comments' => ['conditions' => ['Comments.comment' => 'no-such-comment-xyz']]])
             ->where(['Articles._id' => '000000000000000000000003']);

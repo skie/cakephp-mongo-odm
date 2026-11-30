@@ -707,9 +707,7 @@ class EagerLoaderTest extends TestCase
         $query = new SelectQuery($this->collection);
         $query->select(['_id'])
             ->contain('clients')
-            ->matching('clients', function ($q) {
-                return $q->where(['name' => 'foo']);
-            });
+            ->matching('clients', fn($q) => $q->where(['name' => 'foo']));
 
         $loader = $query->getEagerLoader();
         $loader->attachAssociations($query, $this->collection);

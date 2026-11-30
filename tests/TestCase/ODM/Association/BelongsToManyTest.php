@@ -1878,16 +1878,16 @@ class BelongsToManyTest extends TestCase
         $assoc = $articles->belongsToMany('Tags');
 
         $pipeline = $assoc->buildPipeline(['matching' => true]);
-        $this->assertTrue(self::pipelineHasStage($pipeline, '$unwind'));
+        $this->assertTrue($this->pipelineHasStage($pipeline, '$unwind'));
 
         $pipeline = $assoc->buildPipeline(['negateMatch' => true]);
-        $this->assertTrue(self::pipelineHasStage($pipeline, '$match'));
+        $this->assertTrue($this->pipelineHasStage($pipeline, '$match'));
 
         $pipeline = $assoc->buildPipeline(['negateMatch' => true, 'deferNegateMatch' => true]);
         $this->assertNotEmpty($pipeline);
 
         $pipeline = $assoc->buildPipeline(['matching' => true, 'joinType' => 'LEFT']);
-        $this->assertTrue(self::pipelineHasStage($pipeline, '$unwind'));
+        $this->assertTrue($this->pipelineHasStage($pipeline, '$unwind'));
     }
 
     /**
@@ -1904,14 +1904,14 @@ class BelongsToManyTest extends TestCase
         ]);
 
         $pipeline = $assoc->buildPipeline();
-        $this->assertTrue(self::pipelineHasStage($pipeline, '$addFields'));
+        $this->assertTrue($this->pipelineHasStage($pipeline, '$addFields'));
 
         $assoc = $articles->belongsToMany('FilteredTags', [
             'target' => $tags,
             'conditions' => ['Tags.name' => 'tag1'],
         ]);
         $pipeline = $assoc->buildPipeline();
-        $this->assertTrue(self::pipelineHasStage($pipeline, '$addFields'));
+        $this->assertTrue($this->pipelineHasStage($pipeline, '$addFields'));
 
         $pipeline = $assoc->buildPipeline([
             'fields' => ['Tags.name'],
@@ -1922,7 +1922,7 @@ class BelongsToManyTest extends TestCase
             'targetPipeline' => [['$limit' => 5]],
         ]);
         $this->assertNotEmpty($pipeline);
-        $this->assertTrue(self::pipelineHasStage($pipeline, '$addFields'));
+        $this->assertTrue($this->pipelineHasStage($pipeline, '$addFields'));
     }
 
     /**
@@ -1942,7 +1942,7 @@ class BelongsToManyTest extends TestCase
         foreach ($groupConditions as $conditions) {
             $pipeline = $assoc->buildPipeline(['conditions' => $conditions]);
             $this->assertTrue(
-                self::pipelineHasStage($pipeline, '$addFields'),
+                $this->pipelineHasStage($pipeline, '$addFields'),
                 'Group condition filters the loaded array: ' . json_encode($conditions),
             );
         }
@@ -2075,17 +2075,15 @@ class BelongsToManyTest extends TestCase
         $junction->getEventManager()->on(
             'Collection.beforeFind',
             function (EventInterface $event, SelectQuery $query): void {
-                $query->formatResults(function (CollectionInterface $results): CollectionInterface {
-                    return $results->map(function (mixed $row): mixed {
-                        if ($row instanceof EntityInterface) {
-                            $row->set('flagged', true);
-                        } elseif (is_array($row)) {
-                            $row['flagged'] = true;
-                        }
+                $query->formatResults(fn(CollectionInterface $results): CollectionInterface => $results->map(function (mixed $row): mixed {
+                    if ($row instanceof EntityInterface) {
+                        $row->set('flagged', true);
+                    } elseif (is_array($row)) {
+                        $row['flagged'] = true;
+                    }
 
-                        return $row;
-                    });
-                });
+                    return $row;
+                }));
             },
         );
 
@@ -2110,13 +2108,11 @@ class BelongsToManyTest extends TestCase
         $junction->getEventManager()->on(
             'Collection.beforeFind',
             function (EventInterface $event, SelectQuery $query): void {
-                $query->formatResults(function (CollectionInterface $results): CollectionInterface {
-                    return $results->map(function (EntityInterface $row): EntityInterface {
-                        $row->set('flagged', true);
+                $query->formatResults(fn(CollectionInterface $results): CollectionInterface => $results->map(function (EntityInterface $row): EntityInterface {
+                    $row->set('flagged', true);
 
-                        return $row;
-                    });
-                });
+                    return $row;
+                }));
             },
         );
 
@@ -2127,7 +2123,7 @@ class BelongsToManyTest extends TestCase
 
         $this->assertCount(2, $article->tags);
         foreach ($article->tags as $tag) {
-            $this->assertTrue(self::joinDataFlag($tag->get('_joinData')));
+            $this->assertTrue($this->joinDataFlag($tag->get('_joinData')));
         }
     }
 
@@ -2180,7 +2176,7 @@ class BelongsToManyTest extends TestCase
      * @param string $operator The stage operator (e.g. `$match`).
      * @return bool Whether any stage uses the operator.
      */
-    private static function pipelineHasStage(array $pipeline, string $operator): bool
+    private function pipelineHasStage(array $pipeline, string $operator): bool
     {
         foreach ($pipeline as $stage) {
             if (is_array($stage) && array_key_exists($operator, $stage)) {
@@ -2197,7 +2193,7 @@ class BelongsToManyTest extends TestCase
      * @param mixed $joinData The junction row.
      * @return bool Whether the formatter flag is set.
      */
-    private static function joinDataFlag(mixed $joinData): bool
+    private function joinDataFlag(mixed $joinData): bool
     {
         if ($joinData instanceof EntityInterface) {
             return $joinData->get('flagged') === true;

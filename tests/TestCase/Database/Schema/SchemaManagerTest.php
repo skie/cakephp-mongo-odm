@@ -207,10 +207,10 @@ class SchemaManagerTest extends TestCase
     ): Connection {
         $driver = $this->createStub(MongoDriver::class);
         $driver->method('getDatabase')->willReturn($database);
-        if ($collection !== null) {
+        if ($collection instanceof Collection) {
             $driver->method('getCollection')->willReturn($collection);
         }
-        if ($client !== null) {
+        if ($client instanceof Client) {
             $driver->method('getClient')->willReturn($client);
         }
 

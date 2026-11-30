@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Database\Expression;
 
 use Crustum\Mongo\Database\Enum\PredicateOperation;
-use Crustum\Mongo\Database\QueryBuilder;
 use InvalidArgumentException;
 
 /**
@@ -68,6 +67,8 @@ final readonly class Predicate
                 PredicateOperation::LESS_THAN_OR_EQUALS,
                 PredicateOperation::LIKE,
                 PredicateOperation::NOT_LIKE,
+                PredicateOperation::REGEX,
+                PredicateOperation::NOT_REGEX,
             ], true)
             && ($values[0] ?? null) === null
         ) {
@@ -120,6 +121,14 @@ final readonly class Predicate
                 $operation,
                 $values[0] ?? null,
             ),
+            PredicateOperation::REGEX,
+            PredicateOperation::NOT_REGEX => $this->regexExpression(
+                $builder,
+                $field,
+                $operation,
+                $values[0] ?? null,
+                $values[1] ?? '',
+            ),
             PredicateOperation::IN => $builder->in($field, $values[0] ?? null),
             PredicateOperation::NOT_IN => $builder->notIn($field, $values[0] ?? null),
             PredicateOperation::IN_OR_NULL => $builder->inOrNull($field, $values[0] ?? null),
@@ -143,10 +152,8 @@ final readonly class Predicate
     /**
      * Builds the LIKE/NOT LIKE expression from a SQL pattern.
      *
-     * SQL `LIKE` patterns (`%`, `_`) are converted to MongoDB regex
-     * before reaching the regex builder, which expects a pattern.
-     * Non-string patterns fail naturally in the conversion, exactly
-     * like the legacy string-key path.
+     * SQL `LIKE` patterns (`%`, `_`) are converted by the builder, which
+     * expects an SQL pattern (see {@see QueryExpression::like()}).
      *
      * @param \Crustum\Mongo\Database\Expression\QueryExpression $builder The expression builder.
      * @param string $field The field the predicate applies to.
@@ -160,12 +167,38 @@ final readonly class Predicate
         PredicateOperation $operation,
         mixed $value,
     ): QueryExpression {
-        $pattern = QueryBuilder::likePatternToRegex($value);
         if ($operation === PredicateOperation::LIKE) {
-            return $builder->like($field, $pattern);
+            return $builder->like($field, $value);
         }
 
-        return $builder->notLike($field, $pattern);
+        return $builder->notLike($field, $value);
+    }
+
+    /**
+     * Builds the REGEX/NOT REGEX expression from a raw pattern.
+     *
+     * The pattern is used verbatim, without `%` / `_` translation
+     * (see {@see QueryExpression::regex()}).
+     *
+     * @param \Crustum\Mongo\Database\Expression\QueryExpression $builder The expression builder.
+     * @param string $field The field the predicate applies to.
+     * @param \Crustum\Mongo\Database\Enum\PredicateOperation $operation The REGEX-family operation.
+     * @param mixed $value The raw regex pattern.
+     * @param mixed $options Regex options.
+     * @return \Crustum\Mongo\Database\Expression\QueryExpression
+     */
+    private function regexExpression(
+        QueryExpression $builder,
+        string $field,
+        PredicateOperation $operation,
+        mixed $value,
+        mixed $options = '',
+    ): QueryExpression {
+        if ($operation === PredicateOperation::REGEX) {
+            return $builder->regex($field, $value, $options);
+        }
+
+        return $builder->notRegex($field, $value, $options);
     }
 
     /**

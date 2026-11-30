@@ -839,6 +839,8 @@ class QueryBuilder
                 return ['$not' => ['$regex' => $this->likeToRegex($value)]];
             case 'regex':
                 return ['$regex' => $value];
+            case 'not regex':
+                return ['$not' => ['$regex' => $value]];
             case 'is not':
                 return $value === null ? ['$exists' => true] : ['$ne' => $value];
             case '!=':

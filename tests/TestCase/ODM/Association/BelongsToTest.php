@@ -301,7 +301,7 @@ class BelongsToTest extends TestCase
         $this->expectExceptionMessage('did not return a select query');
 
         $association = new BelongsTo('Companies', $this->client, ['target' => $this->company]);
-        $association->attachTo($this->client->selectQuery(), ['finder' => fn() => 'not-a-query']);
+        $association->attachTo($this->client->selectQuery(), ['finder' => fn(): string => 'not-a-query']);
     }
 
     /**
@@ -313,7 +313,7 @@ class BelongsToTest extends TestCase
         $this->expectExceptionMessage('did not return a query');
 
         $association = new BelongsTo('Companies', $this->client, ['target' => $this->company]);
-        $association->attachTo($this->client->selectQuery(), ['queryBuilder' => fn($q) => 'not-a-query']);
+        $association->attachTo($this->client->selectQuery(), ['queryBuilder' => fn($q): string => 'not-a-query']);
     }
 
     /**
@@ -514,6 +514,7 @@ class BelongsToTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->belongsTo('Authors');
+
         $assoc = $articles->getAssociation('Authors');
 
         $article = $articles->newDocument([
@@ -535,6 +536,7 @@ class BelongsToTest extends TestCase
     {
         $articles = $this->getCollectionLocator()->get('Articles');
         $articles->belongsTo('Authors');
+
         $assoc = $articles->getAssociation('Authors');
         $assoc->getTarget()->getValidator()->requirePresence('name', 'create');
 

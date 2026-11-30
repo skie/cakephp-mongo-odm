@@ -234,7 +234,8 @@ class QueryExpressionTest extends TestCase
     }
 
     /**
-     * Test the like()/notLike() helpers compile regex conditions.
+     * Test the like()/notLike() helpers compile SQL patterns,
+     * and regex()/notRegex() pass raw patterns through.
      *
      * Empty options are omitted from the wire shape.
      *
@@ -243,19 +244,31 @@ class QueryExpressionTest extends TestCase
     public function testLikeAndNotLike(): void
     {
         $expression = new QueryExpression();
-        $expression->like('name', '^j');
+        $expression->like('name', 'j%');
+        $this->assertEquals([
+            'name' => ['$regex' => '^j.*$'],
+        ], $expression->getConditions());
+
+        $expression = new QueryExpression();
+        $expression->notLike('name', 'j%');
+        $this->assertEquals([
+            'name' => ['$not' => ['$regex' => '^j.*$']],
+        ], $expression->getConditions());
+
+        $expression = new QueryExpression();
+        $expression->regex('name', '^j');
         $this->assertEquals([
             'name' => ['$regex' => '^j'],
         ], $expression->getConditions());
 
         $expression = new QueryExpression();
-        $expression->notLike('name', '^j');
+        $expression->notRegex('name', '^j');
         $this->assertEquals([
             'name' => ['$not' => ['$regex' => '^j']],
         ], $expression->getConditions());
 
         $expression = new QueryExpression();
-        $expression->like('name', '^j', 'i');
+        $expression->regex('name', '^j', 'i');
         $this->assertEquals([
             'name' => ['$regex' => '^j', '$options' => 'i'],
         ], $expression->getConditions());
@@ -647,12 +660,14 @@ class QueryExpressionTest extends TestCase
         $ref = outerRef('_id');
         $expression = new QueryExpression();
         $expression->equalFields($ref, 'author_id');
+
         $conditions = $expression->getConditions();
         $this->assertSame($ref, $conditions['author_id']);
 
         $ref = outerRef('_id');
         $expression = new QueryExpression();
         $expression->equalFields('author_id', $ref);
+
         $conditions = $expression->getConditions();
         $this->assertSame($ref, $conditions['author_id']);
         $this->assertInstanceOf(OuterRef::class, $ref);

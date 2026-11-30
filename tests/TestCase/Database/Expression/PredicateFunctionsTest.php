@@ -249,6 +249,8 @@ final class PredicateFunctionsTest extends TestCase
             $values = match ($operation) {
                 PredicateOperation::LIKE,
                 PredicateOperation::NOT_LIKE => ['%a%'],
+                PredicateOperation::REGEX,
+                PredicateOperation::NOT_REGEX => ['^a', 'i'],
                 PredicateOperation::IN,
                 PredicateOperation::NOT_IN,
                 PredicateOperation::IN_OR_NULL,

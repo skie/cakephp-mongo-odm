@@ -231,6 +231,10 @@ class QueryBuilderTest extends TestCase
             'is not with value' => [['deleted IS NOT' => 5], ['deleted' => ['$ne' => 5]]],
             'is with value' => [['deleted IS' => 5], ['deleted' => 5]],
             'regex' => [['title REGEX' => '^Title'], ['title' => ['$regex' => '^Title']]],
+            'not regex' => [
+                ['title NOT REGEX' => '^Tmp'],
+                ['title' => ['$not' => ['$regex' => '^Tmp']]],
+            ],
         ];
     }
 
@@ -594,12 +598,14 @@ class QueryBuilderTest extends TestCase
     {
         $builder = new QueryBuilder();
         $builder->where(['_id' => '000000000000000000000001']);
+
         $conditions = $builder->getConditions();
         $this->assertInstanceOf(ObjectId::class, $conditions['_id']);
         $this->assertSame('000000000000000000000001', (string)$conditions['_id']);
 
         $builder = new QueryBuilder();
         $builder->where(['_id' => ['$in' => ['000000000000000000000001', 'xyz', 5, ['000000000000000000000002']]]]);
+
         $conditions = $builder->getConditions();
         $this->assertInstanceOf(ObjectId::class, $conditions['_id']['$in'][0]);
         $this->assertSame('xyz', $conditions['_id']['$in'][1]);

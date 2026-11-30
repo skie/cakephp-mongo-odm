@@ -838,6 +838,7 @@ class AssociationTest extends TestCase
 
         $withFormatter = $target->find();
         $withFormatter->formatResults(static fn($results) => $results);
+
         $plain = $target->find();
         $assoc->formatAssociationResults($plain, $withFormatter, []);
         $this->assertSame([], $plain->getResultFormatters());
@@ -854,6 +855,7 @@ class AssociationTest extends TestCase
         $query = $target->find();
         $surrogate = $target->find();
         $surrogate->formatResults(static fn($results) => $results);
+
         $assoc->formatAssociationResults($query, $surrogate, [
             'propertyPath' => 'comment',
             'formatterQuery' => 'not-a-query',
@@ -911,6 +913,7 @@ class AssociationTest extends TestCase
         [$source, $target] = $this->newPipelineCollections();
         $assoc = new HasOne('Comments', $source, ['target' => $target, 'foreignKey' => false]);
         $assoc->setConditions(static fn($exp) => $exp);
+
         $pipeline = $assoc->buildPipeline([]);
         $this->assertNotEmpty($pipeline);
         $this->assertNull($this->findStage($this->lookupSubPipeline($pipeline), '$match'));
@@ -924,6 +927,7 @@ class AssociationTest extends TestCase
         [$source, $target] = $this->newPipelineCollections();
         $assoc = new HasOne('Comments', $source, ['target' => $target, 'foreignKey' => false]);
         $assoc->setConditions(['published' => 'Y']);
+
         $sub = $this->lookupSubPipeline($assoc->buildPipeline(['conditions' => ['name' => 'mariano']]));
         $this->assertSame(
             ['published' => 'Y', 'name' => 'mariano'],

@@ -2064,9 +2064,7 @@ class HasManyTest extends TestCase
         $authors = $this->getCollectionLocator()->get('Authors');
         $assoc = $authors->getAssociation('Articles');
         $assoc->setStrategy(Association::STRATEGY_SELECT);
-        $assoc->setConditions(function ($exp, $q) {
-            return $exp->equals('published', 'Y');
-        });
+        $assoc->setConditions(fn($exp, $q) => $exp->equals('published', 'Y'));
 
         $result = $authors->find()
             ->where(['Authors.name' => 'mariano'])
