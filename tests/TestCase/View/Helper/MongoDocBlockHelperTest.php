@@ -12,6 +12,8 @@ use Crustum\Mongo\View\Helper\MongoDocBlockHelper;
 use MongoDB\BSON\ObjectId;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use TestApp\Model\Collection\AuthorsCollection;
+use TestApp\Model\Document\Author;
 
 /**
  * Tests the Mongo-aware DocBlock helper.
@@ -82,7 +84,7 @@ class MongoDocBlockHelperTest extends TestCase
     public function testBuildEntityAssociationHintTypeMap(): void
     {
         $result = $this->helper->buildEntityAssociationHintTypeMap([
-            'author' => ['kind' => 'association', 'type' => 'TestApp\Model\Document\Author'],
+            'author' => ['kind' => 'association', 'type' => Author::class],
             'title' => ['kind' => 'column', 'type' => 'string'],
             'comments' => ['kind' => 'association', 'type' => '\TestApp\Model\Document\Comment'],
         ]);
@@ -105,7 +107,7 @@ class MongoDocBlockHelperTest extends TestCase
     {
         $result = $this->helper->buildCollectionAnnotations(
             ['BelongsTo' => [['alias' => 'Authors']]],
-            ['Authors' => ['targetFqn' => '\TestApp\Model\Collection\AuthorsCollection']],
+            ['Authors' => ['targetFqn' => AuthorsCollection::class]],
             [],
             'Article',
             'TestApp',

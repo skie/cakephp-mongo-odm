@@ -63,7 +63,7 @@ class ConnectionHelperTest extends TestCase
      */
     protected function tearDown(): void
     {
-        if ($this->mongo !== null) {
+        if ($this->mongo instanceof Connection) {
             foreach ($this->probeCollections as $collection) {
                 try {
                     $this->mongo->getDatabase()->dropCollection($collection);
@@ -142,7 +142,7 @@ class ConnectionHelperTest extends TestCase
      */
     public function testDropCollections(): void
     {
-        if ($this->mongo === null) {
+        if (!$this->mongo instanceof Connection) {
             $this->markTestSkipped('Live MongoDB (test_mongo) is not available.');
         }
 
@@ -166,7 +166,7 @@ class ConnectionHelperTest extends TestCase
      */
     public function testTruncateCollections(): void
     {
-        if ($this->mongo === null) {
+        if (!$this->mongo instanceof Connection) {
             $this->markTestSkipped('Live MongoDB (test_mongo) is not available.');
         }
 

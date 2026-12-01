@@ -63,6 +63,7 @@ class TestFixtureTest extends TestCase
         $fixture = new TestFixture();
         $fixture->collection = 'th_probe';
         $fixture->records = [['_id' => 1]];
+
         $db = $this->createStub(ConnectionInterface::class);
 
         $this->assertFalse($fixture->create($db));

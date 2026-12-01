@@ -38,7 +38,7 @@ class MongoMigrationHelperTest extends TestCase
     {
         $this->assertSame('drop', $this->helper->collectionMethod('drop_table'));
         $this->assertSame('create', $this->helper->collectionMethod('create_table'));
-        $this->assertSame('update', $this->helper->collectionMethod(null));
+        $this->assertSame('update', $this->helper->collectionMethod());
         $this->assertSame('update', $this->helper->collectionMethod('other'));
     }
 
@@ -48,7 +48,7 @@ class MongoMigrationHelperTest extends TestCase
     public function testIndexMethod(): void
     {
         $this->assertSame('removeIndex', $this->helper->indexMethod('drop_field'));
-        $this->assertSame('addIndex', $this->helper->indexMethod(null));
+        $this->assertSame('addIndex', $this->helper->indexMethod());
         $this->assertSame('addIndex', $this->helper->indexMethod('other'));
     }
 
@@ -58,7 +58,7 @@ class MongoMigrationHelperTest extends TestCase
     public function testColumnMethod(): void
     {
         $this->assertSame('removeField', $this->helper->columnMethod('drop_field'));
-        $this->assertSame('addColumn', $this->helper->columnMethod(null));
+        $this->assertSame('addColumn', $this->helper->columnMethod());
         $this->assertSame('addColumn', $this->helper->columnMethod('other'));
     }
 

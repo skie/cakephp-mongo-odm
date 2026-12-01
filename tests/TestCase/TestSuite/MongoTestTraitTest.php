@@ -5,10 +5,14 @@ namespace Crustum\Mongo\Test\TestCase\TestSuite;
 
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
+use Cake\Datasource\RepositoryInterface;
+use Cake\TestSuite\Fixture\FixtureStrategyInterface;
+use Cake\TestSuite\Fixture\TruncateStrategy;
 use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Connection;
 use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\ODM\Exception\MissingCollectionException;
+use Crustum\Mongo\Test\Fixture\ArticlesFixture;
 use Mockery;
 use Mockery\LegacyMockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -98,7 +102,7 @@ class MongoTestTraitTest extends TestCase
             $this->assertSame('Articles', $mock->getAlias());
             $this->assertSame($mock, $locator->get('Articles'));
         } finally {
-            if ($had !== null) {
+            if ($had instanceof RepositoryInterface) {
                 $locator->set('Articles', $had);
             } else {
                 $locator->remove('Articles');
@@ -129,14 +133,14 @@ class MongoTestTraitTest extends TestCase
         $plain = new TraitProbe('probe');
         $plain->setFixtureNames([]);
         $this->assertInstanceOf(
-            'Cake\TestSuite\Fixture\FixtureStrategyInterface',
+            FixtureStrategyInterface::class,
             $plain->exposeFixtureStrategy(),
         );
 
         $mongo = new TraitProbe('probe');
         $mongo->setFixtureNames(['plugin.Crustum/Mongo.Articles']);
         $this->assertInstanceOf(
-            'Cake\TestSuite\Fixture\TruncateStrategy',
+            TruncateStrategy::class,
             $mongo->exposeFixtureStrategy(),
         );
     }
@@ -151,14 +155,14 @@ class MongoTestTraitTest extends TestCase
         $probe = new TraitProbe('probe');
 
         $this->assertInstanceOf(
-            'Cake\TestSuite\Fixture\TruncateStrategy',
+            TruncateStrategy::class,
             $probe->exposeMongoFixtureStrategy(),
         );
 
-        Configure::write('TestSuite.mongoFixtureStrategy', 'Cake\TestSuite\Fixture\TruncateStrategy');
+        Configure::write('TestSuite.mongoFixtureStrategy', TruncateStrategy::class);
         try {
             $this->assertInstanceOf(
-                'Cake\TestSuite\Fixture\TruncateStrategy',
+                TruncateStrategy::class,
                 $probe->exposeMongoFixtureStrategy(),
             );
         } finally {
@@ -193,7 +197,7 @@ class MongoTestTraitTest extends TestCase
             'unknown type' => ['unknown.Type', null],
             'mongo fixture' => [
                 'plugin.Crustum/Mongo.Articles',
-                'Crustum\Mongo\Test\Fixture\ArticlesFixture',
+                ArticlesFixture::class,
             ],
         ];
     }

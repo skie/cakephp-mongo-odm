@@ -306,7 +306,7 @@ class MongoDatabaseSchemaTest extends TestCase
      */
     public function testSchemaDescribesInputs(): void
     {
-        $schema = (new MongoDatabaseSchema())->schema(new JsonSchemaTypeFactory());
+        $schema = new MongoDatabaseSchema()->schema(new JsonSchemaTypeFactory());
 
         $this->assertSame(['summary', 'database', 'filter'], array_keys($schema));
         $this->assertInstanceOf(BooleanType::class, $schema['summary']);

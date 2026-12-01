@@ -544,7 +544,7 @@ class MongoDatabaseQueryTest extends TestCase
      */
     public function testSchemaDescribesInputs(): void
     {
-        $schema = (new MongoDatabaseQuery())->schema(new JsonSchemaTypeFactory());
+        $schema = new MongoDatabaseQuery()->schema(new JsonSchemaTypeFactory());
 
         $this->assertSame(['command', 'database'], array_keys($schema));
         $this->assertInstanceOf(ObjectType::class, $schema['command']);

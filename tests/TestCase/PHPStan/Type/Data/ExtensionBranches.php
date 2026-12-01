@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 namespace Crustum\Mongo\Test\TestCase\PHPStan\Type\Data;
 
+use Cake\Datasource\RepositoryInterface;
 use Crustum\Mongo\ODM\Association;
 use Crustum\Mongo\ODM\Association\BelongsTo;
+use Crustum\Mongo\ODM\BaseCollection;
 use Crustum\Mongo\ODM\Locator\CollectionLocator;
 use Crustum\Mongo\ODM\Query\SelectQuery;
 use TestApp\Model\Collection\ArticlesCollection;
@@ -43,15 +45,15 @@ class ExtensionBranches
         Association $plainObjectAssoc,
     ): void {
         // CollectionLocatorDynamicReturnTypeExtension: non-literal and unknown names.
-        assertType('Crustum\Mongo\ODM\BaseCollection', $locator->get($name));
-        assertType('Crustum\Mongo\ODM\BaseCollection', $locator->get('MissingNope'));
+        assertType(BaseCollection::class, $locator->get($name));
+        assertType(BaseCollection::class, $locator->get('MissingNope'));
 
         // Same extension via LocatorAwareTrait::fetchCollection().
         assertType(ArticlesCollection::class, $articles->fetchCollection('Articles'));
-        assertType('Crustum\Mongo\ODM\BaseCollection', $articles->fetchCollection($name));
+        assertType(BaseCollection::class, $articles->fetchCollection($name));
 
         // No-argument call: default collection is null, native type stands.
-        assertType('Cake\Datasource\RepositoryInterface', $articles->fetchCollection());
+        assertType(RepositoryInterface::class, $articles->fetchCollection());
 
         // No-argument call with a string default resolves through the registry.
         // WithDefaultCollection redeclares the trait property with a narrower
@@ -65,7 +67,7 @@ class ExtensionBranches
             'TestApp\Model\Document\Article|TestApp\Model\Document\Author|false',
             $articles->save($either),
         );
-        assertType('TestApp\Model\Document\Article', $articles->saveOrFail($article));
+        assertType(Article::class, $articles->saveOrFail($article));
         assertType(
             'array<TestApp\Model\Document\Article>|false',
             $articles->saveMany($articleList),
@@ -78,7 +80,7 @@ class ExtensionBranches
             'array<TestApp\Model\Document\Article>|false',
             $articles->deleteMany($articleList),
         );
-        assertType('TestApp\Model\Document\Article', $articles->patchDocument($article, ['title' => 'x']));
+        assertType(Article::class, $articles->patchDocument($article, ['title' => 'x']));
         assertType(
             'array<int, TestApp\Model\Document\Article>',
             $articles->patchDocuments($articleList, ['title' => 'x']),

@@ -960,6 +960,7 @@ class AtlasSearchEngineTest extends TestCase
 
         $entity = $this->makeEntity(['_id' => 's1', 'title' => 'x']);
         $entity->pushSoftDeleteMetadata();
+
         $engine->update([$entity]);
 
         $this->assertCount(1, $captured);
@@ -1086,6 +1087,7 @@ class AtlasSearchEngineTest extends TestCase
 
         $builder = new Builder($this->makeTable(), 'mongo');
         $builder->where('__soft_deleted', true);
+
         $engine->search($builder);
 
         $encoded = json_encode($engine->capturedPipeline);
@@ -1104,7 +1106,7 @@ class AtlasSearchEngineTest extends TestCase
 
         $engine = $this->makeSearchEngine($collection);
         $engine->fakeDocs = [['_id' => 'a1']];
-        $engine->search((new Builder($this->makeTable(), 'mongo'))->orderBy('title', 'desc'));
+        $engine->search(new Builder($this->makeTable(), 'mongo')->orderBy('title', 'desc'));
 
         $this->assertSame(['title' => -1], $engine->capturedPipeline[0]['$search']['sort']);
     }

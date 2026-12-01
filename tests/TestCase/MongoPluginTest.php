@@ -39,7 +39,7 @@ class MongoPluginTest extends TestCase
     {
         parent::setUp();
 
-        (new MongoPlugin())->bootstrap($this->createStub(PluginApplicationInterface::class));
+        new MongoPlugin()->bootstrap($this->createStub(PluginApplicationInterface::class));
     }
 
     /**
@@ -101,7 +101,7 @@ class MongoPluginTest extends TestCase
      */
     public function testConsoleRegistersCommands(): void
     {
-        $commands = (new MongoPlugin())->console(new CommandCollection([]));
+        $commands = new MongoPlugin()->console(new CommandCollection([]));
 
         foreach (['mongo migrations migrate', 'mongo schema dump', 'bake mongo_migration'] as $name) {
             $this->assertTrue($commands->has($name), 'Missing command: ' . $name);

@@ -628,6 +628,7 @@ class DocumentContextTest extends TestCase
         $articles = $this->getCollectionLocator()->get('Articles');
         $validator = new Validator();
         $validator->add('code', 'maxLength', ['rule' => 'maxLength', 'pass' => [12]]);
+
         $articles->setValidator('maxcheck', $validator);
 
         $lengthContext = $this->context([
@@ -737,6 +738,7 @@ class DocumentContextTest extends TestCase
 
         $validator = new Validator();
         $validator->notEmptyString('active');
+
         $articles->setValidator('boolcheck', $validator);
 
         try {
@@ -781,6 +783,7 @@ class DocumentContextTest extends TestCase
 
         $row = new Article(['title' => 'First post']);
         $row->setInvalidField('nick', 'anon');
+
         $context = $this->context([
             'entity' => $row,
             'collection' => 'Articles',

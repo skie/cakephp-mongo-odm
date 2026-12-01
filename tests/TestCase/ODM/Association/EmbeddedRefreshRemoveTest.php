@@ -96,6 +96,7 @@ class EmbeddedRefreshRemoveTest extends TestCase
 
         $validator = new Validator();
         $validator->add('city', 'notBlank', ['rule' => 'notBlank']);
+
         $addresses->setEmbeddedValidator($validator);
 
         $option = new Address(['city' => 'Red', 'zip' => '1']);

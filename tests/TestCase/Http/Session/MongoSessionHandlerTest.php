@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\Http\Session;
 
 use Cake\Datasource\ConnectionManager;
+use Cake\Datasource\RepositoryInterface;
 use Cake\ORM\Entity;
 use Cake\ORM\Table;
 use Crustum\Mongo\Database\Connection;
@@ -348,7 +349,7 @@ class MongoSessionHandlerTest extends TestCase
 
             new MongoSessionHandler(['collectionLocator' => $locator]);
         } finally {
-            if ($had !== null) {
+            if ($had instanceof RepositoryInterface) {
                 $locator->set('Sessions', $had);
             } else {
                 $locator->remove('Sessions');
@@ -445,7 +446,7 @@ class MongoSessionHandlerTest extends TestCase
     {
         $collection = $this->createStub(BaseCollection::class);
         $collection->method('getSchema')->willReturn(
-            (new CollectionSchema('sessions_null_conn'))->addField('_id', 'string'),
+            new CollectionSchema('sessions_null_conn')->addField('_id', 'string'),
         );
         $collection->method('getConnection')->willReturn(null);
 
@@ -485,7 +486,7 @@ class MongoSessionHandlerTest extends TestCase
 
         $collection = $this->createStub(BaseCollection::class);
         $collection->method('getSchema')->willReturn(
-            (new CollectionSchema('sessions_describe_fail'))->addField('_id', 'string'),
+            new CollectionSchema('sessions_describe_fail')->addField('_id', 'string'),
         );
         $collection->method('getConnection')->willReturn($connection);
         $collection->method('getCollection')->willReturn('sessions_describe_fail');
@@ -513,7 +514,7 @@ class MongoSessionHandlerTest extends TestCase
 
         $collection = $this->createStub(BaseCollection::class);
         $collection->method('getSchema')->willReturn(
-            (new CollectionSchema('sessions_write_fail'))->addField('_id', 'string'),
+            new CollectionSchema('sessions_write_fail')->addField('_id', 'string'),
         );
         $collection->method('getConnection')->willReturn($connection);
         $collection->method('getCollection')->willReturn('sessions_write_fail');
@@ -545,7 +546,7 @@ class MongoSessionHandlerTest extends TestCase
 
             $collection = $this->createStub(BaseCollection::class);
             $collection->method('getSchema')->willReturn(
-                (new CollectionSchema('sessions_resource'))->addField('_id', 'string'),
+                new CollectionSchema('sessions_resource')->addField('_id', 'string'),
             );
             $collection->method('getConnection')->willReturn(null);
             $collection->method('getPrimaryKey')->willReturn('_id');
