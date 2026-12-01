@@ -92,7 +92,7 @@ class MongoDocBlockHelper extends DocBlockHelper
             foreach ($assocs as $assoc) {
                 $typeStr = Inflector::camelize($type);
                 if (isset($associationInfo[$assoc['alias']])) {
-                    $targetFqn = $associationInfo[$assoc['alias']]['targetFqn'];
+                    $targetFqn = '\\' . ltrim($associationInfo[$assoc['alias']]['targetFqn'], '\\');
                     $annotations[] = "@property {$targetFqn}&\Crustum\Mongo\ODM\Association\\{$typeStr} \${$assoc['alias']}";
                 }
             }
