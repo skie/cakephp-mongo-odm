@@ -4,10 +4,14 @@ declare(strict_types=1);
 namespace Crustum\Mongo\Test\TestCase\Ignis\Mcp\Tools;
 
 use ArrayIterator;
+use Cake\Cache\Cache;
 use Cake\Database\Connection as CakeConnection;
 use Cake\Datasource\ConnectionManager;
 use Cake\Datasource\SchemaInterface;
 use Cake\TestSuite\TestCase;
+use Crustum\JsonSchema\JsonSchemaTypeFactory;
+use Crustum\JsonSchema\Types\BooleanType;
+use Crustum\JsonSchema\Types\StringType;
 use Crustum\Mcp\Request;
 use Crustum\Mcp\Response;
 use Crustum\Mongo\Database\Connection;
@@ -45,6 +49,13 @@ class MongoDatabaseSchemaTest extends TestCase
     private ?array $displacedMongo = null;
 
     /**
+     * Displaced `default` cache config.
+     *
+     * @var mixed
+     */
+    private mixed $savedDefaultCache = null;
+
+    /**
      * Drop the connections registered by these tests.
      *
      * @return void
@@ -60,6 +71,7 @@ class MongoDatabaseSchemaTest extends TestCase
         $this->connections = [];
 
         $this->restoreMongoConnection();
+        $this->restoreDefaultCache();
 
         parent::tearDown();
     }
@@ -285,6 +297,174 @@ class MongoDatabaseSchemaTest extends TestCase
     public function testToolNameDoesNotCollideWithIgnisBuiltins(): void
     {
         $this->assertSame('mongo-database-schema', new MongoDatabaseSchema()->name());
+    }
+
+    /**
+     * The input schema describes the summary, database and filter arguments.
+     *
+     * @return void
+     */
+    public function testSchemaDescribesInputs(): void
+    {
+        $schema = (new MongoDatabaseSchema())->schema(new JsonSchemaTypeFactory());
+
+        $this->assertSame(['summary', 'database', 'filter'], array_keys($schema));
+        $this->assertInstanceOf(BooleanType::class, $schema['summary']);
+        $this->assertInstanceOf(StringType::class, $schema['database']);
+        $this->assertInstanceOf(StringType::class, $schema['filter']);
+    }
+
+    /**
+     * An empty database name falls back to `mongo`.
+     *
+     * @return void
+     */
+    public function testEmptyDatabaseNameFallsBackToMongo(): void
+    {
+        $connection = $this->makeConnection('testdb', [
+            'users' => ['type' => 'collection', 'count' => 1],
+        ]);
+        $this->swapMongoConnection($connection);
+
+        $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
+            'database' => '',
+            'summary' => true,
+        ])));
+
+        $this->assertSame(
+            ['type' => 'collection', 'estimated_document_count' => 1],
+            $data['collections']['users'],
+        );
+    }
+
+    /**
+     * A valid cached payload is reused without touching the database.
+     *
+     * @return void
+     */
+    public function testCachedInfoIsReused(): void
+    {
+        $this->useArrayCache();
+        $connection = $this->makeConnection('testdb', [
+            'users' => ['type' => 'collection', 'count' => 3],
+        ]);
+        $this->registerConnection('mongo_info_cached', $connection);
+
+        Cache::pool('default')->set('mongo_mcp_database_info:mongo_info_cached::0', [
+            'engine' => 'mongodb',
+            'database' => 'cached',
+            'collections' => ['users' => 'cached-row'],
+        ]);
+
+        $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
+            'database' => 'mongo_info_cached',
+        ])));
+
+        $this->assertSame('cached', $data['database']);
+        $this->assertSame(['users' => 'cached-row'], $data['collections']);
+    }
+
+    /**
+     * Invalid cached payloads are recomputed and stored.
+     *
+     * @return void
+     */
+    public function testInvalidCachedInfoIsRecomputed(): void
+    {
+        $payloads = [
+            'not an array' => 'nope',
+            'wrong engine' => ['engine' => 'sql', 'database' => 'x', 'collections' => []],
+            'missing keys' => ['engine' => 'mongodb'],
+            'non-string database' => ['engine' => 'mongodb', 'database' => 1, 'collections' => []],
+            'non-array collections' => ['engine' => 'mongodb', 'database' => 'x', 'collections' => 1],
+        ];
+
+        foreach (array_values($payloads) as $index => $payload) {
+            $name = 'mongo_info_recompute_' . $index;
+            $connection = $this->makeConnection('testdb', [
+                'users' => ['type' => 'collection', 'count' => 3],
+            ]);
+            $this->registerConnection($name, $connection);
+            $this->useArrayCache();
+
+            Cache::pool('default')->set('mongo_mcp_database_info:' . $name . '::0', $payload);
+
+            $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
+                'database' => $name,
+            ])));
+
+            $this->assertSame('testdb', $data['database'], 'Payload: ' . var_export($payload, true));
+            $this->assertSame(3, $data['collections']['users']['estimated_document_count']);
+        }
+    }
+
+    /**
+     * Cache backend failures fall back to a live read.
+     *
+     * @return void
+     */
+    public function testCacheFailureFallsBackToLiveRead(): void
+    {
+        $connection = $this->makeConnection('testdb', [
+            'users' => ['type' => 'collection', 'count' => 3],
+        ]);
+        $this->registerConnection('mongo_info_nocache', $connection);
+        $this->dropDefaultCache();
+
+        $data = $this->toolJson(new MongoDatabaseSchema()->handle(new Request([
+            'database' => 'mongo_info_nocache',
+            'summary' => true,
+        ])));
+
+        $this->assertSame(3, $data['collections']['users']['estimated_document_count']);
+    }
+
+    /**
+     * Swap the `default` cache pool for an array backend.
+     *
+     * Restored in tearDown so the shared suite wiring survives.
+     *
+     * @return void
+     */
+    private function useArrayCache(): void
+    {
+        if ($this->savedDefaultCache === null && Cache::getConfig('default') !== null) {
+            $this->savedDefaultCache = Cache::getConfig('default');
+        }
+
+        Cache::drop('default');
+        Cache::setConfig('default', ['className' => 'Array']);
+    }
+
+    /**
+     * Drop the `default` cache pool.
+     *
+     * Restored in tearDown so the shared suite wiring survives.
+     *
+     * @return void
+     */
+    private function dropDefaultCache(): void
+    {
+        if ($this->savedDefaultCache === null && Cache::getConfig('default') !== null) {
+            $this->savedDefaultCache = Cache::getConfig('default');
+        }
+
+        Cache::drop('default');
+    }
+
+    /**
+     * Restore the `default` cache pool displaced by these tests.
+     *
+     * @return void
+     */
+    private function restoreDefaultCache(): void
+    {
+        Cache::drop('default');
+
+        if ($this->savedDefaultCache !== null) {
+            Cache::setConfig('default', $this->savedDefaultCache);
+            $this->savedDefaultCache = null;
+        }
     }
 
     /**

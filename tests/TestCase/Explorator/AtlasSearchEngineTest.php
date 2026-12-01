@@ -5,6 +5,7 @@ namespace Crustum\Mongo\Test\TestCase\Explorator;
 
 use ArrayIterator;
 use Cake\Collection\CollectionInterface;
+use Cake\Datasource\ConnectionManager;
 use Cake\ORM\Entity;
 use Cake\ORM\Locator\LocatorInterface;
 use Cake\ORM\Locator\TableLocator;
@@ -19,16 +20,19 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use LogicException;
+use Mockery;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 use MongoDB\BulkWriteResult;
 use MongoDB\Collection as MongoCollection;
 use MongoDB\Database as MongoDatabase;
 use MongoDB\DeleteResult;
+use MongoDB\Model\CollectionInfo;
 use PHPUnit\Framework\Attributes\CoversClass;
 use TestApp\Model\Entity\ExploratorCustomKey;
 use TestApp\Model\Table\ExploratorCustomKeysTable;
 use TestApp\Model\Table\ExploratorSameNamespacesTable;
+use Throwable;
 
 /**
  * Unit tests for the Atlas Search Explorator engine.
@@ -93,6 +97,19 @@ class AtlasSearchEngineTest extends TestCase
             public function getExploratorKey(): mixed
             {
                 return $this->get('_id');
+            }
+
+            /**
+             * Mark the entity as soft-deleted.
+             *
+             * Mirrors `SearchableEntityTrait::pushSoftDeleteMetadata()`: the
+             * flag key uses a double underscore prefix.
+             *
+             * @return void
+             */
+            public function pushSoftDeleteMetadata(): void
+            {
+                $this->exploratorMetadata['__soft_deleted'] = true;
             }
 
             /**
@@ -904,5 +921,356 @@ class AtlasSearchEngineTest extends TestCase
         $manager->extend('atlas', static fn(): AtlasSearchEngine => $engine);
 
         $this->assertSame($engine, $manager->engine('atlas'));
+    }
+
+    /**
+     * The engine exposes its connection.
+     *
+     * @return void
+     */
+    public function testGetConnection(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $engine = new AtlasSearchEngine($connection);
+
+        $this->assertSame($connection, $engine->getConnection());
+    }
+
+    /**
+     * Soft deletes push metadata and upsert through the index collection.
+     *
+     * @return void
+     */
+    public function testUpdateSoftDelete(): void
+    {
+        $captured = [];
+        $collection = $this->createStub(MongoCollection::class);
+        $collection->method('bulkWrite')->willReturnCallback(function (array $bulk) use (&$captured): BulkWriteResult {
+            $captured = $bulk;
+
+            return $this->createStub(BulkWriteResult::class);
+        });
+
+        $plain = $this->makeTable();
+        $table = Mockery::mock($plain);
+        $table->shouldReceive('hasBehavior')->with('SoftDelete')->andReturn(true);
+
+        $engine = $this->makeEngine($collection, true);
+        $engine->setTableLocator($this->locatorWith($table));
+
+        $entity = $this->makeEntity(['_id' => 's1', 'title' => 'x']);
+        $entity->pushSoftDeleteMetadata();
+        $engine->update([$entity]);
+
+        $this->assertCount(1, $captured);
+        $this->assertSame(['_id' => 's1'], $captured[0]['updateOne'][0]);
+        $this->assertTrue($captured[0]['updateOne'][1]['$set']['__soft_deleted']);
+    }
+
+    /**
+     * Soft delete tracking is skipped without the behavior.
+     *
+     * @return void
+     */
+    public function testUpdateWithoutSoftDeleteBehavior(): void
+    {
+        $captured = [];
+        $collection = $this->createStub(MongoCollection::class);
+        $collection->method('bulkWrite')->willReturnCallback(function (array $bulk) use (&$captured): BulkWriteResult {
+            $captured = $bulk;
+
+            return $this->createStub(BulkWriteResult::class);
+        });
+
+        $engine = $this->makeEngine($collection, true);
+        $engine->setTableLocator($this->locatorWith($this->makeTable()));
+
+        $engine->update([$this->makeEntity(['_id' => 's2', 'title' => 'y'])]);
+
+        $this->assertCount(1, $captured);
+        $this->assertArrayNotHasKey('__soft_deleted', $captured[0]['updateOne'][1]['$set']);
+    }
+
+    /**
+     * Entities without a source table skip soft delete handling.
+     *
+     * @return void
+     */
+    public function testUpdateWithoutSourceSkipsSoftDelete(): void
+    {
+        $captured = [];
+        $collection = $this->createStub(MongoCollection::class);
+        $collection->method('bulkWrite')->willReturnCallback(function (array $bulk) use (&$captured): BulkWriteResult {
+            $captured = $bulk;
+
+            return $this->createStub(BulkWriteResult::class);
+        });
+
+        $engine = $this->makeEngine($collection, true);
+        $engine->update([new Entity(['id' => 'x9', 'title' => 't'])]);
+
+        $this->assertCount(1, $captured);
+        $this->assertSame(['_id' => 'x9'], $captured[0]['updateOne'][0]);
+    }
+
+    /**
+     * Entities without a searchable payload use plain array conversion.
+     *
+     * @return void
+     */
+    public function testUpdatePlainEntity(): void
+    {
+        $captured = [];
+        $collection = $this->createStub(MongoCollection::class);
+        $collection->method('bulkWrite')->willReturnCallback(function (array $bulk) use (&$captured): BulkWriteResult {
+            $captured = $bulk;
+
+            return $this->createStub(BulkWriteResult::class);
+        });
+
+        $this->makeEngine($collection)->update([new Entity(['id' => 'x1', 'title' => 't'])]);
+
+        $this->assertCount(1, $captured);
+        $this->assertSame(['_id' => 'x1'], $captured[0]['updateOne'][0]);
+    }
+
+    /**
+     * Delete of an empty removable collection performs no I/O.
+     *
+     * @return void
+     */
+    public function testDeleteEmptyRemovableCollectionDoesNothing(): void
+    {
+        $collection = $this->createMock(MongoCollection::class);
+        $collection->expects($this->never())->method('deleteMany');
+
+        $this->makeEngine($collection)->delete(RemoveableExploratorCollection::fromEntities([]));
+
+        $this->assertTrue(true);
+    }
+
+    /**
+     * A callback returning the results envelope skips pipeline building.
+     *
+     * @return void
+     */
+    public function testSearchCallbackResultsEnvelope(): void
+    {
+        $collection = $this->createMock(MongoCollection::class);
+        $collection->expects($this->never())->method('aggregate');
+
+        $builder = new Builder($this->makeTable(), 'mongo', static fn(): array => [
+            'results' => [['_id' => 'c9']],
+            'total' => 5,
+        ]);
+
+        $engine = $this->makeSearchEngine($collection);
+        $results = $engine->search($builder);
+
+        $this->assertSame([['_id' => 'c9']], $results['results']);
+        $this->assertSame(5, $results['total']);
+        $this->assertSame([], $engine->capturedPipeline);
+    }
+
+    /**
+     * Soft-delete flags are cast to bool in filters.
+     *
+     * @return void
+     */
+    public function testSearchSoftDeleteFilter(): void
+    {
+        $collection = $this->createStub(MongoCollection::class);
+
+        $engine = $this->makeSearchEngine($collection);
+        $engine->fakeDocs = [['_id' => 'a1']];
+
+        $builder = new Builder($this->makeTable(), 'mongo');
+        $builder->where('__soft_deleted', true);
+        $engine->search($builder);
+
+        $encoded = json_encode($engine->capturedPipeline);
+        $this->assertIsString($encoded);
+        $this->assertStringContainsString('__soft_deleted', $encoded);
+    }
+
+    /**
+     * Non-score sorts map to direction values.
+     *
+     * @return void
+     */
+    public function testSearchPlainSort(): void
+    {
+        $collection = $this->createStub(MongoCollection::class);
+
+        $engine = $this->makeSearchEngine($collection);
+        $engine->fakeDocs = [['_id' => 'a1']];
+        $engine->search((new Builder($this->makeTable(), 'mongo'))->orderBy('title', 'desc'));
+
+        $this->assertSame(['title' => -1], $engine->capturedPipeline[0]['$search']['sort']);
+    }
+
+    /**
+     * map() of documents without ids is empty.
+     *
+     * @return void
+     */
+    public function testMapDropsDocumentsWithoutIds(): void
+    {
+        $mapped = $this->makeEngine($this->createStub(MongoCollection::class))->map(
+            new Builder($this->makeTable(), 'q'),
+            ['results' => [['title' => 'no id']], 'total' => 1],
+        );
+
+        $this->assertCount(0, $mapped);
+    }
+
+    /**
+     * map() falls back to find() for tables without explorator hooks.
+     *
+     * @return void
+     */
+    public function testMapFallsBackToFind(): void
+    {
+        $table = new Table(['alias' => 'NoHooks', 'table' => 'orders', 'connection' => ConnectionManager::get('test')]);
+
+        $mapped = $this->makeEngine($this->createStub(MongoCollection::class))->map(
+            new Builder($table, 'q'),
+            ['results' => [['_id' => 999999999]], 'total' => 1],
+        );
+
+        $this->assertCount(0, $mapped);
+    }
+
+    /**
+     * map() orders ObjectId hits through the string position keys.
+     *
+     * @return void
+     */
+    public function testMapObjectIds(): void
+    {
+        $first = new ObjectId();
+        $second = new ObjectId();
+        $table = $this->makeTable([
+            new Entity(['_id' => $first]),
+            new Entity(['_id' => $second]),
+        ]);
+
+        $mapped = $this->makeEngine($this->createStub(MongoCollection::class))->map(
+            new Builder($table, 'q'),
+            ['results' => [['_id' => $second], ['_id' => $first]], 'total' => 2],
+        );
+
+        $list = $mapped->toList();
+        $this->assertCount(2, $list);
+        $this->assertSame([(string)$second, (string)$first], [$list[0]->get('_id') . '', $list[1]->get('_id') . '']);
+    }
+
+    /**
+     * flush() with a plain name or table resolves the default index.
+     *
+     * @return void
+     */
+    public function testFlushVariants(): void
+    {
+        $deleted = [];
+        $collection = $this->createStub(MongoCollection::class);
+        $collection->method('deleteMany')->willReturnCallback(function (array $filter) use (&$deleted): DeleteResult {
+            $deleted[] = $filter;
+
+            return $this->createStub(DeleteResult::class);
+        });
+
+        $engine = $this->makeEngine($collection);
+        $engine->flush('plain_index');
+
+        $this->assertSame([[]], $deleted);
+
+        $table = new Table(['alias' => 'NoHooks', 'table' => 'orders', 'connection' => ConnectionManager::get('test')]);
+        $this->expectException(LogicException::class);
+        $engine->flush($table);
+    }
+
+    /**
+     * createIndex() waits through a building state into ready.
+     *
+     * @return void
+     */
+    public function testCreateIndexWaitsForReady(): void
+    {
+        $database = $this->createMock(MongoDatabase::class);
+        $database->expects($this->never())->method('createCollection');
+
+        $collection = $this->createStub(MongoCollection::class);
+        $collection->method('createSearchIndex')->willReturn('explorator');
+        $database->method('selectCollection')->willReturn($collection);
+
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getDatabase')->willReturn($database);
+
+        $engine = $this->makeSearchEngine();
+        $engine->fakeExists = true;
+        $engine->queuedIndexStates = [[['status' => 'BUILDING']], [['status' => 'READY']]];
+        $engine->withConnection($connection);
+
+        $this->assertSame('explorator', $engine->createIndex('probe', ['wait' => true]));
+    }
+
+    /**
+     * Driver seams run against a live MongoDB.
+     *
+     * @return void
+     */
+    public function testLiveDriverSeams(): void
+    {
+        try {
+            ConnectionManager::get('test_mongo')->getDatabase()->command(['ping' => 1]);
+        } catch (Throwable $throwable) {
+            $this->markTestSkipped('Live MongoDB (test_mongo) is not available: ' . $throwable->getMessage());
+        }
+
+        $connection = ConnectionManager::get('test_mongo');
+        assert($connection instanceof Connection);
+        $database = $connection->getDatabase();
+        $database->selectCollection('th_probe_seam')->insertOne(['_id' => 1]);
+
+        try {
+            $engine = new AtlasSearchEngineFake($connection);
+
+            $docs = $engine->probeRunAggregate($database, 'th_probe_seam', []);
+            $this->assertCount(1, $docs);
+
+            $this->assertTrue($engine->probeCollectionExists($database, 'th_probe_seam'));
+            $this->assertFalse($engine->probeCollectionExists($database, 'th_probe_missing_xyz'));
+        } finally {
+            $database->dropCollection('th_probe_seam');
+        }
+    }
+
+    /**
+     * The base driver seam lists indexes through the driver.
+     *
+     * Uses a stubbed driver collection: the seam itself only adapts the
+     * cursor to an iterable, so no Atlas features are exercised.
+     *
+     * @return void
+     */
+    public function testBaseListSearchIndexes(): void
+    {
+        $collection = $this->createStub(MongoCollection::class);
+        $collection->method('createSearchIndex')->willReturn('explorator');
+        $collection->method('listSearchIndexes')->willReturn(new ArrayIterator([
+            ['status' => 'READY', 'name' => 'explorator'],
+        ]));
+
+        $database = $this->createStub(MongoDatabase::class);
+        $database->method('listCollections')->willReturn(new ArrayIterator([$this->createStub(CollectionInfo::class)]));
+        $database->method('selectCollection')->willReturn($collection);
+
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getDatabase')->willReturn($database);
+
+        $engine = new AtlasSearchEngine($connection);
+
+        $this->assertSame('explorator', $engine->createIndex('probe', ['wait' => true]));
     }
 }

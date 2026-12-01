@@ -6,6 +6,9 @@ namespace Crustum\Mongo\Test\TestCase\Ignis\Mcp\Tools;
 use Cake\Database\Connection as CakeConnection;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
+use Crustum\JsonSchema\JsonSchemaTypeFactory;
+use Crustum\JsonSchema\Types\ObjectType;
+use Crustum\JsonSchema\Types\StringType;
 use Crustum\Mcp\Request;
 use Crustum\Mcp\Response;
 use Crustum\Mongo\Database\Connection;
@@ -532,6 +535,128 @@ class MongoDatabaseQueryTest extends TestCase
     public function testToolNameDoesNotCollideWithIgnisBuiltins(): void
     {
         $this->assertSame('mongo-database-query', new MongoDatabaseQuery()->name());
+    }
+
+    /**
+     * The input schema describes the command and database arguments.
+     *
+     * @return void
+     */
+    public function testSchemaDescribesInputs(): void
+    {
+        $schema = (new MongoDatabaseQuery())->schema(new JsonSchemaTypeFactory());
+
+        $this->assertSame(['command', 'database'], array_keys($schema));
+        $this->assertInstanceOf(ObjectType::class, $schema['command']);
+        $this->assertInstanceOf(StringType::class, $schema['database']);
+    }
+
+    /**
+     * Non-array stages pass normalization untouched.
+     *
+     * @return void
+     */
+    public function testNonArrayStagesPassNormalization(): void
+    {
+        $this->registerConnection('mongo_query_nonarray', $this->mockConnection());
+
+        $rows = [['_id' => 1]];
+        $data = $this->toolJson(
+            $this->mockTool($rows)->handle(new Request([
+                'database' => 'mongo_query_nonarray',
+                'command' => ['find' => 'users', 'pipeline' => ['not-a-stage']],
+            ])),
+        );
+
+        $this->assertSame($rows, $data);
+    }
+
+    /**
+     * Non-string operators pass normalization untouched.
+     *
+     * @return void
+     */
+    public function testNonStringOperatorsPassNormalization(): void
+    {
+        $this->registerConnection('mongo_query_nonstring', $this->mockConnection());
+
+        $rows = [['_id' => 1]];
+        $data = $this->toolJson(
+            $this->mockTool($rows)->handle(new Request([
+                'database' => 'mongo_query_nonstring',
+                'command' => ['find' => 'users', 'pipeline' => [[5 => 'x']]],
+            ])),
+        );
+
+        $this->assertSame($rows, $data);
+    }
+
+    /**
+     * Non-string operators are rejected in aggregations.
+     *
+     * @return void
+     */
+    public function testNonStringOperatorIsRejected(): void
+    {
+        $this->registerConnection('mongo_query_badop', $this->mockConnection());
+
+        $response = $this->mockTool()->handle(new Request([
+            'database' => 'mongo_query_badop',
+            'command' => ['aggregate' => 'users', 'pipeline' => [[5 => 'x']]],
+        ]));
+
+        $this->assertTrue($response->isError());
+        $this->assertStringContainsString(
+            'Please pass a valid Mongo command',
+            (string)$response->content(),
+        );
+    }
+
+    /**
+     * Facet branches must be arrays.
+     *
+     * @return void
+     */
+    public function testFacetBranchMustBeArray(): void
+    {
+        $this->registerConnection('mongo_query_facetstr', $this->mockConnection());
+
+        $response = $this->mockTool()->handle(new Request([
+            'database' => 'mongo_query_facetstr',
+            'command' => ['aggregate' => 'users', 'pipeline' => [['$facet' => ['a' => 'x']]]],
+        ]));
+
+        $this->assertTrue($response->isError());
+        $this->assertStringContainsString(
+            'Please pass a valid Mongo command',
+            (string)$response->content(),
+        );
+    }
+
+    /**
+     * Lookup and unionWith sub-pipelines must be arrays.
+     *
+     * @return void
+     */
+    public function testLookupPipelineMustBeArray(): void
+    {
+        $this->registerConnection('mongo_query_lookupstr', $this->mockConnection());
+
+        foreach (['$lookup', '$unionWith'] as $operator) {
+            $response = $this->mockTool()->handle(new Request([
+                'database' => 'mongo_query_lookupstr',
+                'command' => [
+                    'aggregate' => 'users',
+                    'pipeline' => [[$operator => ['from' => 't', 'pipeline' => 'x']]],
+                ],
+            ]));
+
+            $this->assertTrue($response->isError());
+            $this->assertStringContainsString(
+                'Please pass a valid Mongo command',
+                (string)$response->content(),
+            );
+        }
     }
 
     /**

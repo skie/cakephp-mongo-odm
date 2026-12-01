@@ -6,11 +6,13 @@ namespace Crustum\Mongo\Test\TestCase\ODM;
 use AssertionError;
 use Cake\Database\TypeMap;
 use Cake\Datasource\ConnectionManager;
+use Crustum\Mongo\ODM\EagerLoadable;
 use Crustum\Mongo\ODM\EagerLoader;
 use Crustum\Mongo\ODM\Query\SelectQuery;
 use InvalidArgumentException;
 use Mockery;
 use PHPUnit\Framework\Attributes\CoversClass;
+use ReflectionMethod;
 use function Crustum\Mongo\Database\Expression\greaterThan;
 
 /**
@@ -730,6 +732,62 @@ class EagerLoaderTest extends TestCase
         $normalized = $loader->attachableAssociations($this->collection);
         $fields = $normalized['clients']->getConfig()['fields'] ?? null;
         $this->assertEquals(['_id' => 1, 'name' => 1], $fields);
+    }
+
+    /**
+     * Tests that nested matching select fields split between parent and child.
+     *
+     * Parent-prefixed fields hoist to the parent config (with `id` mapped to
+     * `_id`); child-prefixed and bare fields stay on the child node.
+     */
+    public function testNestedMatchingSelectFieldsSplitParentAndChild(): void
+    {
+        $loader = new EagerLoader();
+        $loader->setMatching(
+            'clients.orders',
+            fn($q) => $q->select(['clients.id', 'clients.name', 'orders.total', 'placed']),
+        );
+
+        $normalized = $loader->attachableAssociations($this->collection);
+
+        $clientsFields = $normalized['clients']->getConfig()['fields'] ?? null;
+        $this->assertEquals(['_id' => 1, 'name' => 1], $clientsFields);
+
+        $orders = $normalized['clients']->associations()['orders'] ?? null;
+        $this->assertNotNull($orders);
+        $this->assertEquals(['total' => 1, 'placed' => 1], $orders->getConfig()['fields'] ?? null);
+    }
+
+    /**
+     * Tests that list-shaped matching fields map to a projection.
+     */
+    public function testMatchingListFieldsMapToProjection(): void
+    {
+        $loader = new EagerLoader();
+        $loader->setMatching('clients', null, ['fields' => ['name', 'phone']]);
+
+        $normalized = $loader->attachableAssociations($this->collection);
+        $fields = $normalized['clients']->getConfig()['fields'] ?? null;
+        $this->assertEquals(['name' => 1, 'phone' => 1], $fields);
+    }
+
+    /**
+     * Tests that a child node without an association instance keeps bare fields.
+     *
+     * Hand-built nodes carry no instance, so the child prefixes fall back to
+     * an empty list instead of the association aliases.
+     */
+    public function testMatchingSelectFieldsWithoutChildInstance(): void
+    {
+        $association = $this->collection->getAssociation('clients');
+        $parent = new EagerLoadable('clients', $association, ['matching' => true], 'clients', 'clients');
+        $child = new EagerLoadable('orders', null, ['matching' => true, 'fields' => ['total' => 1]]);
+        $parent->setAssociations(['orders' => $child]);
+
+        $method = new ReflectionMethod(EagerLoader::class, 'assignMatchingSelectFields');
+        $method->invoke(new EagerLoader(), $parent);
+
+        $this->assertSame(['total' => 1], $child->getConfig()['fields'] ?? null);
     }
 
     /**

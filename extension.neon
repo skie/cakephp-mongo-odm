@@ -11,6 +11,14 @@ services:
 		tags:
 			- phpstan.broker.dynamicMethodReturnTypeExtension
 	-
+		factory: Crustum\Mongo\PHPStan\Type\CollectionLocatorDynamicReturnTypeExtension(Crustum\Mongo\ODM\BaseCollection, fetchCollection)
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
+		factory: Crustum\Mongo\PHPStan\Type\CollectionLocatorDynamicReturnTypeExtension(Crustum\Mongo\ODM\Association, fetchCollection)
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
 		factory: Crustum\Mongo\PHPStan\Type\CollectionLocatorDynamicReturnTypeExtension(Crustum\Mongo\ODM\Locator\CollectionLocator, get)
 		tags:
 			- phpstan.broker.dynamicMethodReturnTypeExtension
