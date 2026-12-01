@@ -75,13 +75,13 @@ class AdapterWrapperTest extends TestCase
         $this->assertSame($manager, $wrapper->getSchemaManager());
 
         $collection = $this->createStub(Collection::class);
-        $inner->method('getCollection')->with('articles')->willReturn($collection);
+        $inner->expects($this->once())->method('getCollection')->with('articles')->willReturn($collection);
         $this->assertSame($collection, $wrapper->getCollection('articles'));
 
         $inner->method('listCollections')->willReturn(['articles']);
         $this->assertSame(['articles'], $wrapper->listCollections());
 
-        $inner->method('hasCollection')->with('articles')->willReturn(true);
+        $inner->expects($this->once())->method('hasCollection')->with('articles')->willReturn(true);
         $this->assertTrue($wrapper->hasCollection('articles'));
 
         $inner->expects($this->once())->method('createCollection')->with('articles', ['capped' => true]);
@@ -103,16 +103,16 @@ class AdapterWrapperTest extends TestCase
     {
         [$wrapper, $inner] = $this->wrapper();
 
-        $inner->method('createIndex')->with('articles', ['title' => 1], [])->willReturn('title_1');
+        $inner->expects($this->once())->method('createIndex')->with('articles', ['title' => 1], [])->willReturn('title_1');
         $this->assertSame('title_1', $wrapper->createIndex('articles', ['title' => 1]));
 
         $inner->expects($this->once())->method('dropIndex')->with('articles', 'title_1');
         $wrapper->dropIndex('articles', 'title_1');
 
-        $inner->method('getIndexes')->with('articles')->willReturn([['name' => 'title_1']]);
+        $inner->expects($this->once())->method('getIndexes')->with('articles')->willReturn([['name' => 'title_1']]);
         $this->assertSame([['name' => 'title_1']], $wrapper->getIndexes('articles'));
 
-        $inner->method('hasIndex')->with('articles', 'title_1')->willReturn(true);
+        $inner->expects($this->once())->method('hasIndex')->with('articles', 'title_1')->willReturn(true);
         $this->assertTrue($wrapper->hasIndex('articles', 'title_1'));
     }
 
@@ -130,10 +130,10 @@ class AdapterWrapperTest extends TestCase
             ->with('articles', ['a' => 1], 'strict', 'error');
         $wrapper->setValidator('articles', ['a' => 1], 'strict', 'error');
 
-        $inner->method('getValidator')->with('articles')->willReturn(['a' => 1]);
+        $inner->expects($this->once())->method('getValidator')->with('articles')->willReturn(['a' => 1]);
         $this->assertSame(['a' => 1], $wrapper->getValidator('articles'));
 
-        $inner->method('hasValidator')->with('articles')->willReturn(false);
+        $inner->expects($this->once())->method('hasValidator')->with('articles')->willReturn(false);
         $this->assertFalse($wrapper->hasValidator('articles'));
     }
 
@@ -174,7 +174,7 @@ class AdapterWrapperTest extends TestCase
         $inner->method('resetAllBreakpoints')->willReturn(3);
         $this->assertSame(3, $wrapper->resetAllBreakpoints());
 
-        $inner->method('cleanupMissing')->with([1])->willReturn(1);
+        $inner->expects($this->once())->method('cleanupMissing')->with([1])->willReturn(1);
         $this->assertSame(1, $wrapper->cleanupMissing([1]));
 
         $inner->expects($this->once())->method('renameField')->with('articles', 'a', 'b');
