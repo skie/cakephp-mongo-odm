@@ -7,6 +7,7 @@ use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 
@@ -35,7 +36,13 @@ trait BaseMongoRegistryReturnTrait
 
         $argType = $scope->getType($methodCall->getArgs()[0]->value);
         $names = $argType->getConstantStrings();
-        if ($names === [] || !TypeCombinator::union(...$names)->isSuperTypeOf($argType)->yes()) {
+        if ($names === []) {
+            return new StringType()->isSuperTypeOf($argType)->yes()
+                ? new ObjectType($this->defaultClass)
+                : null;
+        }
+
+        if (!TypeCombinator::union(...$names)->isSuperTypeOf($argType)->yes()) {
             return null;
         }
 

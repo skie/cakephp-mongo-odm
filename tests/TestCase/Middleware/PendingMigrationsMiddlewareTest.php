@@ -177,4 +177,88 @@ class PendingMigrationsMiddlewareTest extends TestCase
             Plugin::getCollection()->remove('NoMongoMigrations');
         }
     }
+
+    /**
+     * Test `plugins => true` resolves the loaded plugins.
+     *
+     * @return void
+     */
+    public function testPluginsTrueUsesLoadedPlugins(): void
+    {
+        if (!class_exists(MigratorPlugin::class)) {
+            require_once ROOT . DS . 'tests' . DS . 'test_app' . DS . 'Plugin' . DS . 'Migrator' . DS . 'src' . DS . 'MigratorPlugin.php';
+        }
+
+        Plugin::getCollection()->add(new MigratorPlugin([
+            'name' => 'Migrator',
+            'path' => ROOT . DS . 'tests' . DS . 'test_app' . DS . 'Plugin' . DS . 'Migrator' . DS,
+        ]));
+
+        try {
+            $middleware = new PendingMigrationsMiddleware([
+                'connection' => 'test_mongo',
+                'source' => 'Nomigrations',
+                'plugins' => true,
+            ]);
+
+            $this->expectException(CakeException::class);
+            $this->expectExceptionCode(503);
+            $this->expectExceptionMessage('migrate -p Migrator');
+
+            $middleware->process(new ServerRequest(), $this->passthroughHandler());
+        } finally {
+            Plugin::getCollection()->remove('Migrator');
+        }
+    }
+
+    /**
+     * Test `app => false` skips the app migration check.
+     *
+     * @return void
+     */
+    public function testAppDisabledSkipsAppCheck(): void
+    {
+        $middleware = new PendingMigrationsMiddleware([
+            'connection' => 'test_mongo',
+            'source' => 'ManagerMigrations',
+            'app' => false,
+        ]);
+
+        $result = $middleware->process(new ServerRequest(), $this->passthroughHandler());
+
+        $this->assertInstanceOf(Response::class, $result);
+    }
+
+    /**
+     * Test a plugin with pending migrations fails with its own command.
+     *
+     * @return void
+     */
+    public function testPluginWithPendingMigrationsFail(): void
+    {
+        if (!class_exists(MigratorPlugin::class)) {
+            require_once ROOT . DS . 'tests' . DS . 'test_app' . DS . 'Plugin' . DS . 'Migrator' . DS . 'src' . DS . 'MigratorPlugin.php';
+        }
+
+        Plugin::getCollection()->add(new MigratorPlugin([
+            'name' => 'Migrator',
+            'path' => ROOT . DS . 'tests' . DS . 'test_app' . DS . 'Plugin' . DS . 'Migrator' . DS,
+        ]));
+
+        try {
+            $middleware = new PendingMigrationsMiddleware([
+                'connection' => 'test_mongo',
+                'source' => 'Nomigrations',
+                'plugins' => ['Migrator'],
+            ]);
+
+            $this->expectException(CakeException::class);
+            $this->expectExceptionCode(503);
+            $this->expectExceptionMessage('migrate -p Migrator');
+
+            $middleware->process(new ServerRequest(), $this->passthroughHandler());
+        } finally {
+            Plugin::getCollection()->remove('Migrator');
+        }
+    }
 }

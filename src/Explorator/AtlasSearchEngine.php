@@ -617,22 +617,6 @@ class AtlasSearchEngine extends Engine
     }
 
     /**
-     * Index collection name for the given entity's source table.
-     *
-     * @param \Cake\Datasource\EntityInterface $entity Entity
-     * @return string
-     */
-    protected function indexFor(EntityInterface $entity): string
-    {
-        $table = $this->tableFor($entity);
-        if ($table === null) {
-            return 'default';
-        }
-
-        return $this->indexableName($table);
-    }
-
-    /**
      * Whether the entity's table uses the SoftDelete behavior.
      *
      * @param \Cake\Datasource\EntityInterface $entity Entity
@@ -734,22 +718,6 @@ class AtlasSearchEngine extends Engine
         }
 
         return (string)$id;
-    }
-
-    /**
-     * Positions keyed by normalized id.
-     *
-     * @param list<mixed> $ids Ids
-     * @return array<string|int, int>
-     */
-    protected function positionsFrom(array $ids): array
-    {
-        $positions = [];
-        foreach ($ids as $position => $id) {
-            $positions[$this->positionKey($id)] = $position;
-        }
-
-        return $positions;
     }
 
     /**

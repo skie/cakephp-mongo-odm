@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use stdClass;
+use TestApp\Model\Collection\ArticlesCollection;
 use TestApp\Model\Document\Article;
 
 #[CoversClass(DocumentContext::class)]
@@ -604,6 +605,310 @@ class DocumentContextTest extends TestCase
 
         $articles = $this->getCollectionLocator()->get('Articles');
         $this->assertSame($row, $articles->getValidator()->getProvider('entity'));
+    }
+
+    /**
+     * Test max length from validation rules and schema attributes.
+     *
+     * @return void
+     */
+    public function testGetMaxLength(): void
+    {
+        $this->setupCollections();
+
+        $context = $this->context([
+            'entity' => new Article(),
+            'collection' => 'Articles',
+            'validator' => 'create',
+        ]);
+
+        $this->assertNull($context->getMaxLength('body'));
+        $this->assertNull($context->getMaxLength('title'));
+
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $validator = new Validator();
+        $validator->add('code', 'maxLength', ['rule' => 'maxLength', 'pass' => [12]]);
+
+        $articles->setValidator('maxcheck', $validator);
+
+        $lengthContext = $this->context([
+            'entity' => new Article(),
+            'collection' => 'Articles',
+            'validator' => ['Articles' => 'maxcheck'],
+        ]);
+
+        $this->assertSame(12, $lengthContext->getMaxLength('code'));
+
+        $previous = $articles->getSchema();
+        $articles->setSchema([
+            '_id' => 'objectid',
+            'title' => ['type' => 'string', 'length' => 42],
+        ]);
+
+        try {
+            $this->assertSame(42, $context->getMaxLength('title'));
+        } finally {
+            $articles->setSchema($previous);
+        }
+    }
+
+    /**
+     * Test attributes intersected with the valid attribute names.
+     *
+     * @return void
+     */
+    public function testAttributes(): void
+    {
+        $this->setupCollections();
+
+        $context = $this->context([
+            'entity' => new Article(),
+            'collection' => 'Articles',
+        ]);
+
+        $this->assertSame([], $context->attributes('missing'));
+
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $previous = $articles->getSchema();
+        $articles->setSchema([
+            '_id' => 'objectid',
+            'title' => ['type' => 'string', 'length' => 42],
+        ]);
+
+        try {
+            $attributes = $context->attributes('title');
+            $this->assertSame(42, $attributes['length'] ?? null);
+            $this->assertSame([], $context->attributes('missing'));
+        } finally {
+            $articles->setSchema($previous);
+        }
+    }
+
+    /**
+     * Test isCreate with a non-entity context value.
+     *
+     * @return void
+     */
+    public function testIsCreateNonEntity(): void
+    {
+        $context = $this->context([
+            'entity' => 'foo',
+            'collection' => 'Articles',
+        ]);
+
+        $this->assertTrue($context->isCreate());
+    }
+
+    /**
+     * Test error() falling back to the leaf field error.
+     *
+     * @return void
+     */
+    public function testErrorFallsBackToLeafField(): void
+    {
+        $this->setupCollections();
+
+        $row = new Article(['title' => 'My title']);
+        $row->setError('title', ['Required field']);
+
+        $context = $this->context([
+            'entity' => $row,
+            'collection' => 'Articles',
+        ]);
+
+        $this->assertEquals([], $context->error('title.sub'));
+    }
+
+    /**
+     * Test required check on a boolean field.
+     *
+     * @return void
+     */
+    public function testIsRequiredBoolean(): void
+    {
+        $this->setupCollections();
+
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $previous = $articles->getSchema();
+        $articles->setSchema([
+            '_id' => 'objectid',
+            'title' => 'string',
+            'active' => 'boolean',
+        ]);
+
+        $validator = new Validator();
+        $validator->notEmptyString('active');
+
+        $articles->setValidator('boolcheck', $validator);
+
+        try {
+            $context = $this->context([
+                'entity' => new Article(),
+                'collection' => 'Articles',
+                'validator' => ['Articles' => 'boolcheck'],
+            ]);
+
+            $this->assertFalse($context->isRequired('active'));
+        } finally {
+            $articles->setSchema($previous);
+        }
+    }
+
+    /**
+     * Test the getRequiredMessage() with a missing field.
+     *
+     * @return void
+     */
+    public function testGetRequiredMessageMissingField(): void
+    {
+        $this->setupCollections();
+
+        $context = $this->context([
+            'entity' => new Article(),
+            'collection' => 'Articles',
+            'validator' => 'create',
+        ]);
+
+        $this->assertNull($context->getRequiredMessage('nope'));
+    }
+
+    /**
+     * Test val() with invalid fields, arrays and missing ids.
+     *
+     * @return void
+     */
+    public function testValEdgeCases(): void
+    {
+        $this->setupCollections();
+
+        $row = new Article(['title' => 'First post']);
+        $row->setInvalidField('nick', 'anon');
+
+        $context = $this->context([
+            'entity' => $row,
+            'collection' => 'Articles',
+        ]);
+
+        $this->assertSame('anon', $context->val('nick'));
+        $this->assertNull($context->val('nope._ids'));
+
+        $arrayContext = $this->context([
+            'entity' => ['a' => ['title' => 'T']],
+            'collection' => 'Articles',
+        ]);
+        $this->assertSame('T', $arrayContext->val('a.title'));
+    }
+
+    /**
+     * Test val() falling back to schema defaults.
+     *
+     * @return void
+     */
+    public function testValSchemaDefault(): void
+    {
+        $this->setupCollections();
+
+        $articles = $this->getCollectionLocator()->get('Articles');
+        $previous = $articles->getSchema();
+        $articles->setSchema([
+            '_id' => 'objectid',
+            'title' => 'string',
+            'nick' => ['type' => 'string', 'default' => 'anon'],
+        ]);
+
+        try {
+            $context = $this->context([
+                'entity' => new Article(),
+                'collection' => 'Articles',
+            ]);
+
+            $this->assertSame('anon', $context->val('nick'));
+            $this->assertNull($context->val('title'));
+            $this->assertSame('fallback', $context->val('title', ['default' => 'fallback']));
+        } finally {
+            $articles->setSchema($previous);
+        }
+    }
+
+    /**
+     * Test error() on collection entities and root-prefixed paths.
+     *
+     * @return void
+     */
+    public function testErrorCollectionAndRootPaths(): void
+    {
+        $this->setupCollections();
+
+        $row = new Article(['title' => 'First post']);
+        $collectionContext = $this->context(['entity' => [$row]]);
+
+        $this->assertSame([], $collectionContext->error('title'));
+
+        $context = $this->context([
+            'entity' => $row,
+            'collection' => 'Articles',
+        ]);
+
+        $row->setError('body', ['Gotta have one']);
+
+        $this->assertEquals(['Gotta have one'], $context->error('Articles.body'));
+        $this->assertSame([], $context->error('Articles.nope'));
+    }
+
+    /**
+     * Test entity() with collection paths and missing branches.
+     *
+     * @return void
+     */
+    public function testEntityPaths(): void
+    {
+        $this->setupCollections();
+
+        $row = new Article(['title' => 'First post']);
+        $collectionContext = $this->context(['entity' => [$row]]);
+
+        $this->assertNull($collectionContext->entity(['title']));
+        $this->assertSame([], $collectionContext->error('title'));
+
+        $context = $this->context([
+            'entity' => $row,
+            'collection' => 'Articles',
+        ]);
+
+        $fallback = $context->entity(['Articles', 'missing', 'x']);
+        $this->assertInstanceOf(Document::class, $fallback);
+        $this->assertTrue($fallback->isNew());
+    }
+
+    /**
+     * Test junction collections resolve through BelongsToMany properties.
+     *
+     * Uses the real Articles collection so the Tags BelongsToMany association
+     * (and its junction) is present; the locator entry is removed afterwards
+     * so other tests keep resolving the fallback collection.
+     *
+     * @return void
+     */
+    public function testJunctionCollectionPath(): void
+    {
+        $this->setupCollections();
+
+        $locator = $this->getCollectionLocator();
+        $locator->remove('Articles');
+        $locator->get('Articles', ['className' => ArticlesCollection::class]);
+
+        try {
+            $context = $this->context([
+                'entity' => new Article(),
+                'collection' => 'Articles',
+            ]);
+
+            $this->assertTrue($context->isPrimaryKey('Articles.tags.tags._id'));
+            $this->assertSame('objectid', $context->type('Articles.tags.tags.tag_id'));
+            $this->assertNull($context->type('Articles.tags.tags.nope'));
+        } finally {
+            $locator->remove('Articles');
+        }
     }
 
     protected function setupCollections(): void

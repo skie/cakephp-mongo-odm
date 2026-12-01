@@ -61,12 +61,51 @@ class AtlasSearchEngineFake extends AtlasSearchEngine
     }
 
     /**
+     * Queued index states consumed one listSearchIndexes() call at a time.
+     *
+     * Each entry is the full iterable for one call, letting createIndex()
+     * wait through a BUILDING state into READY with a single sleep.
+     *
+     * @var list<iterable<array-key, mixed>>
+     */
+    public array $queuedIndexStates = [];
+
+    /**
      * @inheritDoc
      */
     #[Override]
     protected function listSearchIndexes(MongoCollection $collection): iterable
     {
+        if ($this->queuedIndexStates !== []) {
+            return array_shift($this->queuedIndexStates);
+        }
+
         return $this->fakeIndexes;
+    }
+
+    /**
+     * Run a real aggregation (live-server probe for the driver seam).
+     *
+     * @param \MongoDB\Database $database Mongo database
+     * @param string $collection Collection name
+     * @param list<array<string, mixed>> $pipeline Aggregation pipeline
+     * @return list<array<string, mixed>>
+     */
+    public function probeRunAggregate(MongoDatabase $database, string $collection, array $pipeline): array
+    {
+        return parent::runAggregate($database->selectCollection($collection), $pipeline);
+    }
+
+    /**
+     * Check a real collection (live-server probe for the driver seam).
+     *
+     * @param \MongoDB\Database $database Mongo database
+     * @param string $name Collection name
+     * @return bool
+     */
+    public function probeCollectionExists(MongoDatabase $database, string $name): bool
+    {
+        return parent::collectionExists($database, $name);
     }
 
     /**

@@ -444,4 +444,106 @@ class MongoLockEngineTest extends TestCase
 
         $this->assertTrue($found);
     }
+
+    /**
+     * Test init() accepts a connection instance and exposes it.
+     *
+     * @return void
+     */
+    public function testInitAcceptsConnectionInstance(): void
+    {
+        $connection = ConnectionManager::get('test_mongo');
+        assert($connection instanceof Connection);
+
+        $engine = new MongoLockEngine();
+        $this->assertTrue($engine->init([
+            'connection' => $connection,
+            'collection' => $this->collection,
+            'prefix' => 'test_lock_',
+        ]));
+        $this->assertSame($connection, $engine->getConnection());
+    }
+
+    /**
+     * Test init() rejects a non-array lottery.
+     *
+     * @return void
+     */
+    public function testInitRejectsNonArrayLottery(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new MongoLockEngine()->init(['connection' => 'test_mongo', 'lottery' => 'often']);
+    }
+
+    /**
+     * Test init() creates the TTL index when enabled.
+     *
+     * Uses a dedicated collection: the index expires documents immediately.
+     *
+     * @return void
+     */
+    public function testInitCreatesTtlIndex(): void
+    {
+        $collection = 'mongo_lock_ttl_test';
+        $engine = new MongoLockEngine();
+        $this->assertTrue($engine->init([
+            'connection' => 'test_mongo',
+            'collection' => $collection,
+            'prefix' => 'test_lock_',
+            'ttlIndex' => true,
+        ]));
+
+        try {
+            $connection = ConnectionManager::get('test_mongo');
+            assert($connection instanceof Connection);
+            $found = false;
+            foreach ($connection->getCollection($collection)->listIndexes() as $index) {
+                $key = (array)$index['key'];
+                if (($key['expires_at'] ?? null) == 1) {
+                    $found = true;
+                }
+            }
+
+            $this->assertTrue($found);
+        } finally {
+            try {
+                $connection->getDatabase()->dropCollection($collection);
+            } catch (Throwable) {
+            }
+        }
+    }
+
+    /**
+     * Test pruning is skipped when the lottery is not an array.
+     *
+     * @return void
+     */
+    public function testMaybePruneSkipsNonArrayLottery(): void
+    {
+        assert($this->engine instanceof MongoLockEngine);
+        $this->engine->setConfig('lottery', 'never', false);
+
+        $lock = $this->engine->acquire('test-resource', 60);
+        $this->assertInstanceOf(AcquiredLock::class, $lock);
+    }
+
+    /**
+     * Test a guaranteed lottery prunes expired locks on acquisition.
+     *
+     * @return void
+     */
+    public function testMaybePruneRemovesExpiredLocks(): void
+    {
+        assert($this->engine instanceof MongoLockEngine);
+        $this->engine->setConfig('lottery', [1, 1], false);
+
+        $stale = $this->engine->acquire('stale-resource', 60);
+        $this->assertInstanceOf(AcquiredLock::class, $stale);
+        $this->expireLockDocument('stale-resource');
+
+        $lock = $this->engine->acquire('test-resource', 60);
+        $this->assertInstanceOf(AcquiredLock::class, $lock);
+        $this->assertNull($this->readLockDocument('stale-resource'));
+    }
 }

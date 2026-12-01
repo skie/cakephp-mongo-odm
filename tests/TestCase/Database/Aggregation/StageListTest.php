@@ -7,6 +7,7 @@ use Cake\TestSuite\TestCase;
 use Crustum\Mongo\Database\Aggregation\NonDuplicableStageList;
 use Crustum\Mongo\Database\Aggregation\ValidStageList;
 use PHPUnit\Framework\Attributes\CoversClass;
+use ReflectionClass;
 
 /**
  * Tests the stage operator catalogs.
@@ -61,5 +62,23 @@ class StageListTest extends TestCase
     {
         $this->assertFalse(NonDuplicableStageList::contains('$match'));
         $this->assertFalse(NonDuplicableStageList::contains('$nope'));
+    }
+
+    /**
+     * Test the catalogs cannot be instantiated.
+     *
+     * Covers the private constructors, which exist only to prevent
+     * instantiation of the static catalogs.
+     *
+     * @return void
+     */
+    public function testCannotInstantiate(): void
+    {
+        foreach ([ValidStageList::class, NonDuplicableStageList::class] as $class) {
+            $reflection = new ReflectionClass($class);
+            $instance = $reflection->newInstanceWithoutConstructor();
+            $reflection->getConstructor()?->invoke($instance);
+            $this->assertInstanceOf($class, $instance);
+        }
     }
 }

@@ -43,12 +43,10 @@ class AssociationCollectionMixinClassReflectionExtension implements
      */
     public function hasMethod(ClassReflection $classReflection, string $methodName): bool
     {
-        // Handle Collection classes
+        // Handle Collection classes. Native methods never reach this extension:
+        // ClassReflection::hasMethod() consults the native reflection first,
+        // so only unresolved names get here.
         if ($classReflection->is(BaseCollection::class)) {
-            if ($classReflection->hasNativeMethod($methodName)) {
-                return false; // Let the native method be used
-            }
-
             // magic findBy* and findAllBy* methods - available on ALL collection classes
             if (preg_match('/^find(All)?By/', $methodName) === 1) {
                 return true;
@@ -76,22 +74,16 @@ class AssociationCollectionMixinClassReflectionExtension implements
     {
         // Handle Collection classes
         if ($classReflection->is(BaseCollection::class)) {
-            if ($classReflection->hasNativeMethod($methodName)) {
-                return $classReflection->getNativeMethod($methodName);
-            }
-
             // magic findBy* and findAllBy* methods
             if (preg_match('/^find(All)?By/', $methodName) === 1) {
                 return new CollectionFindByPropertyMethodReflection($methodName, $classReflection);
             }
         }
 
-        // For associations, handle magic find(All)?By methods
-        if (preg_match('/^find(All)?By/', $methodName) === 1) {
-            return new CollectionFindByPropertyMethodReflection($methodName, $this->getCollectionReflection());
-        }
-
-        return $this->getCollectionReflection()->getNativeMethod($methodName);
+        // For associations, handle magic find(All)?By methods.
+        // Reached only when hasMethod() returned true, which for
+        // non-collections implies a find(All)?By name.
+        return new CollectionFindByPropertyMethodReflection($methodName, $this->getCollectionReflection());
     }
 
     /**

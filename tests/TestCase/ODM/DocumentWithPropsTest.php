@@ -1853,7 +1853,7 @@ class DocumentWithPropsTest extends TestCase
     public function testRestrictedPropertiesStayInSync(): void
     {
         $traitProps = [];
-        foreach ((new ReflectionClass(EntityTrait::class))->getProperties() as $property) {
+        foreach (new ReflectionClass(EntityTrait::class)->getProperties() as $property) {
             if ($property->isStatic()) {
                 continue;
             }
